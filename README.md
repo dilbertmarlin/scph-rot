@@ -37,21 +37,31 @@ Node.js Host Server (server.js)
 
 ---
 
-## Requirements & Setup
+## Quick Start (Windows)
 
-1. **Node.js 18+**
-2. **PCSX-Redux (Windows)** — Download a recent build of [PCSX-Redux](https://github.com/grumpycoders/pcsx-redux) and extract it into an `emulator/` folder inside this repository so that `emulator/pcsx-redux.exe` exists.
-3. **PS1 BIOS & Games (optional)** — Bring your own legally dumped PlayStation 1 BIOS (`.bin`) and disc images (`.cue`/`.bin`, `.chd`, `.iso`, `.pbp`). You can point SCPH-ROT at your BIOS and games folder from the **Load Game / BIOS** modal in the UI (saved locally to gitignored `config.json`), or test right away with the included **3D Test Scene** (`homebrew/scene3d.exe`) using PCSX-Redux's open BIOS.
+### Option 1: Download from Releases (Easiest)
 
-### Run
+1. Install **[Node.js 18+](https://nodejs.org/)**.
+2. Download **`scph-rot-v1.0.0-windows.zip`** from the [Releases](https://github.com/dilbertmarlin/scph-rot/releases) page and extract it anywhere.
+3. Double-click **`launch.bat`**.
+   - On first run, it automatically downloads the latest official Windows x64 build of **[PCSX-Redux](https://github.com/grumpycoders/pcsx-redux)** into `emulator/` and opens **http://127.0.0.1:3333** in your browser.
+4. Click **3D Test Scene** to try the built-in 60 FPS PS1 3D scene immediately (no BIOS required), or click **Load Game / BIOS** to point SCPH-ROT at your own legally dumped PS1 BIOS (`.bin`) and game discs (`.cue`/`.bin`, `.chd`, `.iso`, `.pbp`).
 
-```bash
-npm start
-```
+### Option 2: Clone from Source
 
-Or on Windows, double-click `launch.bat`. Then open **http://127.0.0.1:3333** in your browser.
+1. Install **Node.js 18+**.
+2. Clone the repository:
+   ```bash
+   git clone https://github.com/dilbertmarlin/scph-rot.git
+   cd scph-rot
+   ```
+3. Run `launch.bat` (auto-installs PCSX-Redux into `emulator/` and launches the studio), **or** download PCSX-Redux manually from [distrib.app](https://distrib.app/pub/org/pcsx-redux/project/dev-win-x64), extract it into `emulator/` so `emulator/pcsx-redux.exe` exists, and run:
+   ```bash
+   npm start
+   ```
+   Then open **http://127.0.0.1:3333** in your browser.
 
-*(Note: On Windows, the native Win32 folder/BIOS picker in `scripts/Picker.cs` is automatically compiled to `scripts/Picker.exe` via `.NET Framework csc.exe` the first time you open a browse dialog.)*
+*(Note: On Windows, the native Win32 folder/BIOS picker in `scripts/Picker.cs` is automatically compiled to `scripts/Picker.exe` via `.NET Framework csc.exe` the first time you open a browse dialog. Your BIOS and games folder paths are saved locally to gitignored `config.json`.)*
 
 ---
 
@@ -76,6 +86,8 @@ A precompiled PS1 executable (`homebrew/scene3d.exe`) is included so you can run
 | `lua/glitch_bridge.lua` | 60 FPS PCSX-Redux Lua engine (GPU OT hooks, RAM/VRAM/SPU bending, 3D engines, undo/rewind) |
 | `public/` | Browser Studio UI (`index.html`, `app.js`, `style.css`) |
 | `homebrew/` | Native PS1 MIPS R3000A 3D test scene (`src/main.c`, textures, `build.ps1`, prebuilt `scene3d.exe`) |
+| `launch.bat` | One-click Windows launcher (auto-installs PCSX-Redux on first run & opens the studio) |
+| `scripts/setup-emulator.ps1` | Fetches the latest official PCSX-Redux Win64 build into `emulator/` |
 | `scripts/Picker.cs` | Native Win32 folder & BIOS file picker source |
 
 ---
