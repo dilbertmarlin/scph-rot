@@ -2810,14 +2810,33 @@ const server = http.createServer(async (req, res) => {
       }
       if (act.type === 'circuit_gpu') {
         const r = await pcsxLua('circuit_gpu_add', {
-          fx: act.fx || 'wireframe',
+          fx: act.fx || 'tpage_hijack',
           strength: act.strength ?? 80,
-          speed: act.speed ?? 30,
+          speed: act.speed ?? 24,
           spread: act.spread ?? 100,
+          skipLowTx: act.skipLowTx ? 1 : 0,
+          skipHud: act.skipHud ? 1 : 0,
           label: preset.name || '',
         });
         if (!r.ok || !r.data.ok) return sendJson(res, r.data, 400);
         return sendJson(res, { ok: true, preset, stacked: stack, liveKind: 'circuit_gpu', result: r.data });
+      }
+      if (act.type === 'circuit_gpu_combo' && Array.isArray(act.bends)) {
+        const results = [];
+        for (const b of act.bends) {
+          const r = await pcsxLua('circuit_gpu_add', {
+            fx: b.fx,
+            strength: b.strength ?? 80,
+            speed: b.speed ?? 20,
+            spread: b.spread ?? 100,
+            skipLowTx: b.skipLowTx ? 1 : 0,
+            skipHud: b.skipHud ? 1 : 0,
+            label: `${preset.name || 'GPU'}: ${b.fx}`,
+          });
+          if (r.ok && r.data && r.data.ok) results.push(r.data);
+        }
+        if (results.length === 0) return sendJson(res, { ok: false, error: 'Failed to add GPU hardware combo' }, 400);
+        return sendJson(res, { ok: true, preset, stacked: stack, liveKind: 'circuit_gpu', results });
       }
       if (act.type === 'vram_fx') {
         const rect = findTargetRect(act.target);

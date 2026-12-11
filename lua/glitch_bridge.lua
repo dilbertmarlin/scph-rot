@@ -1389,6 +1389,18 @@ local function restoreTr1Geometry()
     return true
 end
 
+local function rotBitI16(val, xorMask, dropMask, minV, maxV)
+    local u = bit.band(val, 0xFFFF)
+    if dropMask and dropMask ~= 0 then
+        u = bit.band(u, bit.bnot(dropMask))
+    end
+    if xorMask and xorMask ~= 0 then
+        u = bit.bxor(u, xorMask)
+    end
+    if u >= 32768 then u = u - 65536 end
+    return clamp(u, minV or -32000, maxV or 32000)
+end
+
 -- stackMode=true (default for one-shot glitches): accumulates ON TOP of current warped vertices instead of redoing from pristine!
 local function applyTr1Glitch(mode, strength, phase, stackMode)
     if not ensureTr1Cache() then return false, 'Tomb Raider 3D level data not loaded yet (enter a level first!)' end
@@ -1401,7 +1413,69 @@ local function applyTr1Glitch(mode, strength, phase, stackMode)
     local shouldStack = (not isLiveLoop) and (stackMode ~= false)
     local amp = (strength / 100)
 
-    if mode == 'rooms_melt' or mode == 'rooms_wave' or mode == 'rooms_spike' then
+    if mode == 'rooms_bitrot' then
+        local xorMask = (amp >= 0.72) and 0x0380 or ((amp >= 0.42) and 0x01C0 or 0x00C0)
+        local dropMask = (amp >= 0.60) and 0x007F or 0x003F
+        local stride = math.max(1, math.floor(amp * 7))
+        for rIdx, rm in pairs(cache.rooms) do
+            local vBase = (rm.dataOff + 4) / 2
+            local src = shouldStack and rm.baseVerts or rm.origVerts
+            local nv = rm.numVerts
+            for v = 0, nv - 1 do
+                local idx = v * 4
+                local h = bit.band(v * 2654435761 + rIdx * 374761393, 0xFF)
+                local nx, ny, nz = src[idx], src[idx + 1], src[idx + 2]
+                if h < math.floor(amp * 210) then
+                    if (h % 5) == 0 and nv > 4 then
+                        -- Vertex-index stride misread: weld triangle to wrong room vertex!
+                        local sv = ((v + stride + (h % 5)) % nv) * 4
+                        nx, ny, nz = src[sv], src[sv + 1], src[sv + 2]
+                    elseif (h % 3) == 0 then
+                        nx = rotBitI16(nx, xorMask, dropMask, -32000, 32000)
+                        nz = rotBitI16(nz, bit.rshift(xorMask, 1), dropMask, -32000, 32000)
+                    else
+                        ny = rotBitI16(ny, xorMask, dropMask, -32000, 32000)
+                    end
+                    i16[vBase + idx] = nx; i16[vBase + idx + 1] = ny; i16[vBase + idx + 2] = nz
+                    if shouldStack then rm.baseVerts[idx] = nx; rm.baseVerts[idx + 1] = ny; rm.baseVerts[idx + 2] = nz end
+                end
+            end
+        end
+        return true, cache.roomCount
+    elseif mode == 'lara_fracture' then
+        local xorMask = (amp >= 0.65) and 0x00E0 or 0x0060
+        local dropMask = 0x001F
+        local touched = 0
+        for _, ms in pairs(cache.meshes) do
+            if ms.idx <= 14 and ms.numVerts > 2 then
+                local vBase = (ms.meshOff + 12) / 2
+                local src = shouldStack and ms.baseVerts or ms.origVerts
+                local nv = ms.numVerts
+                for v = 0, nv - 1 do
+                    local idx = v * 4
+                    local h = bit.band(v * 2246822519 + ms.idx * 3266489917, 0xFF)
+                    local nx, ny, nz = src[idx], src[idx + 1], src[idx + 2]
+                    if h < math.floor(amp * 220) then
+                        if (h % 4) == 0 then
+                            local sv = ((v + 2 + (h % 4)) % nv) * 4
+                            nx, ny, nz = src[sv], src[sv + 1], src[sv + 2]
+                        elseif (h % 3) == 0 then
+                            nx, ny, nz = nz, -nx, ny -- broken limb axis swap
+                        else
+                            nx = rotBitI16(nx, xorMask, dropMask, -4000, 4000)
+                            ny = rotBitI16(ny, xorMask, dropMask, -4000, 4000)
+                        end
+                        i16[vBase + idx] = clamp(nx, -4000, 4000)
+                        i16[vBase + idx + 1] = clamp(ny, -4000, 4000)
+                        i16[vBase + idx + 2] = clamp(nz, -4000, 4000)
+                        if shouldStack then ms.baseVerts[idx] = i16[vBase + idx]; ms.baseVerts[idx + 1] = i16[vBase + idx + 1]; ms.baseVerts[idx + 2] = i16[vBase + idx + 2] end
+                    end
+                end
+                touched = touched + 1
+            end
+        end
+        return true, touched
+    elseif mode == 'rooms_melt' or mode == 'rooms_wave' or mode == 'rooms_spike' then
         local maxDelta = math.floor(amp * 360)
         for _, rm in pairs(cache.rooms) do
             local vBase = (rm.dataOff + 4) / 2
@@ -1857,7 +1931,62 @@ local function applyDoaGlitch(mode, strength, phase, stackMode)
     local shouldStack = (not isLiveLoop) and (stackMode ~= false)
     local amp = strength / 100.0
 
-    if mode == 'skeleton_wave' or mode == 'skeleton_melt' then
+    if mode == 'skeleton_snap' then
+        local xorMask = (amp >= 0.65) and 0x01C0 or 0x00E0
+        local touched = 0
+        for idx, bn in ipairs(cache.skelBones) do
+            local bi = bn.off / 2
+            local sx = shouldStack and bn.bx or bn.ox
+            local sy = shouldStack and bn.by or bn.oy
+            local sz = shouldStack and bn.bz or bn.oz
+            local h = bit.band(idx * 2654435761, 0xFF)
+            local nx, ny, nz = sx, sy, sz
+            if h < math.floor(amp * 230) then
+                if (h % 3) == 0 then
+                    nx, ny, nz = -sz, sx, sy -- snapped joint axis permutation!
+                else
+                    nx = rotBitI16(sx, xorMask, 0x001F, -2100, 2100)
+                    ny = rotBitI16(sy, bit.rshift(xorMask, 1), 0x001F, -2100, 2100)
+                    nz = rotBitI16(sz, xorMask, 0x001F, -2100, 2100)
+                end
+                i16[bi] = clamp(nx, -2100, 2100); i16[bi + 1] = clamp(ny, -2100, 2100); i16[bi + 2] = clamp(nz, -2100, 2100)
+                if shouldStack then bn.bx = i16[bi]; bn.by = i16[bi + 1]; bn.bz = i16[bi + 2] end
+                touched = touched + 1
+            end
+        end
+        return true, touched
+    elseif mode == 'fighters_bitrot' then
+        local xorMask = (amp >= 0.65) and 0x0180 or 0x00C0
+        local dropMask = 0x001F
+        local stride = math.max(1, math.floor(amp * 6))
+        local touched = 0
+        for fIdx, list in ipairs({ cache.p1Banks, cache.p2Banks }) do
+            for bIdx, bk in ipairs(list) do
+                local vBase = bk.off / 2
+                local src = shouldStack and bk.baseVerts or bk.origVerts
+                local nv = bk.numVerts
+                for v = 0, nv - 1 do
+                    local idx = v * 4
+                    local h = bit.band(v * 2654435761 + bIdx * 374761393 + fIdx * 97, 0xFF)
+                    if h < math.floor(amp * 215) then
+                        local nx, ny, nz = src[idx], src[idx + 1], src[idx + 2]
+                        if (h % 4) == 0 and nv > 3 then
+                            local sv = ((v + stride + (h % 5)) % nv) * 4
+                            nx, ny, nz = src[sv], src[sv + 1], src[sv + 2]
+                        else
+                            nx = rotBitI16(nx, xorMask, dropMask, -2200, 2200)
+                            ny = rotBitI16(ny, bit.rshift(xorMask, 1), dropMask, -2200, 2200)
+                            nz = rotBitI16(nz, xorMask, dropMask, -2200, 2200)
+                        end
+                        i16[vBase + idx] = nx; i16[vBase + idx + 1] = ny; i16[vBase + idx + 2] = nz
+                        if shouldStack then bk.baseVerts[idx] = nx; bk.baseVerts[idx + 1] = ny; bk.baseVerts[idx + 2] = nz end
+                        touched = touched + 1
+                    end
+                end
+            end
+        end
+        return true, touched
+    elseif mode == 'skeleton_wave' or mode == 'skeleton_melt' then
         local maxD = math.floor(amp * 420)
         local touched = 0
         for idx, bn in ipairs(cache.skelBones) do
@@ -2085,7 +2214,7 @@ end
 -- =========================================================================
 local function isGermsGpuActive()
     local gs = state.germsSliders
-    return gs and (gs.lightBias ~= 0 or gs.skyWarp > 0 or gs.acidFog ~= 0)
+    return gs and (gs.cityWave > 0 or gs.propWarp > 0 or gs.skyWarp > 0 or gs.lightBias > 0 or gs.acidFog ~= 0)
 end
 
 local function isGermsLoaded()
@@ -2272,10 +2401,14 @@ function resetGermsSlidersState()
     if gs.wasFovActive then
         setGermsGteH(gs.origH or 228)
     end
+    if gs.wasVoidActive then
+        pcall(restoreDrawEnvs)
+    end
     gs.active = false
     gs.dirty = false
     gs.wasGeomActive = false
     gs.wasFovActive = false
+    gs.wasVoidActive = false
     gs.archMelt = 0
     gs.cityWave = 0
     gs.propWarp = 0
@@ -2319,16 +2452,42 @@ local function applyGermsGlitch(mode, strength, phase, stackMode)
     local isAnim = (mode == 'arch_wave' or mode == 'props_wave' or mode == 'sky_wave')
     local shouldStack = (stackMode ~= false) and (not isAnim)
 
-    if mode == 'arch_melt' or mode == 'arch_spike' or mode == 'arch_wave' then
+    if mode == 'arch_bitrot' or mode == 'arch_melt' or mode == 'arch_spike' or mode == 'arch_wave' then
+        local xorMask = (amp >= 0.72) and 0x0700 or ((amp >= 0.40) and 0x0380 or 0x0180)
+        local dropMask = (amp >= 0.55) and 0x00FF or 0x007F
+        local stride = math.max(1, math.floor(amp * 9))
         local maxD = (mode == 'arch_spike') and math.floor(amp * 520) or math.floor(amp * 240)
         for bIdx, bk in ipairs(cache.archBanks) do
             local vBase = bk.off / 2
             local src = isAnim and bk.origVerts or (shouldStack and bk.baseVerts or bk.origVerts)
-            for v = 0, bk.numVerts - 1 do
+            local nv = bk.numVerts
+            for v = 0, nv - 1 do
                 local idx = v * 4
                 local ox, oy, oz = src[idx], src[idx + 1], src[idx + 2]
                 local nx, ny, nz = ox, oy, oz
-                if mode == 'arch_wave' then
+                if mode == 'arch_bitrot' then
+                    local h = bit.band(v * 2654435761 + bIdx * 374761393 + math.floor(ph) * 97, 0xFF)
+                    if h < math.floor(amp * 225) then
+                        if (h % 5) == 0 and nv > 6 then
+                            -- Vertex-index stride misread: tears buildings into fractured PS1 origami shards!
+                            local sv = ((v + stride + (h % 7)) % nv) * 4
+                            nx, ny, nz = src[sv], src[sv + 1], src[sv + 2]
+                        elseif (h % 4) == 1 then
+                            nx = rotBitI16(ox, xorMask, dropMask, -32000, 32000)
+                            nz = rotBitI16(oz, bit.rshift(xorMask, 1), dropMask, -32000, 32000)
+                        elseif (h % 4) == 2 then
+                            ny = rotBitI16(oy, xorMask, dropMask, -32000, 32000)
+                        else
+                            -- Axis-fold plane glitch
+                            nx = rotBitI16(ox, bit.rshift(xorMask, 1), dropMask, -32000, 32000)
+                            ny = rotBitI16(oy, 0, dropMask, -32000, 32000)
+                            nz = rotBitI16(oz, xorMask, dropMask, -32000, 32000)
+                        end
+                        if shouldStack then
+                            bk.baseVerts[idx] = nx; bk.baseVerts[idx + 1] = ny; bk.baseVerts[idx + 2] = nz
+                        end
+                    end
+                elseif mode == 'arch_wave' then
                     local w1 = math.sin(ph * 0.12 + ox * 0.0022 + oz * 0.0018 + bIdx * 0.5) * (amp * 220)
                     local w2 = math.cos(ph * 0.10 + oy * 0.0032 - oz * 0.0015 + bIdx * 0.3) * (amp * 175)
                     nx = clamp(math.floor(ox + w1), -32000, 32000)
@@ -2347,18 +2506,36 @@ local function applyGermsGlitch(mode, strength, phase, stackMode)
             touched = touched + bk.numVerts
         end
 
-    elseif mode == 'props_melt' or mode == 'props_wave' or mode == 'giant_props' then
+    elseif mode == 'props_fracture' or mode == 'props_melt' or mode == 'props_wave' or mode == 'giant_props' then
         local banks = (#cache.propBanks > 0) and cache.propBanks or cache.archBanks
         local scale = (mode == 'giant_props') and (1.0 + amp * 1.45) or 1.0
         local maxD = math.floor(amp * 145)
+        local xorMask = (amp >= 0.6) and 0x01C0 or 0x00C0
         for bIdx, bk in ipairs(banks) do
             local vBase = bk.off / 2
             local src = isAnim and bk.origVerts or (shouldStack and bk.baseVerts or bk.origVerts)
-            for v = 0, bk.numVerts - 1 do
+            local nv = bk.numVerts
+            for v = 0, nv - 1 do
                 local idx = v * 4
                 local ox, oy, oz = src[idx], src[idx + 1], src[idx + 2]
                 local nx, ny, nz = ox, oy, oz
-                if mode == 'giant_props' then
+                if mode == 'props_fracture' then
+                    local h = bit.band(v * 2246822519 + bIdx * 3266489917, 0xFF)
+                    if h < math.floor(amp * 230) then
+                        if (h % 3) == 0 and nv > 3 then
+                            local sv = ((v + 3 + (h % 5)) % nv) * 4
+                            nx, ny, nz = src[sv], src[sv + 1], src[sv + 2]
+                        elseif (h % 3) == 1 then
+                            nx = clamp(bk.cx + (oz - bk.cz), -32000, 32000)
+                            ny = rotBitI16(oy, xorMask, 0x003F, -32000, 32000)
+                            nz = clamp(bk.cz - (ox - bk.cx), -32000, 32000)
+                        else
+                            nx = rotBitI16(ox, xorMask, 0x003F, -32000, 32000)
+                            ny = rotBitI16(oy, bit.rshift(xorMask, 1), 0x003F, -32000, 32000)
+                            nz = rotBitI16(oz, xorMask, 0x003F, -32000, 32000)
+                        end
+                    end
+                elseif mode == 'giant_props' then
                     nx = clamp(math.floor(bk.cx + (ox - bk.cx) * scale), -32000, 32000)
                     ny = clamp(math.floor(bk.cy + (oy - bk.cy) * scale), -32000, 32000)
                     nz = clamp(math.floor(bk.cz + (oz - bk.cz) * scale), -32000, 32000)
@@ -2424,12 +2601,12 @@ function setGermsSliders(archMelt, cityWave, propWarp, skyWarp, lightBias, fovSh
     if cityWave ~= nil then gs.cityWave = clamp(math.floor(cityWave), 0, 100) end
     if propWarp ~= nil then gs.propWarp = clamp(math.floor(propWarp), 0, 100) end
     if skyWarp ~= nil then gs.skyWarp = clamp(math.floor(skyWarp), 0, 100) end
-    if lightBias ~= nil then gs.lightBias = clamp(math.floor(lightBias), -100, 100) end
+    if lightBias ~= nil then gs.lightBias = clamp(math.floor(lightBias), 0, 100) end
     if fovShift ~= nil then gs.fovShift = clamp(math.floor(fovShift), -80, 80) end
     if acidFog ~= nil then gs.acidFog = (tonumber(acidFog) or 0) ~= 0 and 1 or 0 end
     if giantProps ~= nil then gs.giantProps = (tonumber(giantProps) or 0) ~= 0 and 1 or 0 end
     gs.active = (gs.archMelt > 0 or gs.cityWave > 0 or gs.propWarp > 0 or gs.skyWarp > 0
-        or gs.lightBias ~= 0 or gs.fovShift ~= 0 or gs.acidFog ~= 0 or gs.giantProps ~= 0)
+        or gs.lightBias > 0 or gs.fovShift ~= 0 or gs.acidFog ~= 0 or gs.giantProps ~= 0)
     gs.dirty = true
 end
 
@@ -2437,7 +2614,15 @@ function tickGermsSliders()
     local gs = state.germsSliders
     if not gs.active and not gs.dirty then return end
 
-    -- Real PS1 GTE Hardware Projection (CP2C.n.h -> live Camera FOV / Fisheye Tunnel!)
+    -- Restore DRAWENV cleanly when Void Smear (no_clear) turns off!
+    if gs.acidFog ~= 0 then
+        gs.wasVoidActive = true
+    elseif gs.wasVoidActive then
+        pcall(restoreDrawEnvs)
+        gs.wasVoidActive = false
+    end
+
+    -- Real PS1 GTE Hardware Projection (CP2C.r[26] -> live Camera FOV / Fisheye Tunnel!)
     if gs.fovShift ~= 0 then
         if not gs.wasFovActive then
             local curH = getGermsGteH()
@@ -2457,9 +2642,9 @@ function tickGermsSliders()
         gs.wasFovActive = false
     end
 
-    local geomActive = (gs.archMelt > 0 or gs.cityWave > 0 or gs.propWarp > 0 or gs.skyWarp > 0 or gs.giantProps ~= 0)
-    local needsAnim = (gs.cityWave > 0 or gs.propWarp > 0 or gs.skyWarp > 0)
-    if not gs.dirty and (not needsAnim or (state.frameCount % 2) ~= 0) then return end
+    -- Real PS1 Main-RAM .TMD Vertex Bit-Rot (archMelt) & Entity Fracture (giantProps) — ZERO generic sine-wave wobble!
+    local geomActive = (gs.archMelt > 0 or gs.giantProps ~= 0)
+    if not gs.dirty then return end
     if not geomActive and not gs.wasGeomActive then
         gs.dirty = false
         return
@@ -2469,8 +2654,6 @@ function tickGermsSliders()
     local cache = state.germsCache
     local mem = getMem()
     local i16 = ffi.cast('int16_t*', mem)
-    if needsAnim then gs.phase = gs.phase + 1 end
-    local ph = gs.phase
     gs.dirty = false
 
     if not geomActive then
@@ -2483,83 +2666,81 @@ function tickGermsSliders()
         return
     end
 
-    -- 1. Architecture & Streets (archMelt static bend + cityWave smooth 60 FPS ripple)
-    local mAmp = (gs.archMelt / 100.0) * 260.0
-    local wAmp = (gs.cityWave / 100.0) * 230.0
+    -- 1. Architecture & Rooms: TRUE PS1 BIT-PLANE DROP, XOR FOLD & VERTEX-INDEX STRIDE MISREAD!
+    local rotAmp = gs.archMelt / 100.0
+    local xorMask = (rotAmp >= 0.72) and 0x0700 or ((rotAmp >= 0.40) and 0x0380 or ((rotAmp >= 0.16) and 0x0180 or 0x0080))
+    local dropMask = (rotAmp >= 0.65) and 0x01FF or ((rotAmp >= 0.30) and 0x00FF or 0x003F)
+    local stride = math.max(1, math.floor(rotAmp * 9))
+    local probThresh = math.floor(rotAmp * 235)
     for bIdx, bk in ipairs(cache.archBanks) do
         local vBase = bk.off / 2
         local orig = bk.origVerts
-        if mAmp == 0 and wAmp == 0 then
-            ffi.copy(mem + bk.off, orig, bk.numVerts * 8)
+        local nv = bk.numVerts
+        if rotAmp == 0 then
+            ffi.copy(mem + bk.off, orig, nv * 8)
         else
-            for v = 0, bk.numVerts - 1 do
+            for v = 0, nv - 1 do
                 local idx = v * 4
                 local ox, oy, oz = orig[idx], orig[idx + 1], orig[idx + 2]
-                local dx, dy, dz = 0, 0, 0
-                if mAmp > 0 then
-                    dx = dx + math.sin(ox * 0.0041 + oy * 0.0029 + bIdx * 1.1) * mAmp
-                    dy = dy + math.cos(oz * 0.0037 - ox * 0.0023 + bIdx * 0.7) * (mAmp * 0.85)
-                    dz = dz + math.sin(oy * 0.0047 + oz * 0.0031 - bIdx * 0.9) * (mAmp * 0.75)
+                local h = bit.band(v * 2654435761 + bIdx * 374761393, 0xFF)
+                local nx, ny, nz = ox, oy, oz
+                if h < probThresh then
+                    if rotAmp >= 0.35 and (h % 6) == 0 and nv > 6 then
+                        -- Vertex-index stride misread: welds building quads to WRONG corners!
+                        local sv = ((v + stride + (h % 5)) % nv) * 4
+                        nx, ny, nz = orig[sv], orig[sv + 1], orig[sv + 2]
+                    elseif (h % 3) == 0 then
+                        nx = rotBitI16(ox, xorMask, dropMask, -32000, 32000)
+                        nz = rotBitI16(oz, bit.rshift(xorMask, 1), dropMask, -32000, 32000)
+                    elseif (h % 3) == 1 then
+                        ny = rotBitI16(oy, xorMask, dropMask, -32000, 32000)
+                    else
+                        nx = rotBitI16(ox, 0, dropMask, -32000, 32000)
+                        ny = rotBitI16(oy, bit.rshift(xorMask, 1), dropMask, -32000, 32000)
+                        nz = rotBitI16(oz, xorMask, dropMask, -32000, 32000)
+                    end
                 end
-                if wAmp > 0 then
-                    local s1 = math.sin(ph * 0.13 + ox * 0.0022 + oz * 0.0018 + bIdx * 0.4) * wAmp
-                    local c1 = math.cos(ph * 0.10 + oy * 0.0030 - oz * 0.0016 + bIdx * 0.3) * (wAmp * 0.78)
-                    dx = dx + s1
-                    dy = dy + c1
-                    dz = dz - s1 * 0.65
-                end
-                i16[vBase + idx]     = clamp(math.floor(ox + dx), -32000, 32000)
-                i16[vBase + idx + 1] = clamp(math.floor(oy + dy), -32000, 32000)
-                i16[vBase + idx + 2] = clamp(math.floor(oz + dz), -32000, 32000)
+                i16[vBase + idx]     = nx
+                i16[vBase + idx + 1] = ny
+                i16[vBase + idx + 2] = nz
             end
         end
     end
 
-    -- 2. Cars, NPCs, Boss, Floating Arrows & Office Props (propWarp + giantProps 2.2x)
-    local pAmp = (gs.propWarp / 100.0) * 140.0
-    local pScale = (gs.giantProps ~= 0) and 2.20 or 1.0
+    -- 2. Entity Fracture (Cars, NPCs, Bosses & Mutants): Vertex-index scramble + broken axis-swap!
     for bIdx, bk in ipairs(cache.propBanks) do
         local vBase = bk.off / 2
         local orig = bk.origVerts
-        if pAmp == 0 and pScale == 1.0 then
-            ffi.copy(mem + bk.off, orig, bk.numVerts * 8)
+        local nv = bk.numVerts
+        if gs.giantProps == 0 then
+            ffi.copy(mem + bk.off, orig, nv * 8)
         else
-            for v = 0, bk.numVerts - 1 do
+            for v = 0, nv - 1 do
                 local idx = v * 4
-                local ox = bk.cx + (orig[idx] - bk.cx) * pScale
-                local oy = bk.cy + (orig[idx + 1] - bk.cy) * pScale
-                local oz = bk.cz + (orig[idx + 2] - bk.cz) * pScale
-                if pAmp > 0 then
-                    local w1 = math.sin(ph * 0.17 + v * 0.48 + bIdx * 0.9) * pAmp
-                    local w2 = math.cos(ph * 0.13 + v * 0.34 - bIdx * 0.6) * (pAmp * 0.75)
-                    ox = ox + w1; oy = oy + w2; oz = oz - w1 * 0.7
+                local ox, oy, oz = orig[idx], orig[idx + 1], orig[idx + 2]
+                local h = bit.band(v * 2246822519 + bIdx * 3266489917, 0xFF)
+                local nx, ny, nz = ox, oy, oz
+                if (h % 4) == 0 and nv > 3 then
+                    local sv = ((v + 4 + (h % 5)) % nv) * 4
+                    nx = clamp(math.floor(bk.cx + (orig[sv] - bk.cx) * 1.65), -32000, 32000)
+                    ny = clamp(math.floor(bk.cy + (orig[sv + 1] - bk.cy) * 1.65), -32000, 32000)
+                    nz = clamp(math.floor(bk.cz + (orig[sv + 2] - bk.cz) * 1.65), -32000, 32000)
+                elseif (h % 4) == 1 then
+                    nx = clamp(bk.cx + (oz - bk.cz) * 1.45, -32000, 32000)
+                    ny = rotBitI16(oy, 0x0180, 0x003F, -32000, 32000)
+                    nz = clamp(bk.cz - (ox - bk.cx) * 1.45, -32000, 32000)
+                else
+                    nx = rotBitI16(ox, 0x0140, 0x003F, -32000, 32000)
+                    ny = rotBitI16(oy, 0x00C0, 0x003F, -32000, 32000)
+                    nz = rotBitI16(oz, 0x0140, 0x003F, -32000, 32000)
                 end
-                i16[vBase + idx]     = clamp(math.floor(ox), -32000, 32000)
-                i16[vBase + idx + 1] = clamp(math.floor(oy), -32000, 32000)
-                i16[vBase + idx + 2] = clamp(math.floor(oz), -32000, 32000)
+                i16[vBase + idx]     = clamp(math.floor(nx), -32000, 32000)
+                i16[vBase + idx + 1] = clamp(math.floor(ny), -32000, 32000)
+                i16[vBase + idx + 2] = clamp(math.floor(nz), -32000, 32000)
             end
         end
     end
 
-    -- 3. 3D Sky Dome Hemisphere (skyWarp)
-    local sAmp = (gs.skyWarp / 100.0) * 6200.0
-    for bIdx, bk in ipairs(cache.skyBanks) do
-        local vBase = bk.off / 2
-        local orig = bk.origVerts
-        if sAmp == 0 then
-            ffi.copy(mem + bk.off, orig, bk.numVerts * 8)
-        else
-            for v = 0, bk.numVerts - 1 do
-                local idx = v * 4
-                local ox, oy, oz = orig[idx], orig[idx + 1], orig[idx + 2]
-                local w1 = math.sin(ph * 0.10 + v * 0.36 + bIdx) * sAmp
-                local w2 = math.cos(ph * 0.08 + v * 0.25) * (sAmp * 0.80)
-                i16[vBase + idx]     = clamp(math.floor(ox + w1), -32700, 32700)
-                i16[vBase + idx + 1] = clamp(math.floor(oy + w2), -32700, 32700)
-                i16[vBase + idx + 2] = clamp(math.floor(oz - w1 * 0.7), -32700, 32700)
-            end
-        end
-    end
     gs.wasGeomActive = true
 end
 
@@ -3521,6 +3702,136 @@ local function transformSingleGpuPacket(mem, u32, u16, i16, wIdx, count, bends, 
                 local cl = u16[clutIdx]
                 local cyRow = bit.band(bit.rshift(cl, 6) + math.floor(math.sin(ph + polyHash * 15) * amp * 40), 0x1FF)
                 u16[clutIdx] = bit.bor(bit.lshift(cyRow, 6), bit.band(cl, 0x3F))
+
+            elseif fx == 'tpage_hijack' and isTex then
+                -- TRUE PS1 HARDWARE TPAGE HIJACK: misroutes VRAM texture pages + flips 4-bit/8-bit/15-bit decode depth + live framebuffer mirror!
+                local skipThis = (b.skipHud and tpageTx == 15) or (b.skipLowTx and tpageTx < 6)
+                if not skipThis then
+                    local step = (b.speed > 0) and math.floor(ph * 0.55) or 0
+                    local hv = bit.band(wIdx * 2654435761 + step * 374761393, 0xFFFF)
+                    if (hv % 100) < math.floor(20 + amp * 80) then
+                        local tp = u16[tpageIdx]
+                        local modePick = hv % 7
+                        local newTx, newTy, newDepth
+                        if modePick <= 1 and amp >= 0.35 then
+                            -- Steal live framebuffer (tx=0..4) -> instant hall-of-mirrors world-on-walls!
+                            newTx = (state.circuit.telemetry.liveMirrorTx or 0) + (hv % 4)
+                            newTy = bit.band(bit.rshift(hv, 3), 1)
+                            newDepth = (amp >= 0.65 and (hv % 3) == 0) and 2 or 1 -- 15-bit direct RGB or 8-bit raw!
+                        else
+                            -- Steal wrong VRAM texture page & corrupt color depth (4-bit <-> 8-bit <-> 15-bit)!
+                            newTx = bit.band(bit.bxor(bit.band(tp, 0x0F), 1 + (hv % math.max(2, math.floor(amp * 14)))), 0x0F)
+                            newTy = bit.band(bit.bxor(bit.band(bit.rshift(tp, 4), 1), bit.band(bit.rshift(hv, 5), 1)), 1)
+                            local depthRoll = bit.band(bit.rshift(hv, 7), 3)
+                            newDepth = (depthRoll == 3) and 2 or ((amp >= 0.45 and depthRoll == 2) and 1 or bit.band(bit.rshift(tp, 7), 3))
+                            if newDepth > 2 then newDepth = 2 end
+                        end
+                        local keepAbr = bit.band(tp, 0x0660)
+                        u16[tpageIdx] = bit.band(bit.bor(keepAbr, bit.lshift(newDepth, 7), bit.lshift(newTy, 4), bit.band(newTx, 0x0F)), 0x07FF)
+                    end
+                end
+
+            elseif fx == 'clut_rot' and isTex then
+                -- TRUE PS1 HARDWARE CLUT MEMORY ROT: XOR/offset polygon CLUT pointers into raw VRAM rows (crusty broken-BIOS palettes, ZERO rainbow!)
+                local skipThis = (b.skipHud and tpageTx == 15) or (b.skipLowTx and tpageTx < 6)
+                if not skipThis then
+                    local step = (b.speed > 0) and math.floor(ph * 0.45) or 0
+                    local hv = bit.band(wIdx * 2246822519 + step * 668265263, 0xFFFF)
+                    if (hv % 100) < math.floor(25 + amp * 75) then
+                        local cl = u16[clutIdx]
+                        local cx6 = bit.band(cl, 0x3F)
+                        local cy9 = bit.band(bit.rshift(cl, 6), 0x1FF)
+                        local yXor = bit.band(math.floor(amp * 255) + bit.band(hv, 0x7F), 0x1FF)
+                        local newY = bit.band(bit.bxor(cy9, yXor) + (hv % 17), 0x1FF)
+                        local newX = bit.band(bit.bxor(cx6, bit.band(bit.rshift(hv, 8), math.max(1, math.floor(amp * 48)))), 0x3F)
+                        u16[clutIdx] = bit.band(bit.bor(bit.lshift(newY, 6), newX), 0x7FFF)
+                    end
+                end
+
+            elseif fx == 'uv_barcode' and isTex then
+                -- TRUE PS1 AFFINE UV BARCODE TEAR: collapses/bit-crushes/swaps UVs into stretched barcode streaks!
+                local skipThis = (b.skipHud and tpageTx == 15) or (b.skipLowTx and tpageTx < 6)
+                if not skipThis then
+                    local step = (b.speed > 0) and math.floor(ph * 0.5) or 0
+                    local hv = bit.band(wIdx * 2654435761 + step * 374761393, 0xFFFF)
+                    if (hv % 100) < math.floor(25 + amp * 75) then
+                        local b0 = (wIdx + uvOffs[1]) * 4
+                        local u0, v0 = mem[b0], mem[b0 + 1]
+                        local kind = hv % 4
+                        local mask = bit.band(math.floor(amp * 192), 0xF8)
+                        for i = 1, nv do
+                            local bi = (wIdx + uvOffs[i]) * 4
+                            if kind == 0 then
+                                -- Horizontal barcode stretch: pin all U to u0!
+                                mem[bi] = u0
+                                mem[bi + 1] = bit.band(bit.bxor(mem[bi + 1], bit.rshift(mask, 2)), 0xFF)
+                            elseif kind == 1 then
+                                -- Vertical barcode stretch: pin all V to v0!
+                                mem[bi] = bit.band(bit.bxor(mem[bi], bit.rshift(mask, 2)), 0xFF)
+                                mem[bi + 1] = v0
+                            elseif kind == 2 then
+                                -- U <-> V axis tear + bit-crush!
+                                local tu, tv = mem[bi], mem[bi + 1]
+                                mem[bi] = bit.band(tv, bit.bnot(bit.rshift(mask, 3)))
+                                mem[bi + 1] = bit.band(tu, bit.bnot(bit.rshift(mask, 3)))
+                            else
+                                -- Raw UV bit-plane XOR offset into neighboring atlas sheet!
+                                mem[bi] = bit.band(bit.bxor(mem[bi], mask), 0xFF)
+                                mem[bi + 1] = bit.band(bit.bxor(mem[bi + 1], bit.rshift(mask, 1)), 0xFF)
+                            end
+                        end
+                    end
+                end
+
+            elseif fx == 'poly_bitcrush' then
+                -- TRUE PS1 SCREEN-SPACE VERTEX BIT-CRUSH & CLASSIC STRAY RAZOR SPIKES!
+                local skipThis = (b.skipHud and isTex and tpageTx == 15) or (b.skipLowTx and isTex and tpageTx < 6)
+                if not skipThis then
+                    local step = (b.speed > 0) and math.floor(ph * 0.55) or 0
+                    local hv = bit.band(wIdx * 2654435761 + step * 1597334677, 0xFFFF)
+                    -- 1. Quantized bit-plane drop on vertices (authentic broken PS1 fixed-point snap)
+                    local dropBits = (amp >= 0.72) and 31 or ((amp >= 0.42) and 15 or ((amp >= 0.18) and 7 or 3))
+                    local keepMask = bit.bnot(dropBits)
+                    for i = 1, nv do
+                        local h = (wIdx + vOffs[i]) * 2
+                        i16[h]     = clamp(bit.band(i16[h], keepMask), -512, 1023)
+                        i16[h + 1] = clamp(bit.band(i16[h + 1], keepMask), -512, 1023)
+                    end
+                    -- 2. Classic PS1 stray razor spike tearing a single vertex off across the screen!
+                    local spikeMod = math.max(2, math.floor(14 - amp * 11))
+                    if (hv % spikeMod) == 0 then
+                        local tv = (hv % nv) + 1
+                        local h = (wIdx + vOffs[tv]) * 2
+                        local xorX = bit.band(math.floor(amp * 240), 0x1E0)
+                        local xorY = bit.band(math.floor(amp * 160), 0x0E0)
+                        i16[h]     = clamp(bit.bxor(i16[h], xorX), -420, 740)
+                        i16[h + 1] = clamp(bit.bxor(i16[h + 1], xorY), -360, 560)
+                    end
+                end
+
+            elseif fx == 'subtractive_ghost' then
+                -- TRUE PS1 GP0 SUBTRACTIVE DARK-MATTER BLENDING (abr=2: Back - Front!) + X-RAY GHOSTING!
+                local skipThis = (b.skipHud and isTex and tpageTx == 15) or (b.skipLowTx and isTex and tpageTx < 6)
+                if not skipThis then
+                    local hv = bit.band(wIdx * 2654435761, 0xFFFF)
+                    if (hv % 100) < math.floor(30 + amp * 70) then
+                        -- Force GP0 Semi-Transparency bit (0x02) on polygon command!
+                        mem[(wIdx + 1) * 4 + 3] = bit.bor(mem[(wIdx + 1) * 4 + 3], 0x02)
+                        if isTex and tpageIdx then
+                            -- Set PS1 hardware blend rate abr=2 (0x0040: Subtractive Back-Front!) or abr=1 (Additive X-Ray)
+                            local abrBits = ((amp >= 0.55) and ((hv % 3) == 0)) and 0x0020 or 0x0040
+                            u16[tpageIdx] = bit.band(bit.bor(bit.band(u16[tpageIdx], 0xFF9F), abrBits), 0x07FF)
+                        end
+                    end
+                end
+
+            elseif fx == 'sky_void_drop' then
+                -- Neutralizes untextured sky/void backdrop polygons into GP0 NOP so no_clear burns infinite PS1 trails into empty space!
+                if not isTex then
+                    u32[wIdx] = bit.bor(0x01000000, bit.band(u32[wIdx], 0x00FFFFFF))
+                    u32[wIdx + 1] = 0x00000000
+                    return true
+                end
             end
         end
     end
@@ -3644,6 +3955,11 @@ local function collectEffectiveGpuBends()
             local effStrength = clamp(math.floor(sig * (cab.gain or 75)), 0, 100)
             if effStrength >= 3 then
                 local fxMap = {
+                    gpu_tpage_hijack = 'tpage_hijack',
+                    gpu_clut_rot = 'clut_rot',
+                    gpu_uv_barcode = 'uv_barcode',
+                    gpu_poly_bitcrush = 'poly_bitcrush',
+                    gpu_subtractive = 'subtractive_ghost',
                     gpu_shatter = 'shatter',
                     gpu_vortex = 'vortex',
                     gpu_uv_tpage = 'liquid_uv',
@@ -3710,37 +4026,83 @@ local function collectEffectiveGpuBends()
             })
         end
     end
-    -- Fold in Germs live Town Fog/Lighting, Sky Dome Horizon Tint & Acid Fog GPU sliders!
+    -- Fold in Germs live Hardware Corruption Deck (TPage Bleed, CLUT Rot, UV/Poly Tear, Depth Dark-Matter, Void Smear)!
     if isGermsGpuActive() then
         local gs = state.germsSliders
         gs.gpuPhase = (gs.gpuPhase or 0) + 0.085
-        if gs.skyWarp > 0 then
+        if gs.cityWave > 0 then
             table.insert(active, {
-                fx = 'germs_sky_tint',
-                strength = clamp(math.floor(gs.skyWarp * 0.92), 10, 95),
-                speed = 35,
+                fx = 'tpage_hijack',
+                strength = gs.cityWave,
+                speed = 24,
                 spread = 100,
                 phase = gs.gpuPhase,
+                skipLowTx = true,
             })
         end
-        if gs.lightBias ~= 0 then
+        if gs.propWarp > 0 then
             table.insert(active, {
-                fx = 'germs_light',
-                strength = math.abs(gs.lightBias),
-                bias = gs.lightBias,
+                fx = 'clut_rot',
+                strength = gs.propWarp,
+                speed = 22,
+                spread = 100,
+                phase = gs.gpuPhase,
+                skipLowTx = true,
+            })
+        end
+        if gs.skyWarp > 0 then
+            table.insert(active, {
+                fx = 'uv_barcode',
+                strength = gs.skyWarp,
+                speed = 24,
+                spread = 100,
+                phase = gs.gpuPhase,
+                skipLowTx = true,
+            })
+            if gs.skyWarp >= 22 then
+                table.insert(active, {
+                    fx = 'poly_bitcrush',
+                    strength = gs.skyWarp,
+                    speed = 24,
+                    spread = 100,
+                    phase = gs.gpuPhase,
+                    skipLowTx = true,
+                })
+            end
+        end
+        if gs.lightBias > 0 then
+            table.insert(active, {
+                fx = 'subtractive_ghost',
+                strength = gs.lightBias,
+                speed = 20,
+                spread = 100,
+                phase = gs.gpuPhase,
+                skipLowTx = true,
+            })
+            if gs.lightBias >= 35 then
+                table.insert(active, {
+                    fx = 'z_scramble',
+                    strength = gs.lightBias,
+                    speed = 20,
+                    spread = 100,
+                    phase = gs.gpuPhase,
+                })
+            end
+        end
+        if gs.acidFog ~= 0 then
+            table.insert(active, {
+                fx = 'no_clear',
+                strength = 96,
                 speed = 0,
                 spread = 100,
                 phase = gs.gpuPhase,
             })
-        end
-        if gs.acidFog ~= 0 then
             table.insert(active, {
-                fx = 'gouraud_acid',
-                strength = 78,
-                speed = 45,
+                fx = 'sky_void_drop',
+                strength = 100,
+                speed = 0,
                 spread = 100,
                 phase = gs.gpuPhase,
-                skipLowTx = true,
             })
         end
     end
@@ -4369,6 +4731,12 @@ PCSX.WebServer.Handlers['circuit_vram_boxes'] = wrapHandler(function(req)
 end)
 
 local GPU_FX_LABELS = {
+    tpage_hijack = 'GPU: TPage VRAM Hijack',
+    clut_rot = 'GPU: CLUT Memory Rot',
+    uv_barcode = 'GPU: UV Barcode Tear',
+    poly_bitcrush = 'GPU: Poly Bit-Crush & Spikes',
+    subtractive_ghost = 'GPU: Subtractive Dark-Matter',
+    sky_void_drop = 'GPU: Sky Void Drop',
     no_clear = 'GPU: Hall of Mirrors',
     xray_glass = 'GPU: X-Ray Glass',
     mirror_world = 'GPU: Screen Mirror Tex',
@@ -4393,7 +4761,7 @@ local GPU_FX_LABELS = {
 
 PCSX.WebServer.Handlers['circuit_gpu_add'] = wrapHandler(function(req)
     local p = parseParams(req)
-    local fx = p.fx or 'vortex'
+    local fx = p.fx or 'tpage_hijack'
     local strength = clamp(math.floor(parseNum(p.strength, 65)), 1, 100)
     local speed = clamp(math.floor(parseNum(p.speed, 35)), 0, 100)
     local spread = clamp(math.floor(parseNum(p.spread, 100)), 5, 100)
@@ -4407,6 +4775,8 @@ PCSX.WebServer.Handlers['circuit_gpu_add'] = wrapHandler(function(req)
         speed = speed,
         spread = spread,
         phase = 0,
+        skipLowTx = parseBool(p.skipLowTx, false),
+        skipHud = parseBool(p.skipHud, false),
     }
     table.insert(state.circuit.gpuBends, mod)
     while #state.circuit.gpuBends > 16 do table.remove(state.circuit.gpuBends, 1) end
@@ -4493,6 +4863,11 @@ local SRC_LABELS = {
     dual_lfo = 'Dual LFO',
 }
 local DST_LABELS = {
+    gpu_tpage_hijack = 'TPage VRAM Hijack',
+    gpu_clut_rot = 'CLUT Memory Rot',
+    gpu_uv_barcode = 'UV Barcode Tear',
+    gpu_poly_bitcrush = 'Poly Bit-Crush/Spikes',
+    gpu_subtractive = 'Subtractive Dark-Matter',
     gpu_shatter = 'Polygon Shatter',
     gpu_vortex = 'Vortex Space',
     gpu_wireframe = 'Wireframe Strobe',

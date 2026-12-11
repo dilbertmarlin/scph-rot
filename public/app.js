@@ -36,7 +36,7 @@ const app = {
   shapeMode: 'add',
   shapeTarget: 'safe',
   circuitSubtab: 'gpu',
-  circuitGpuFx: 'wireframe',
+  circuitGpuFx: 'tpage_hijack',
   circuitSpuFx: 'reverb_cavern',
   circuitWave: 'sine',
   circuitVramFx: 'hsync_tear',
@@ -1081,6 +1081,12 @@ async function runInstantPreset(presetId) {
 // PSX CIRCUIT LAB (GPU PIPELINE, GTE RADAR WAVES, PATCHBAY, 60 FPS VRAM & RECIPES)
 // =========================================================================
 const GPU_FX_DESCS = {
+  tpage_hijack: 'TPage VRAM Hijack: Rewires live PS1 GP0 TPAGE page pointers & 4/8/15-bit color depths so 3D surfaces pull live screen mirrors, HUD sheets & raw VRAM bitmaps!',
+  clut_rot: 'CLUT Memory Rot: XORs & offsets polygon CLUT addresses into raw VRAM rows — authentic broken-BIOS dark/phosphor/inverted palette decay (zero generic rainbow).',
+  uv_barcode: 'UV Barcode Tear: Collapses, swaps & bit-crushes polygon UV coordinates in-place into stretched affine pixel barcodes & torn texture sheets.',
+  poly_bitcrush: 'Poly Bit-Crush & Spikes: Drops integer screen-coordinate bit-planes & shoots classic PS1 stray razor triangle shards across the viewport.',
+  subtractive_ghost: 'Subtractive Dark-Matter: Forces PS1 GP0 semi-transparency + abr=2 subtractive blending (Back - Front) for inverted dark-matter shadows & X-ray walls.',
+  sky_void_drop: 'Sky Void Drop: Neutralizes untextured sky/backdrop polygons into GP0 NOP so No-Clear burns infinite PS1 out-of-bounds trails into the sky.',
   wireframe: 'Hardware Wireframe: Rewrites live solid 3D triangles & quads into genuine PS1 GP0 0x48/0x58 vector wireframe polylines right inside PCSX-Redux!',
   point_cloud: 'Hardware Point Cloud: Converts 3D polygon vertices into real PS1 GP0 0x60/0x68 hardware dots & holographic voxel points inside PCSX-Redux!',
   z_reverse: 'Inside-Out 3D: Physically reverses the PS1 DMA2 Ordering Table linked list so distant cave rooms draw IN FRONT of Lara & foreground walls!',
@@ -2342,7 +2348,7 @@ function syncSliderLabels() {
     const sw = Number($('germsSkyWarp').value);
     $('valGermsSkyWarp').textContent = sw === 0 ? 'Off' : `${sw}%`;
     const gl = Number($('germsLightBias').value);
-    $('valGermsLightBias').textContent = gl === 0 ? 'Normal' : (gl < 0 ? `Dark ${Math.abs(gl)}%` : `Bright +${gl}%`);
+    $('valGermsLightBias').textContent = gl === 0 ? 'Off' : `${gl}%`;
     const fv = Number($('germsFovShift').value);
     $('valGermsFovShift').textContent = fv === 0 ? 'Normal' : (fv < 0 ? `Wide ${Math.abs(fv)}%` : `Tunnel +${fv}%`);
   }
@@ -2870,7 +2876,7 @@ function init() {
   if ($('btnResetGermsSliders')) {
     $('btnResetGermsSliders').addEventListener('click', () => {
       resetGermsSlidersUI(true);
-      notify('Germs 3D Town sliders reset cleanly.');
+      notify('Germs hardware corruption sliders reset cleanly.');
     });
   }
 

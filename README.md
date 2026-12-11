@@ -10,7 +10,7 @@ SCPH-ROT turns a live emulated PlayStation 1 (MIPS R3000A + GTE + GPU + SPU) int
 
 - **Live 60 FPS PS1 Screen & Full 1024x512 VRAM Canvas** — Streams raw GPU frames from PCSX-Redux over TCP/WebSocket with interactive VRAM region targeting, custom image/GIF injection (with 15-bit PS1 Bayer dithering), and live texture feedback loops.
 - **Circuit Lab (Modular PS1 Bending)**
-  - **GPU Ordering Table Intercepts** — Real-time PS1 hardware polygon/shader corruption (vertex wobble, affine warp, scanline shear, Gouraud acid lighting, stage waves) executed inside the emulator itself.
+  - **GPU Ordering Table Intercepts** — Real-time PS1 hardware packet corruption (`TPAGE` VRAM hijacking & 4/8/15-bit depth misreads, `CLUT` palette address rot, `UV` affine barcode tearing, polygon bit-crush & stray razor spikes, `abr=2` subtractive dark-matter blending, Z-order reversal/collapse, `GP0 0x02` void smears, `GP0 0x58` vector wireframes) executed inside PCSX-Redux.
   - **SPU Audio Bending** — Live 24-channel PlayStation Sound Processing Unit pitch, reverb, echo feedback, and voice register manipulation.
   - **Wave Lab & Modular Patchbay** — Route LFOs, oscillators, and audio bands directly into PS1 GPU, 3D geometry, VRAM, and SPU parameters.
   - **Audio File FFT Spectrum Analyzer** — Load any local song/audio file and carve draggable frequency bands with live adjustable center frequency, bandwidth, and threshold controls.

@@ -338,44 +338,44 @@
           </div>
         </div>
 
-        <!-- GERMS: NERAWARETA MACHI LIVE 3D ENGINE SLIDERS (AUTO-SHOWS WHEN GERMS IS RUNNING) -->
+        <!-- GERMS: NERAWARETA MACHI LIVE HARDWARE CORRUPTION DECK (AUTO-SHOWS WHEN GERMS IS RUNNING) -->
         <div class="scene3d-bar tr1-bar hidden" id="germsBar">
           <div class="scene3d-top">
-            <span class="scene3d-tag">GERMS 3D TOWN ENGINE</span>
+            <span class="scene3d-tag">GERMS HARDWARE CORRUPTION</span>
             <div class="row-gap">
-              <label class="toggle-pill" title="60 FPS iridescent Gouraud neon fog across Indenco buildings &amp; sky dome (HUD stays crisp)">
+              <label class="toggle-pill" title="Kills PS1 GP0 0x02 screen clear &amp; drops 3D Sky Dome for infinite out-of-bounds hall-of-mirrors trails">
                 <input type="checkbox" id="chkGermsAcidFog" />
                 <span class="toggle-track"></span>
-                <span class="toggle-text">Acid Fog</span>
+                <span class="toggle-text">Void Smear</span>
               </label>
-              <label class="toggle-pill" title="Scales cars, NPCs, boss, arrows &amp; office CRT props 2.2x in real 3D">
+              <label class="toggle-pill" title="Scrambles vertex indices &amp; axes on cars, NPCs, bosses &amp; mutants in live PS1 RAM">
                 <input type="checkbox" id="chkGermsGiantProps" />
                 <span class="toggle-track"></span>
-                <span class="toggle-text">Giant Cars/NPCs</span>
+                <span class="toggle-text">Entity Fracture</span>
               </label>
               <button class="btn btn-sm" id="btnResetGermsSliders">Reset Germs</button>
             </div>
           </div>
           <div class="scene3d-sliders tr1-sliders">
             <div class="slider-group">
-              <div class="slider-head"><span>Buildings Melt</span><span class="slider-val" id="valGermsArchMelt">Off</span></div>
+              <div class="slider-head"><span>Vertex Bit-Rot</span><span class="slider-val" id="valGermsArchMelt">Off</span></div>
               <input type="range" id="germsArchMelt" min="0" max="100" value="0" />
             </div>
             <div class="slider-group">
-              <div class="slider-head"><span>Concrete Wave</span><span class="slider-val" id="valGermsCityWave">Off</span></div>
+              <div class="slider-head"><span>TPage / VRAM Bleed</span><span class="slider-val" id="valGermsCityWave">Off</span></div>
               <input type="range" id="germsCityWave" min="0" max="100" value="0" />
             </div>
             <div class="slider-group">
-              <div class="slider-head"><span>Cars &amp; NPCs</span><span class="slider-val" id="valGermsPropWarp">Off</span></div>
+              <div class="slider-head"><span>CLUT Palette Rot</span><span class="slider-val" id="valGermsPropWarp">Off</span></div>
               <input type="range" id="germsPropWarp" min="0" max="100" value="0" />
             </div>
             <div class="slider-group">
-              <div class="slider-head"><span>Sky Dome</span><span class="slider-val" id="valGermsSkyWarp">Off</span></div>
+              <div class="slider-head"><span>UV &amp; Poly Tear</span><span class="slider-val" id="valGermsSkyWarp">Off</span></div>
               <input type="range" id="germsSkyWarp" min="0" max="100" value="0" />
             </div>
             <div class="slider-group">
-              <div class="slider-head"><span>Fog &amp; Lighting</span><span class="slider-val" id="valGermsLightBias">Normal</span></div>
-              <input type="range" id="germsLightBias" min="-100" max="100" value="0" />
+              <div class="slider-head"><span>Depth &amp; Dark-Matter</span><span class="slider-val" id="valGermsLightBias">Off</span></div>
+              <input type="range" id="germsLightBias" min="0" max="100" value="0" />
             </div>
             <div class="slider-group">
               <div class="slider-head"><span>Camera FOV</span><span class="slider-val" id="valGermsFovShift">Normal</span></div>
@@ -710,7 +710,12 @@
             </div>
 
             <div class="bend-pad-grid" id="gpuBendPads">
-              <button class="bend-pad active" data-fx="wireframe" title="Rewrites solid 3D triangles &amp; quads into real PS1 GP0 0x48/0x58 hardware wireframe polylines inside PCSX-Redux!">Wireframe</button>
+              <button class="bend-pad active" data-fx="tpage_hijack" title="Rewires polygon GP0 TPAGE pointers &amp; 4/8/15-bit modes — bleeds live screen &amp; raw VRAM bitmaps onto 3D surfaces">TPage Hijack</button>
+              <button class="bend-pad" data-fx="clut_rot" title="XORs &amp; shifts polygon CLUT palette addresses into raw VRAM rows — harsh broken-BIOS hardware color rot">CLUT Rot</button>
+              <button class="bend-pad" data-fx="uv_barcode" title="Collapses &amp; bit-crushes polygon UV coordinates into stretched affine pixel barcodes &amp; torn sheets">UV Barcodes</button>
+              <button class="bend-pad" data-fx="poly_bitcrush" title="Bit-plane crushes screen vertices &amp; shoots classic PS1 stray razor spikes across the viewport">Poly Bit-Crush</button>
+              <button class="bend-pad" data-fx="subtractive_ghost" title="Forces PS1 hardware GP0 subtractive blending (Back - Front) for inverted dark-matter ghosts &amp; X-ray walls">Dark-Matter</button>
+              <button class="bend-pad" data-fx="wireframe" title="Rewrites solid 3D triangles &amp; quads into real PS1 GP0 0x48/0x58 hardware wireframe polylines inside PCSX-Redux!">Wireframe</button>
               <button class="bend-pad" data-fx="point_cloud" title="Rewrites 3D polygons into real PS1 GP0 0x60/0x68 hardware vertex dots &amp; point clouds inside PCSX-Redux!">Point Cloud</button>
               <button class="bend-pad" data-fx="z_reverse" title="Physically reverses the PS1 DMA2 Ordering Table linked list so distant rooms draw IN FRONT of Lara (Inside-Out 3D!)">Inside-Out 3D</button>
               <button class="bend-pad" data-fx="z_scramble" title="Shuffles PS1 polygon depth sorting into Cubist overlapping Escher collages">Z-Scramble</button>
@@ -902,7 +907,12 @@
               <label class="field">
                 <span>Hardware Destination</span>
                 <select id="patchDest">
-                  <option value="gpu_shatter" selected>GPU: Polygon Shatter</option>
+                  <option value="gpu_tpage_hijack" selected>GPU: TPage VRAM Hijack</option>
+                  <option value="gpu_clut_rot">GPU: CLUT Memory Rot</option>
+                  <option value="gpu_uv_barcode">GPU: UV Barcode Tear</option>
+                  <option value="gpu_poly_bitcrush">GPU: Poly Bit-Crush &amp; Spikes</option>
+                  <option value="gpu_subtractive">GPU: Subtractive Dark-Matter</option>
+                  <option value="gpu_shatter">GPU: Polygon Shatter</option>
                   <option value="gpu_wireframe">GPU: Wireframe Strobe</option>
                   <option value="gpu_vortex">GPU: Vortex Space Warp</option>
                   <option value="gpu_hsync">GPU: H-Sync Wave</option>
