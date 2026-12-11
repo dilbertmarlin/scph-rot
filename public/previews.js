@@ -1,8 +1,9 @@
-// The menu and presets share a 320x240 PCSX-Redux capture of the homebrew
-// scene at dusk. Evolution passes its own live canvas instead.
+// Start each preset from the clean capture so the menu's corruption
+// doesn't stack with the effect being previewed.
 window.Previews = (() => {
   const make = (w,h) => Object.assign(document.createElement('canvas'),{width:w,height:h});
-  const art = document.getElementById('idleArt');
+  const art = new Image();
+  art.src = 'alpine-dusk.png';
 
   function study(name,seed,amount=1,source=art) {
     const canvas=make(128,80);
