@@ -77,7 +77,6 @@ window.Studio = (() => {
     for(const b of document.querySelectorAll('button[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===tab);
     $('mainTool').textContent={studio:'Effects',performance:'Perform',lab:'Inspector'}[work];
     if(document.querySelector('.studio').classList.contains('theater')) $('btnToggleTheater').click();
-    for(const d of document.querySelectorAll('.launcher-drawer')) d.classList.add('hidden');
     if(name==='performance') {
       PerformanceDeck.render();
       if(app.connected) fetchRack().then(()=>PerformanceDeck.render()).catch(report);
@@ -142,6 +141,25 @@ window.Studio = (() => {
     if(buttons[action]) $(buttons[action]).click();
     else run(()=>CaptureStudio[{png:'savePng',replay:'saveReplay',video:'toggleRecording'}[action]]())();
     return true;
+  }
+  // Limit title navigation to the visible, idle monitor. An active session
+  // keeps the arrow keys and Enter for camera and controller input.
+  function titleKey(e) {
+    if(app.connected || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+       !['ArrowDown','ArrowUp','Enter'].includes(e.key)) return;
+    const demo=$('startDemo'), library=$('startLibrary');
+    if(e.target===document.body) {
+      // Require a deliberate selection before launching anything. On a
+      // scrolling page leave the arrows available for page navigation.
+      if(e.key==='Enter' || document.documentElement.scrollHeight>innerHeight) return;
+    } else if(e.target!==demo && e.target!==library) return;
+    if(!demo.getClientRects().length || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    if(e.key==='Enter') {
+      if(!e.repeat) e.target.click();
+    } else {
+      (e.target===library ? demo : library).focus();
+    }
   }
   function onStatus(data) {
     const next=(data.connected?game():'offline')+'|'+app.profileId;
@@ -607,11 +625,62 @@ window.Studio = (() => {
   }
 
 
+  function initSplitter() {
+    const handle=$('dockSplitter'), studio=handle.parentElement;
+    const dock=studio.querySelector('.side-workspace');
+    const reset=()=>studio.style.removeProperty('--custom-dock');
+    // CSS clamps the dock at both ends and hides the splitter in stacked mode.
+    const resize=width=>studio.style.setProperty('--custom-dock',Math.round(width)+'px');
+    let startX, startWidth;
+    handle.onpointerdown=e=>{
+      if(e.button!==0 || !e.isPrimary) return;
+      startX=e.clientX;
+      startWidth=dock.offsetWidth;
+      handle.setPointerCapture(e.pointerId);
+    };
+    handle.onpointermove=e=>{
+      if(handle.hasPointerCapture(e.pointerId)) resize(startWidth+startX-e.clientX);
+    };
+    handle.ondblclick=reset;
+    handle.onkeydown=e=>{
+      if(e.key==='Enter') reset();
+      else if(e.key==='ArrowLeft') resize(dock.offsetWidth+12);
+      else if(e.key==='ArrowRight') resize(dock.offsetWidth-12);
+      else return;
+      e.preventDefault();
+    };
+    const monitor=studio.querySelector('.monitor-col');
+    new ResizeObserver(()=>{
+      if(handle.offsetWidth) {
+        handle.setAttribute('aria-valuenow',Math.round(100*monitor.offsetWidth/studio.clientWidth));
+        handle.setAttribute('aria-valuetext',monitor.offsetWidth+' pixels');
+      }
+    }).observe(monitor);
+  }
+
   function start() {
+    initSplitter();
     for(const b of document.querySelectorAll('button[data-workspace]')) b.onclick=()=>show(b.dataset.workspace);
     for(const b of document.querySelectorAll('button[data-tool]')) b.onclick=()=>show(workspace,b.dataset.tool);
     $('startDemo').onclick=()=>$('btnLaunch3D').click();
     $('startLibrary').onclick=()=>$('btnOpenLauncher').click();
+    function showInfo(about) {
+      $('infoTitle').textContent=about?'About SCPH-ROT':'Quick Reference';
+      $('quickContent').hidden=about;
+      $('aboutContent').hidden=!about;
+      $('keyReference').replaceChildren();
+      for(const [action,label] of Object.entries(names)) {
+        $('keyReference').append(el('kbd','',keys[action]),el('span','',label));
+      }
+      $('programInfo').showModal();
+    }
+    $('openHelp').onclick=()=>showInfo(false);
+    $('openAbout').onclick=()=>showInfo(true);
+    document.addEventListener('keydown',titleKey);
+    const hint=$('presetHint'), defaultHint=hint.textContent;
+    const restoreHint=()=>{ hint.textContent=defaultHint; };
+    $('instantPresets').addEventListener('pointerleave',restoreHint);
+    $('instantPresets').addEventListener('focusout',restoreHint);
     $('togglePresets').onclick=()=>{
       const hidden=$('instantPresets').hidden=!$('instantPresets').hidden;
       $('presetHint').hidden=hidden;
@@ -648,7 +717,7 @@ window.Studio = (() => {
     window.CaptureStudio.init();window.LabStudio.init();window.PerformanceDeck.init();
     init();
   }
-  return {start,decoratePreset,shortcut,pinList,onStatus,onAction,reflectRack,fetchRack,snap,snapshot,ranges,apply,show,restoreGesture};
+  return {start,decoratePreset,shortcut,shortcutKey:action=>keys[action],pinList,onStatus,onAction,reflectRack,fetchRack,snap,snapshot,ranges,apply,show,restoreGesture};
 
 })();
 Studio.start();

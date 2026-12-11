@@ -6,28 +6,31 @@
   flex-direction: column;
   overflow: hidden;
   background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--bg);
+  box-shadow: var(--bevel);
   font-size: 12px;
 }
 #labWorkspace[hidden], #labWorkspace [hidden], #labPicker[hidden] { display: none !important; }
-#labWorkspace header { background: #11141e; padding: 12px 12px 0; }
-#labWorkspace h3 { font-size: 13px; font-weight: 650; }
-#labWorkspace p { font-size: 12px; line-height: 1.5; color: #adb9d1; }
+#labWorkspace header { padding: 3px 3px 0; }
+#labWorkspace header .lab-line {
+  background: var(--blue-bar);
+  box-shadow: var(--bevel);
+  padding: 8px 10px;
+}
+#labWorkspace p { font-size: 12px; line-height: 1.5; color: var(--muted); }
 #labWorkspace button { cursor: pointer; }
 #labWorkspace button:disabled { opacity: .52; cursor: default; }
 #labWorkspace :focus-visible, #labPicker:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
-#labWorkspace input, #labWorkspace select { min-width: 0; padding: 6px 8px; }
+#labWorkspace input:not([type="checkbox"]), #labWorkspace select { min-width: 0; padding: 6px 8px; }
 #labWorkspace .btn { flex-shrink: 0; }
-#labWorkspace input[type="checkbox"] { accent-color: var(--teal); }
 #labWorkspace input[type="color"] {
-  border: 1px solid var(--border-hi);
-  background: var(--surface);
-  padding: 2px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: var(--inset);
+  padding: 3px;
   cursor: pointer;
   width: 55px;
   height: 30px;
-  border-radius: 5px;
 }
 #labWorkspace nav {
   display: grid;
@@ -35,71 +38,102 @@
   gap: 2px;
 }
 #labWorkspace nav button {
-  background: transparent;
-  color: #abb5cd;
-  font: 600 12px var(--sans);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 9px 1px;
+  background: var(--surface);
+  box-shadow: var(--bevel);
+  color: var(--text);
+  font: 11px var(--sans);
+  border: 1px solid var(--bg);
+  padding: 8px 1px;
 }
-#labWorkspace nav button:hover { color: var(--text); background: var(--surface); }
-#labWorkspace nav button[aria-pressed="true"] { border-color: var(--teal); color: var(--teal); }
-#labWorkspace #labFilters button { font-size: 11px; background: #10131f; border-radius: 5px 5px 0 0; }
-#labWorkspace details { margin: 8px 0; }
-#labWorkspace summary { list-style-position: inside; color: #b5c1d5; cursor: pointer; font-size: 11px; }
-#labWorkspace dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 9px; padding: 10px 10px 0; }
-#labWorkspace dt { color: #b0bed3; }
+#labWorkspace nav button:hover { background: var(--surface-hi); }
+#labWorkspace nav button[aria-pressed="true"] {
+  background: var(--blue-bar);
+  color: white;
+  box-shadow: var(--bevel), inset 0 -3px var(--teal);
+}
+#labWorkspace #labFilters button { font-size: 11px; letter-spacing: 0; }
+#labWorkspace details { margin: 8px; }
+#labWorkspace summary { list-style-position: inside; color: var(--text); cursor: pointer; font-size: 12px; }
+#labWorkspace dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 9px;
+  padding: 10px;
+  margin-top: 6px;
+  max-height: 25dvh;
+  overflow: auto;
+  background: var(--bg);
+  box-shadow: var(--inset);
+}
+#labWorkspace dt { color: var(--muted); }
 #labWorkspace dd { font-family: var(--mono); text-align: right; overflow-wrap: anywhere; }
-#labIdentity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
-#labBridge, #labStats { flex-shrink: 0; color: var(--teal); font: 11px var(--mono); }
-#labStats { margin-left: 6px; color: #a7b7d4; }
-#labWorkspace #labMessage {
-  border-block: 1px solid var(--border);
-  background: #171d2c;
-  color: #cfdbf3;
-  padding: 7px 13px;
-  overflow-wrap: anywhere;
-  font-size: 11px;
+#labIdentity {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: bold 12px var(--sans);
+  color: white;
 }
-#labWorkspace #labMessage.lab-error { color: var(--amber); background: var(--amber-dim); }
+#labBridge { flex-shrink: 0; color: var(--teal); font: bold 12px var(--mono); }
+#labStats { margin-left: 6px; color: var(--muted); font: 11px var(--mono); }
+#labWorkspace #labMessage {
+  background: var(--bg);
+  color: var(--teal);
+  box-shadow: var(--inset);
+  margin: 2px 3px 0;
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+  font: 12px/1.4 var(--mono);
+}
+#labWorkspace #labMessage.lab-error { color: var(--amber); }
 #labScroll {
   flex: 1;
   overflow: auto;
   padding: 13px;
-  scrollbar-color: var(--border-hi) transparent;
-  scrollbar-width: thin;
 }
 #labScroll section, #labEdit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-#labScroll label { font-size: 11px; color: #b2c1dc; min-width: 0; }
+#labScroll label { font-size: 12px; color: var(--muted); min-width: 0; }
 #labScroll label input:not([type="checkbox"]) { margin-top: 4px; font-family: var(--mono); }
 .lab-line, .lab-row, .lab-check { display: flex; align-items: center; gap: 7px; }
 .lab-row { align-items: end; }
 .lab-line { justify-content: space-between; }
 .lab-row label { flex: 1; }
-.lab-scale { font: 11px var(--mono); color: #a6b3ce; }
-.lab-scale i { display: inline-block; width: 64px; height: 7px; background: linear-gradient(90deg, #252c40, var(--teal)); }
-#labMap { width: 100%; image-rendering: pixelated; cursor: crosshair; }
-.lab-list { display: grid; gap: 6px; font-size: 12px; color: #b6c5de; line-height: 1.5; }
+.lab-scale { font: 11px var(--mono); color: var(--muted); }
+.lab-scale i {
+  display: inline-block;
+  width: 64px;
+  height: 8px;
+  background: repeating-linear-gradient(90deg, transparent 0 6px, var(--card) 6px 8px),
+              linear-gradient(90deg, #252c40, var(--teal));
+}
+#labMap {
+  width: 100%;
+  image-rendering: pixelated;
+  background: var(--bg);
+  outline: 2px solid var(--bg);
+  cursor: crosshair;
+}
+.lab-list { display: grid; gap: 6px; font-size: 12px; color: var(--muted); line-height: 1.5; }
 .lab-target {
   display: flex;
   align-items: center;
   gap: 5px;
   padding: 9px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  border: 1px solid var(--bg);
+  box-shadow: var(--bevel);
 }
 .lab-target > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .lab-target strong { color: var(--text); }
 .lab-target small { display: block; margin-block: 3px; color: var(--teal); font: 11px var(--mono); }
-.lab-target span { font-size: 11px; color: #adb9d1; }
+.lab-target span { font-size: 11px; }
 #labPicker { width: auto; max-width: 135px; font-size: 11px; padding: 5px 7px; border-color: var(--border-hi); }
 #labHex, #labBoard {
-  background: #080b12;
+  background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  box-shadow: var(--inset);
   padding: 10px;
-  color: #bbcae4;
+  color: var(--text);
 }
 #labAddr, #labHex { font-family: var(--mono); }
 #labHex {
@@ -109,15 +143,13 @@
   white-space: pre;
   font-size: 11px;
   line-height: 1.7;
-  scrollbar-color: var(--border-hi) transparent;
-  scrollbar-width: thin;
 }
 #labHex em { font-style: normal; color: var(--teal); }
 .lab-change { color: var(--amber); background: var(--amber-dim); }
 #labBoard { display: grid; min-height: 140px; place-items: center; overflow: hidden; padding: 0; }
 #labPaint { image-rendering: pixelated; height: auto; min-height: 12px; max-height: 230px; touch-action: none; cursor: crosshair; }
-#labEdit { padding: 10px; border: 1px solid var(--border-hi); border-radius: 7px; }
-@media (max-width: 1080px) {
+#labEdit { padding: 10px; background: var(--surface); box-shadow: var(--bevel); }
+@media (max-width: 960px) {
   #labWorkspace { overflow: visible; }
   #labScroll { overflow: visible; }
 }

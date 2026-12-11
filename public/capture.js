@@ -249,19 +249,16 @@ window.CaptureStudio = (() => {
     if (dialog) return;
     source = byId('screenCanvas');
     byId('captureTools').innerHTML = `
-      <button class="btn btn-sm btn-ghost" id="capOpen" aria-haspopup="dialog" aria-controls="captureDialog" title="Replay, GIF and video controls">
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-          <path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/><circle cx="8" cy="8" r="3" fill="currentColor" stroke="none"/>
-        </svg>Capture</button>
-      <button class="btn btn-sm btn-ghost" id="capQuickPng" title="Download the current PS1 frame at native resolution">PNG</button>
-      <button class="btn btn-sm btn-danger-outline" id="capStop" title="Stop recording and save video" hidden>
-        <span aria-hidden="true">■</span> <span id="capStopTime">00:00</span></button>
-      <button class="btn btn-sm btn-outline-teal" id="capQuickReplay">Save 15s</button>`;
+      <button id="capOpen" aria-haspopup="dialog" aria-controls="captureDialog" title="Replay, GIF and video controls"><i class="pix p12" aria-hidden="true"></i>Capture...</button>
+      <button id="capQuickPng" title="Download the current PS1 frame at native resolution"><i class="pix p13" aria-hidden="true"></i>PNG</button>
+      <button id="capStop" title="Stop recording and save video" hidden>
+        <i class="pix p11" aria-hidden="true"></i><span id="capStopTime">00:00</span></button>
+      <button id="capQuickReplay">Save 15s</button>`;
     dialog = document.createElement('dialog');
     dialog.id = 'captureDialog';
     dialog.setAttribute('aria-labelledby', 'capTitle');
     dialog.innerHTML = `
-      <header><h2 id="capTitle">Capture</h2><button class="btn btn-sm btn-ghost" id="capClose" aria-label="Close capture">✕</button></header>
+      <header class="caption"><i class="pix p12" aria-hidden="true"></i><h2 id="capTitle">Capture</h2><button class="window-key" id="capClose" aria-label="Close capture">×</button></header>
       <section>
         <label class="capToggle"><input type="checkbox" id="capEnabled" checked> Instant replay</label>
         <p>Keep 30 seconds of silent PS1 video in memory at up to 15 fps. Turning replay off clears the buffer.</p>

@@ -356,7 +356,7 @@ function sendPadMaskToPs1(mask) {
     app.ws.send(`PAD ${mask}`);
   }
   // Highlight live button test pills when Controller Settings drawer is open
-  if (!$('settingsDrawer').classList.contains('hidden')) {
+  if ($('settingsDrawer').open) {
     document.querySelectorAll('#padLivePills .pad-btn-pill').forEach((el) => {
       const bit = Number(el.dataset.bit);
       el.classList.toggle('pressed', (mask & (1 << bit)) !== 0);
@@ -562,8 +562,9 @@ function applyProfileToUI(profile) {
   app.profileSig = sig;
   app.profileId = profile.id;
 
-  // Update profile badge
-  $('profileBadge').textContent = profile.badge || profile.name || 'Auto-Detect';
+  const badge = profile.badge || profile.name || 'Auto-Detect';
+  $('profileBadge').textContent = badge.replace(/^Hardware GPU /, 'GPU ').replace(/ Profile( Active)?$/, '');
+  $('profileBadge').title = badge;
 
   // Sync smartRegions & labels from hardware-verified / profile targets
   const nextRegions = {};
@@ -1399,7 +1400,7 @@ function updateExtAudioButtons() {
   }
   if ($('extAudioStatus')) {
     const labels = {
-      off: 'Audio Input: Off (or drop song here)',
+      off: 'Audio off · Drop a song here',
       file: ea.trackName ? `Song: ${ea.trackName}` : 'Song File → PS1 (60 Hz)',
       mic: 'Live Mic FFT → PS1 (60 Hz)',
       synth: 'Demo Beat 128 BPM → PS1 (60 Hz)',
@@ -2283,7 +2284,7 @@ async function triggerChapterWarp(w) {
     resetDoaSlidersUI(false);
     resetGermsSlidersUI(false);
     document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => b.classList.remove('active'));
-    $('savestatesDrawer').classList.add('hidden');
+    $('savestatesDrawer').close();
     notify(`Warped straight to "${w.name}"! (Checkpoint updated)`);
     await pollStatus();
     autoDetectRegions(true);
@@ -2396,6 +2397,7 @@ function renderSavestates() {
     const gTag = document.createElement('span');
     gTag.className = 'ss-game-tag';
     gTag.textContent = s.gameTitle || s.gameKey;
+    gTag.title = gTag.textContent;
     thumbWrap.appendChild(gTag);
 
     const body = document.createElement('div');
@@ -2406,6 +2408,7 @@ function renderSavestates() {
     const nameEl = document.createElement('div');
     nameEl.className = 'ss-name';
     nameEl.textContent = s.name;
+    nameEl.title = s.name;
     const timeEl = document.createElement('div');
     timeEl.className = 'ss-time';
     timeEl.textContent = s.createdAt ? new Date(s.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
@@ -2445,7 +2448,7 @@ function renderSavestates() {
 async function loadBookmark(s) {
   try {
     notify(`Jumping to "${s.name}" (${s.gameTitle})...`, 'warn');
-    $('savestatesDrawer').classList.add('hidden');
+    $('savestatesDrawer').close();
     const r = await api('/api/savestates/load', { id: s.id });
     $('chkVideoLive').checked = false;
     $('chkShapeLoop').checked = false;
@@ -2578,7 +2581,7 @@ async function launchGameFromLibrary(game) {
       bios: $('inputBios').value.trim(),
       iso: game.path,
     });
-    $('launcherDrawer').classList.add('hidden');
+    $('launcherDrawer').close();
     notify(`Launching "${game.title}" in PCSX-Redux...`);
     setTimeout(() => { pollStatus(); autoDetectRegions(true); }, 2200);
   } catch (e) {
@@ -2616,6 +2619,7 @@ function renderGamesList() {
     const title = document.createElement('div');
     title.className = 'game-title';
     title.textContent = game.title;
+    title.title = game.title;
 
     const meta = document.createElement('div');
     meta.className = 'game-meta';
@@ -2842,7 +2846,9 @@ function init() {
   $('btnToggleTheater').addEventListener('click', () => {
     const studio = document.querySelector('.studio');
     const expanded = studio.classList.toggle('theater');
-    $('btnToggleTheater').textContent = expanded ? 'Show Controls' : 'Expand';
+    const label = expanded ? 'Show Controls' : 'Expand';
+    $('btnToggleTheater').setAttribute('aria-label', label);
+    $('btnToggleTheater').title = label + ' (' + Studio.shortcutKey('expand') + ')';
   });
   $('btnFullscreen').addEventListener('click', () => {
     const stage = $(app.viewMode === 'vram' ? 'vramStage' : 'screenStage');
@@ -2859,25 +2865,21 @@ function init() {
     } catch (e) { notify(e.message, 'err'); }
   });
 
-  // Launcher Drawer & PS1 Game Library
+  // Native dialogs take keyboard focus and return it to the opener on Escape.
   $('btnOpenLauncher').addEventListener('click', () => {
-    $('settingsDrawer').classList.add('hidden');
-    $('savestatesDrawer').classList.add('hidden');
-    $('launcherDrawer').classList.toggle('hidden');
-    if (!$('launcherDrawer').classList.contains('hidden') && app.gamesDir && app.gamesLibrary.length === 0) {
+    $('launcherDrawer').showModal();
+    if (app.gamesDir && app.gamesLibrary.length === 0) {
       scanGamesLibrary(app.gamesDir, true);
     }
   });
-  $('btnCloseLauncher').addEventListener('click', () => $('launcherDrawer').classList.add('hidden'));
+  $('btnCloseLauncher').addEventListener('click', () => $('launcherDrawer').close());
 
   // Save States / Scene Bookmarks Drawer
   $('btnOpenSavestates').addEventListener('click', () => {
-    $('launcherDrawer').classList.add('hidden');
-    $('settingsDrawer').classList.add('hidden');
-    $('savestatesDrawer').classList.toggle('hidden');
-    if (!$('savestatesDrawer').classList.contains('hidden')) fetchSavestates(true);
+    $('savestatesDrawer').showModal();
+    fetchSavestates(true);
   });
-  $('btnCloseSavestates').addEventListener('click', () => $('savestatesDrawer').classList.add('hidden'));
+  $('btnCloseSavestates').addEventListener('click', () => $('savestatesDrawer').close());
   document.querySelectorAll('#ssDrawerTabSwitch .seg').forEach((btn) => {
     btn.addEventListener('click', () => setSavestateDrawerTab(btn.dataset.sstab));
   });
@@ -2916,12 +2918,8 @@ function init() {
   });
 
   // Controller & Emulator Settings Drawer
-  $('btnOpenSettings').addEventListener('click', () => {
-    $('launcherDrawer').classList.add('hidden');
-    $('savestatesDrawer').classList.add('hidden');
-    $('settingsDrawer').classList.toggle('hidden');
-  });
-  $('btnCloseSettings').addEventListener('click', () => $('settingsDrawer').classList.add('hidden'));
+  $('btnOpenSettings').addEventListener('click', () => $('settingsDrawer').showModal());
+  $('btnCloseSettings').addEventListener('click', () => $('settingsDrawer').close());
   $('btnFocusEmu').addEventListener('click', async () => {
     try {
       await api('/api/emulator/focus', {});
@@ -2978,7 +2976,7 @@ function init() {
   $('btnBootBiosOnly').addEventListener('click', async () => {
     try {
       await api('/api/emulator/launch', { bios: $('inputBios').value.trim(), iso: '' });
-      $('launcherDrawer').classList.add('hidden');
+      $('launcherDrawer').close();
       notify('Booting PS1 BIOS in PCSX-Redux...');
       setTimeout(() => { pollStatus(); autoDetectRegions(true); }, 2000);
     } catch (e) { notify(e.message, 'err'); }

@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SCPH-ROT — 60 FPS PS1 Glitch Studio</title>
+  <link rel="icon" href="rot-mark.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="studio.css" />
   <link rel="stylesheet" href="capture.css" />
@@ -11,67 +12,127 @@
   <link rel="stylesheet" href="performance.css" />
 </head>
 <body data-workspace="studio">
-  <!-- CLEAN TOP BAR -->
   <header class="topbar">
-    <div class="brand">
-      <svg class="rot-mark" viewBox="0 0 36 36" aria-hidden="true"><path d="M18 1 34 10 18 19 2 10Z M2 14 16 22V35L2 27Z M34 14 20 22V35L34 27Z" fill="currentColor"/><path d="M5 19h23m-18 7h11M6 9h10" stroke="#10131d" stroke-width="2"/></svg>
-      <div class="brand-copy">
-        <div class="brand-name">SCPH-ROT <span class="fps-badge" id="fpsBadge">-- FPS</span></div>
-        <div class="brand-status"><div class="status-dot" id="connDot"></div><span id="connLabel">Checking emulator…</span></div>
+    <i class="pix p23" aria-hidden="true"></i>
+    <nav id="menuBar" role="menubar" aria-label="Main menu">
+      <button role="menuitem" aria-controls="fileMenu" aria-haspopup="true" aria-expanded="false" id="fileMenuLabel"><u>F</u>ile</button>
+      <div id="fileMenu" role="menu" aria-labelledby="fileMenuLabel" hidden>
+        <button role="menuitem" data-command="btnOpenLauncher"><i class="pix p0" aria-hidden="true"></i><span><u>O</u>pen Game / BIOS...</span></button>
+        <button role="menuitem" data-command="btnLaunch3D"><i class="pix p1" aria-hidden="true"></i><span><u>3</u>D Test Scene</span></button>
+        <hr />
+        <button role="menuitem" data-command="btnOpenSavestates"><i class="pix p2" aria-hidden="true"></i><span><u>S</u>ave States...</span></button>
       </div>
-    </div>
-    <nav class="mode-switch" aria-label="Workspace">
-      <button data-workspace="studio" aria-pressed="true">Studio</button>
-      <button data-workspace="performance" aria-pressed="false">Performance</button>
-      <button data-workspace="lab" aria-pressed="false">Laboratory</button>
+      <button role="menuitem" aria-controls="editMenu" aria-haspopup="true" aria-expanded="false" id="editMenuLabel" tabindex="-1"><u>E</u>dit</button>
+      <div id="editMenu" role="menu" aria-labelledby="editMenuLabel" hidden>
+        <button role="menuitem" data-command="btnUndoGlitch"><i class="pix p8" aria-hidden="true"></i><span><u>U</u>ndo Glitch</span><kbd data-key="undo"></kbd></button>
+        <button role="menuitem" data-command="btnRewind"><i class="pix p9" aria-hidden="true"></i><span>Re<u>w</u>ind 3 Seconds</span></button>
+        <hr />
+        <button role="menuitem" data-command="btnSaveCheckpoint"><i class="pix p7" aria-hidden="true"></i><span>Save <u>C</u>heckpoint</span></button>
+        <button role="menuitem" data-command="btnResetClean"><i class="pix p10" aria-hidden="true"></i><span><u>R</u>eset to Clean</span><kbd data-key="reset"></kbd></button>
+        <button role="menuitem" data-command="btnStopAll"><i class="pix p11" aria-hidden="true"></i><span><u>S</u>top All Effects</span><kbd data-key="stop"></kbd></button>
+      </div>
+      <button role="menuitem" aria-controls="viewMenu" aria-haspopup="true" aria-expanded="false" id="viewMenuLabel" tabindex="-1"><u>V</u>iew</button>
+      <div id="viewMenu" role="menu" aria-labelledby="viewMenuLabel" hidden>
+        <button role="menuitem" data-command="viewScreen"><i class="pix p15" aria-hidden="true"></i><span>PS1 <u>S</u>creen</span></button>
+        <button role="menuitem" data-command="viewMemory"><i class="pix p16" aria-hidden="true"></i><span>Video <u>M</u>emory</span></button>
+        <hr />
+        <button role="menuitem" data-command="btnToggleTheater"><span><u>T</u>oggle Controls</span><kbd data-key="expand"></kbd></button>
+        <button role="menuitem" data-command="btnFullscreen"><span><u>F</u>ull Screen</span></button>
+        <hr />
+        <button role="menuitem" data-command="workStudio"><i class="pix p18" aria-hidden="true"></i><span>St<u>u</u>dio</span></button>
+        <button role="menuitem" data-command="workPerformance"><i class="pix p19" aria-hidden="true"></i><span><u>P</u>erformance</span></button>
+        <button role="menuitem" data-command="workLab"><i class="pix p20" aria-hidden="true"></i><span><u>L</u>aboratory</span></button>
+      </div>
+      <button role="menuitem" aria-controls="emulationMenu" aria-haspopup="true" aria-expanded="false" id="emulationMenuLabel" tabindex="-1">E<u>m</u>ulation</button>
+      <div id="emulationMenu" role="menu" aria-labelledby="emulationMenuLabel" hidden>
+        <button role="menuitem" data-command="btnResume"><i class="pix p4" aria-hidden="true"></i><span><u>R</u>un</span></button>
+        <button role="menuitem" data-command="btnPause"><i class="pix p5" aria-hidden="true"></i><span><u>P</u>ause</span></button>
+        <button role="menuitem" data-command="btnRestart"><i class="pix p6" aria-hidden="true"></i><span>R<u>e</u>start</span></button>
+        <hr />
+        <button role="menuitemcheckbox" aria-checked="false" data-command="chkAutoRescue"><span><u>A</u>uto-Rescue</span></button>
+        <button role="menuitem" data-command="btnFocusEmu"><i class="pix p23" aria-hidden="true"></i><span>Show PCSX-Redu<u>x</u> Window</span></button>
+      </div>
+      <button role="menuitem" aria-controls="captureMenu" aria-haspopup="true" aria-expanded="false" id="captureMenuLabel" tabindex="-1"><u>C</u>apture</button>
+      <div id="captureMenu" role="menu" aria-labelledby="captureMenuLabel" hidden>
+        <button role="menuitem" data-command="capQuickPng"><i class="pix p13" aria-hidden="true"></i><span>Save <u>F</u>rame as PNG</span><kbd data-key="png"></kbd></button>
+        <button role="menuitem" data-command="capQuickReplay"><i class="pix p14" aria-hidden="true"></i><span>Save <u>R</u>eplay</span><kbd data-key="replay"></kbd></button>
+        <hr />
+        <button role="menuitem" data-command="capOpen"><i class="pix p12" aria-hidden="true"></i><span><u>C</u>apture Settings...</span></button>
+      </div>
+      <button role="menuitem" aria-controls="optionsMenu" aria-haspopup="true" aria-expanded="false" id="optionsMenuLabel" tabindex="-1"><u>O</u>ptions</button>
+      <div id="optionsMenu" role="menu" aria-labelledby="optionsMenuLabel" hidden>
+        <button role="menuitem" data-command="btnOpenSettings"><i class="pix p3" aria-hidden="true"></i><span><u>C</u>ontroller and Keyboard...</span></button>
+        <hr />
+        <button role="menuitemcheckbox" aria-checked="false" data-command="chkStackPresets"><span><u>S</u>tack Effects</span></button>
+        <button role="menuitem" data-command="btnAutoDetect"><i class="pix p17" aria-hidden="true"></i><span><u>F</u>ind Video Targets</span></button>
+      </div>
+      <button role="menuitem" aria-controls="helpMenu" aria-haspopup="true" aria-expanded="false" id="helpMenuLabel" tabindex="-1"><u>H</u>elp</button>
+      <div id="helpMenu" role="menu" aria-labelledby="helpMenuLabel" hidden>
+        <button role="menuitem" data-command="openHelp"><span><u>Q</u>uick Reference...</span></button>
+        <button role="menuitem" data-command="openAbout"><i class="pix p23" aria-hidden="true"></i><span><u>A</u>bout SCPH-ROT...</span></button>
+      </div>
     </nav>
-    <div class="top-actions">
-      <button class="btn btn-teal" id="btnLaunch3D" title="Boot the built-in 60 FPS photographic 3D PS1 test scene (House, Trees & Mountain)">3D Test Scene</button>
-      <button class="btn btn-outline-teal" id="btnOpenLauncher">Load Game / BIOS</button>
-      <button class="btn btn-ghost" id="btnOpenSavestates" title="Jump to saved spots across any part of your game, or bookmark your current spot">
-        Save States <span class="undo-count hidden" id="savestateCountBadge">0</span>
-      </button>
-      <button class="btn btn-ghost" id="btnOpenSettings" title="Xbox/Gamepad controls & native PCSX-Redux emulator settings">
-        <span class="pad-dot" id="padDot"></span>Settings
-      </button>
-    </div>
+    <nav class="mode-switch" aria-label="Workspace">
+      <button data-workspace="studio" id="workStudio" aria-pressed="true"><i class="pix p18" aria-hidden="true"></i>Studio</button>
+      <button data-workspace="performance" id="workPerformance" aria-pressed="false"><i class="pix p19" aria-hidden="true"></i>Performance</button>
+      <button data-workspace="lab" id="workLab" aria-pressed="false"><i class="pix p20" aria-hidden="true"></i>Laboratory</button>
+    </nav>
   </header>
-  <div class="transport">
+
+  <div class="transport" aria-label="Toolbar" role="group">
     <div class="transport-group">
-      <div class="btn-group">
-        <button class="btn btn-icon" id="btnResume" title="Play / Resume PS1">&#9654;</button>
-        <button class="btn btn-icon" id="btnPause" title="Pause PS1">&#10074;&#10074;</button>
-        <button class="btn btn-icon" id="btnRestart" title="Restart PS1">&#8635;</button>
-      </div>
-
-      <label class="rescue-pill" title="Automatically detects freezes, crashes, black screens, or emulator hangs and instantly restores your game without relaunching">
-        <input type="checkbox" id="chkAutoRescue" checked />
-        <span>Auto-Rescue</span>
-      </label>
-
-      <button class="btn btn-ghost" id="btnSaveCheckpoint" title="Save a clean checkpoint in memory and request a disk backup">Save Checkpoint</button>
-      <button class="btn btn-outline-amber" id="btnUndoGlitch" title="Undo the last glitch">
-        Undo <span class="undo-count hidden" id="undoCountBadge">0</span><span class="kbd">U</span>
-      </button>
-      <button class="btn btn-ghost" id="btnRewind" title="Rewind ~3 seconds back to an automatically captured healthy gameplay state">Rewind 3s</button>
-      <button class="btn btn-amber" id="btnResetClean" title="Stop all glitches and return to your saved clean checkpoint (Hotkey: R)">
-        Reset to Clean <span class="kbd">R</span>
-      </button>
-      <button class="btn btn-sm btn-danger-outline" id="btnStopAll">Stop All</button>
+      <button id="btnOpenLauncher" title="Open a game or BIOS" aria-label="Load Game / BIOS"><i class="pix p0" aria-hidden="true"></i>Open...</button>
+      <button id="btnLaunch3D" title="Boot the built-in 3D PS1 test scene" aria-label="3D Test Scene"><i class="pix p1" aria-hidden="true"></i>3D Test Scene</button>
+      <button id="btnOpenSavestates" title="Save states and chapter bookmarks"><i class="pix p2" aria-hidden="true"></i>Save States <span class="undo-count hidden" id="savestateCountBadge">0</span></button>
+      <button id="btnOpenSettings" aria-label="Settings" title="Controller and emulator settings"><i class="pix p3" aria-hidden="true"></i><span class="pad-dot" id="padDot"></span></button>
     </div>
-    <div id="captureTools"></div>
+    <div class="transport-group">
+      <button id="btnResume" title="Play / Resume PS1" aria-label="Play / Resume PS1"><i class="pix p4" aria-hidden="true"></i></button>
+      <button id="btnPause" title="Pause PS1" aria-label="Pause PS1"><i class="pix p5" aria-hidden="true"></i></button>
+      <button id="btnRestart" title="Restart PS1" aria-label="Restart PS1"><i class="pix p6" aria-hidden="true"></i></button>
+      <label title="Restore the game automatically after a crash or freeze">
+        <input type="checkbox" id="chkAutoRescue" checked /> Auto-Rescue
+      </label>
+    </div>
+    <div class="transport-group">
+      <button id="btnSaveCheckpoint" title="Save a clean checkpoint in memory and request a disk backup" aria-label="Save Checkpoint"><i class="pix p7" aria-hidden="true"></i>Checkpoint</button>
+      <button id="btnUndoGlitch" title="Undo the last glitch"><i class="pix p8" aria-hidden="true"></i>Undo<span class="undo-count hidden" id="undoCountBadge">0</span></button>
+      <button id="btnRewind" title="Rewind about 3 seconds to a healthy state"><i class="pix p9" aria-hidden="true"></i>Rewind 3s</button>
+      <button id="btnResetClean" title="Stop all glitches and return to your clean checkpoint"><i class="pix p10" aria-hidden="true"></i>Reset to Clean</button>
+      <button id="btnStopAll" title="Stop all effects"><i class="pix p11" aria-hidden="true"></i>Stop All</button>
+    </div>
+    <div class="transport-group" id="captureTools"></div>
   </div>
 
-  <!-- LAUNCH / PS1 GAME LIBRARY DRAWER -->
-  <section class="launcher-drawer hidden" id="launcherDrawer">
-    <div class="launcher-inner">
-      <div class="launcher-head">
-        <div>
-          <strong>PS1 Game Library &amp; BIOS</strong>
-          <p class="sub">Pick your PS1 games folder once—it stays remembered and scans subfolders automatically for .cue, .chd, .iso, .pbp, and .bin games.</p>
-        </div>
-        <button class="btn btn-sm" id="btnCloseLauncher">Close</button>
+  <button hidden id="openHelp"></button>
+  <button hidden id="openAbout"></button>
+  <dialog id="programInfo" aria-labelledby="infoTitle">
+    <form method="dialog">
+      <div class="caption"><i class="pix p23" aria-hidden="true"></i><strong id="infoTitle">SCPH-ROT</strong><button aria-label="Close" class="window-key">×</button></div>
+      <div class="help-content" id="aboutContent">
+        <img src="wordmark.svg" alt="SCPH-ROT" width="226" height="30" />
+        <p>PS1 Glitch Studio, version 2.0</p>
+        <p>A real-time editor for PlayStation graphics, memory and audio using PCSX-Redux.</p>
       </div>
+      <div class="help-content" id="quickContent">
+        <p><b>Getting started</b></p>
+        <p>Choose 3D Test Scene to explore the cabin, or use File &gt; Open Game / BIOS to select your own disc.</p>
+        <p>Save a checkpoint before experimenting. Choose a target below the monitor and click an effect. Use Undo to reverse the last change or Reset to Clean to return to the checkpoint.</p>
+        <p><b>Keyboard shortcuts</b></p>
+        <div id="keyReference"></div>
+        <p>Change shortcut keys in Options &gt; Controller and Keyboard.</p>
+      </div>
+      <button class="btn" autofocus>OK</button>
+    </form>
+  </dialog>
+
+  <dialog class="launcher-drawer" id="launcherDrawer" aria-labelledby="launcherTitle">
+    <div class="launcher-inner">
+      <div class="caption">
+        <i class="pix p0" aria-hidden="true"></i><strong id="launcherTitle">Open Game / BIOS</strong>
+        <button class="window-key" id="btnCloseLauncher" aria-label="Close">×</button>
+      </div>
+      <p class="sub">Choose your games folder to scan it and its subfolders for PS1 discs.</p>
 
       <!-- GAMES FOLDER PICKER + SEARCH -->
       <div class="library-toolbar">
@@ -81,7 +142,7 @@
           <button class="btn btn-ghost" id="btnRescanGames">Rescan</button>
         </div>
         <div class="row-gap" style="flex: 0.9;">
-          <input type="text" id="inputGameSearch" placeholder="Search games..." />
+          <input type="text" autofocus id="inputGameSearch" aria-label="Search games" placeholder="Search games..." />
           <span class="lib-count" id="gameCountBadge">0 games</span>
         </div>
       </div>
@@ -107,30 +168,24 @@
         </label>
       </div>
     </div>
-  </section>
+  </dialog>
 
-  <!-- SAVE STATES / SCENE BOOKMARKS DRAWER -->
-  <section class="launcher-drawer hidden" id="savestatesDrawer">
+  <dialog class="launcher-drawer" id="savestatesDrawer" aria-labelledby="savestatesTitle">
     <div class="launcher-inner">
-      <div class="launcher-head">
-        <div>
-          <strong>Save States &amp; Chapter Warp</strong>
-          <p class="sub">Jump straight to any chapter or level on your own disc (no save files needed), or save, export &amp; import portable save-state packs.</p>
-        </div>
-        <div class="row-gap">
-          <div class="segmented" id="ssDrawerTabSwitch">
-            <button class="seg active" data-sstab="bookmarks">My Save States</button>
-            <button class="seg" data-sstab="warps">Chapter Warp <span class="tab-badge hidden" id="warpCountBadge">0</span></button>
-          </div>
-          <button class="btn btn-sm" id="btnCloseSavestates">Close</button>
-        </div>
+      <div class="caption">
+        <i class="pix p2" aria-hidden="true"></i><strong id="savestatesTitle">Save States and Chapter Warp</strong>
+        <button class="window-key" id="btnCloseSavestates" aria-label="Close">×</button>
+      </div>
+      <div class="segmented" id="ssDrawerTabSwitch">
+        <button class="seg active" data-sstab="bookmarks">My Save States</button>
+        <button class="seg" data-sstab="warps">Chapter Warp <span class="tab-badge hidden" id="warpCountBadge">0</span></button>
       </div>
 
       <!-- TAB 1: MY SAVE STATES + PORTABLE PACK EXPORT/IMPORT -->
       <div id="ssBookmarksPanel">
         <div class="library-toolbar">
           <div class="row-gap" style="flex: 1.6;">
-            <input type="text" id="inputSavestateName" placeholder="Name this spot (e.g. Level 1: Caves, Boss Room, Night Town)..." />
+            <input type="text" autofocus id="inputSavestateName" aria-label="Save state name" placeholder="Name this spot (e.g. Level 1: Caves, Boss Room, Night Town)..." />
             <button class="btn btn-teal" id="btnSaveBookmark">Save Current Spot</button>
           </div>
           <div class="row-gap">
@@ -162,17 +217,13 @@
         </div>
       </div>
     </div>
-  </section>
+  </dialog>
 
-  <!-- CONTROLLER & EMULATOR SETTINGS DRAWER -->
-  <section class="launcher-drawer hidden" id="settingsDrawer">
+  <dialog class="launcher-drawer" id="settingsDrawer" aria-labelledby="settingsTitle">
     <div class="launcher-inner">
-      <div class="launcher-head">
-        <div>
-          <strong>Controller &amp; Emulator Settings</strong>
-          <p class="sub">Plug in an Xbox / PlayStation / USB controller and press any button—it works live at 60 FPS right inside this window.</p>
-        </div>
-        <button class="btn btn-sm" id="btnCloseSettings">Close</button>
+      <div class="caption">
+        <i class="pix p22" aria-hidden="true"></i><strong id="settingsTitle">Controller and Emulator Settings</strong>
+        <button class="window-key" id="btnCloseSettings" aria-label="Close">×</button>
       </div>
 
       <div class="settings-grid">
@@ -183,8 +234,7 @@
               <div class="section-sub" id="padStatusSub">Connect your Xbox controller (USB or Bluetooth) and press A / Start to activate.</div>
             </div>
             <label class="toggle-pill">
-              <input type="checkbox" id="chkPadEnabled" checked />
-              <span class="toggle-track"></span>
+              <input type="checkbox" autofocus id="chkPadEnabled" checked />
               <span class="toggle-text">Active</span>
             </label>
           </div>
@@ -218,28 +268,29 @@
           <div id="shortcutGrid"></div>
           <button class="btn btn-sm" id="resetKeys">Restore defaults</button>
           <div class="section-title">Native PCSX-Redux Settings</div>
-          <div class="section-sub">Need full emulator settings (Controllers / Analog DualShock, GPU Shaders, Audio, Emulation Speed, Memory Cards, Debugger)? Bring the real PCSX-Redux window to the front:</div>
-          <button class="btn btn-teal full" id="btnFocusEmu">Open PCSX-Redux Window &amp; Menus</button>
-          <div class="section-sub">Inside PCSX-Redux, click <strong>Configuration &rarr; Controllers</strong>, <strong>Emulation</strong>, or <strong>GPU</strong> at the top menu bar.</div>
+          <div class="section-sub">Open PCSX-Redux to configure controllers, video, audio or memory cards.</div>
+          <button class="btn btn-teal full" id="btnFocusEmu">Show PCSX-Redux...</button>
         </div>
       </div>
     </div>
-  </section>
+  </dialog>
 
   <!-- MAIN TWO-COLUMN STUDIO -->
   <main class="studio">
     <!-- LEFT HERO: TRUE 60 FPS LIVE PS1 CANVAS (+ OPTIONAL VIDEO MEMORY MAP) -->
     <section class="monitor-col">
       <div class="card monitor-card">
-        <div class="monitor-header">
+        <div class="monitor-header caption">
           <div class="segmented" id="viewSwitch">
-            <button class="seg active" data-view="screen">PS1 Screen</button>
-            <button class="seg" data-view="vram">Video Memory</button>
+            <button class="seg active" id="viewScreen" data-view="screen"><i class="pix p15" aria-hidden="true"></i>PS1 Screen</button>
+            <button class="seg" id="viewMemory" data-view="vram"><i class="pix p16" aria-hidden="true"></i>Video Memory</button>
+          </div>
+          <div class="monitor-status">
+            <span class="status-dot" id="connDot"></span><span id="connLabel">Checking emulator…</span>
           </div>
           <div class="row-gap">
-            <div class="monitor-meta" id="activeTargetBadge">Targeting: Screen</div>
-            <button class="btn btn-sm btn-ghost" id="btnToggleTheater" title="Hide/show the right controls sidebar (Hotkey: F)">Expand</button>
-            <button class="btn btn-sm btn-ghost" id="btnFullscreen" title="Browser Fullscreen">&#x26F6;</button>
+            <button class="window-key" id="btnToggleTheater" title="Expand monitor" aria-label="Expand"></button>
+            <button class="window-key" id="btnFullscreen" title="Full screen" aria-label="Browser Fullscreen"></button>
           </div>
         </div>
 
@@ -250,10 +301,12 @@
           <div class="empty-stage" id="screenPlaceholder">
             <img id="idleArt" src="alpine-rot.png" width="320" height="240" alt="" draggable="false" fetchpriority="high" />
             <div class="start-block">
-              <div class="standby-tag">SCPH-ROT &nbsp; / &nbsp; PS1 GLITCH STUDIO</div>
-              <div class="empty-title">Start a session</div>
-              <p>Try the built-in 3D scene or open your own disc.</p>
-              <div class="row-gap"><button class="btn btn-teal" id="startDemo">▶ &nbsp;3D Test Scene</button><button class="btn" id="startLibrary">Load Game / BIOS</button></div>
+              <img class="title-logo" src="wordmark.svg" alt="SCPH-ROT" width="302" height="40" />
+              <div class="standby-tag">PS1 GLITCH STUDIO</div>
+              <nav class="start-choices" aria-label="Start a session">
+                <button id="startDemo">3D Test Scene</button>
+                <button id="startLibrary">Load Game / BIOS</button>
+              </nav>
             </div>
           </div>
         </div>
@@ -272,7 +325,6 @@
             <div class="row-gap">
               <label class="toggle-pill">
                 <input type="checkbox" id="chkAutoOrbit" />
-                <span class="toggle-track"></span>
                 <span class="toggle-text">Gentle Pan</span>
               </label>
               <button class="btn btn-sm" id="btnResetCam">Reset Camera</button>
@@ -301,7 +353,6 @@
             <div class="row-gap">
               <label class="toggle-pill" title="60 FPS pulsing shadow &amp; light waves across every 3D cave room">
                 <input type="checkbox" id="chkTr1LightPulse" />
-                <span class="toggle-track"></span>
                 <span class="toggle-text">Light Pulse</span>
               </label>
               <button class="btn btn-sm" id="btnResetTr1Sliders">Reset TR1</button>
@@ -342,12 +393,10 @@
             <div class="row-gap">
               <label class="toggle-pill" title="60 FPS wave ripple across the 3D arena floor &amp; skybox (fighters stay sharp)">
                 <input type="checkbox" id="chkDoaArenaWave" />
-                <span class="toggle-track"></span>
                 <span class="toggle-text">Arena Wave</span>
               </label>
               <label class="toggle-pill" title="60 FPS rainbow Gouraud neon lights across fighters &amp; stage">
                 <input type="checkbox" id="chkDoaNeonLights" />
-                <span class="toggle-track"></span>
                 <span class="toggle-text">Neon Lights</span>
               </label>
               <button class="btn btn-sm" id="btnResetDoaSliders">Reset DOA</button>
@@ -388,12 +437,10 @@
             <div class="row-gap">
               <label class="toggle-pill" title="Kills PS1 GP0 0x02 screen clear &amp; drops 3D Sky Dome for infinite out-of-bounds hall-of-mirrors trails">
                 <input type="checkbox" id="chkGermsAcidFog" />
-                <span class="toggle-track"></span>
                 <span class="toggle-text">Void Smear</span>
               </label>
               <label class="toggle-pill" title="Scrambles vertex indices &amp; axes on cars, NPCs, bosses &amp; mutants in live PS1 RAM">
                 <input type="checkbox" id="chkGermsGiantProps" />
-                <span class="toggle-track"></span>
                 <span class="toggle-text">Entity Fracture</span>
               </label>
               <button class="btn btn-sm" id="btnResetGermsSliders">Reset Germs</button>
@@ -429,27 +476,19 @@
 
         <!-- SIMPLE "WHERE TO APPLY" SELECTOR (AUTO-POPULATED PER GAME / GPU HARDWARE) -->
         <div class="target-bar">
-          <span class="target-label">Apply to:</span>
+          <span class="target-label">Apply to</span>
           <div class="target-pills" id="targetPills">
             <button class="target-pill active" data-target="screen">Screen</button>
             <button class="target-pill" data-target="textures">Active Textures</button>
             <button class="target-pill" data-target="palettes">Color Palettes</button>
             <button class="target-pill" data-target="everything">Full VRAM</button>
           </div>
-          <button class="btn btn-sm" id="btnAutoDetect" title="Re-scan live PS1 GPU packets to map exact screen, texture & CLUT palette regions">Auto-Find</button>
+          <button class="btn btn-sm" id="btnAutoDetect" title="Re-scan live PS1 GPU packets to map exact screen, texture & CLUT palette regions"><i class="pix p17" aria-hidden="true"></i>Auto-Find</button>
         </div>
       </div>
 
-      <!-- FRIENDLY LIVE STATUS STRIP -->
-      <div class="status-strip" id="statusStrip" role="status">
-        <span class="status-pill-dot" id="toastDot"></span>
-        <span class="status-msg" id="toastMsg">Ready. Use OpenBIOS for the built-in scene.</span>
-        <span class="status-hint" id="checkpointBadge">Auto-Checkpoint Ready</span>
-      </div>
-
-      <!-- COLLAPSIBLE ADVANCED DRAWER -->
       <details class="advanced-drawer" id="advancedDrawer">
-        <summary>Advanced Hardware Details <span class="muted">(hex memory ranges, raw coordinates &amp; active layers)</span></summary>
+        <summary>Advanced Hardware Details</summary>
         <div class="advanced-body">
           <div class="adv-grid">
             <div class="adv-box">
@@ -494,6 +533,8 @@
     </section>
 
     <!-- RIGHT CREATIVE STUDIO -->
+    <div id="dockSplitter" role="separator" tabindex="0" aria-label="Monitor width" aria-orientation="vertical"
+         title="Drag to resize the monitor. Double-click to reset."></div>
     <aside class="side-workspace">
       <nav class="tool-switch" aria-label="Creative tools">
         <button data-tool="main" aria-pressed="true" id="mainTool">Effects</button>
@@ -506,7 +547,7 @@
       <div class="card presets-card">
         <div class="card-head">
           <div class="row-gap">
-            <span class="card-title">Instant Effects</span>
+            <i class="pix p21" aria-hidden="true"></i><span class="card-title">Instant Effects</span>
             <span class="profile-pill" id="profileBadge">Auto-Detect</span>
           </div>
           <div class="row-gap">
@@ -514,11 +555,11 @@
               <input type="checkbox" id="chkStackPresets" checked />
               <span>Stack</span>
             </label>
-            <button class="btn btn-sm btn-ghost" id="togglePresets" aria-label="Collapse instant effects" aria-expanded="true">−</button>
+            <button class="window-key" id="togglePresets" aria-label="Collapse instant effects" aria-expanded="true">−</button>
           </div>
         </div>
         <div class="preset-grid" id="instantPresets"></div>
-        <div id="presetHint">Hover for details. Star an effect to pin it in Performance.</div>
+        <div id="presetHint">Hover for details. Star to pin in Performance.</div>
       </div>
 
       <!-- 4 CREATIVE TABS (INCLUDING UNIQUE PS1 CIRCUIT LAB!) -->
@@ -541,7 +582,6 @@
               </div>
               <label class="toggle-pill">
                 <input type="checkbox" id="chkShapeLoop" />
-                <span class="toggle-track"></span>
                 <span class="toggle-text">Auto-Loop</span>
               </label>
             </div>
@@ -582,7 +622,6 @@
               </div>
               <label class="toggle-pill">
                 <input type="checkbox" id="chkVideoLive" />
-                <span class="toggle-track"></span>
                 <span class="toggle-text">Live</span>
               </label>
             </div>
@@ -638,8 +677,7 @@
                     <div class="section-sub">Keeps your image visible &amp; updates instantly when you drag sliders.</div>
                   </div>
                   <label class="toggle-pill big-toggle">
-                    <input type="checkbox" id="chkImageLive" />
-                    <span class="toggle-track"></span>
+                    <input type="checkbox" id="chkImageLive" aria-label="Show Live on PS1" />
                   </label>
                 </div>
                 <button class="btn btn-ghost full" id="btnImageBake" title="Writes your image once into PS1 memory so Video FX or the game can smear it naturally">
@@ -684,7 +722,6 @@
               </div>
               <label class="toggle-pill">
                 <input type="checkbox" id="chkRamStream" />
-                <span class="toggle-track"></span>
                 <span class="toggle-text">Stream</span>
               </label>
             </div>
@@ -883,7 +920,7 @@
             <div class="ext-audio-box" id="extAudioBox">
               <input type="file" id="audioFileInput" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac" hidden />
               <div class="row-between">
-                <span class="mini-label ext-audio-title" id="extAudioStatus">Audio Input: Off (or drop song here)</span>
+                <span class="mini-label ext-audio-title" id="extAudioStatus">Audio off · Drop a song here</span>
                 <div class="row-gap">
                   <button class="rack-mini-btn" id="btnAudioFile" title="Pick any MP3, WAV, OGG, FLAC, or M4A song/audio file from your computer">Load Song...</button>
                   <button class="rack-mini-btn" id="btnAudioMic" title="Use your microphone or audio interface input">Mic</button>
@@ -1165,6 +1202,12 @@
     </aside>
   </main>
 
+  <footer class="status-strip" id="statusStrip" role="status">
+    <span class="status-msg"><i class="status-pill-dot" id="toastDot"></i><span id="toastMsg">Ready. Use OpenBIOS for the built-in scene.</span></span>
+    <span id="activeTargetBadge">Targeting: Screen</span>
+    <span class="status-hint" id="checkpointBadge">Auto-Checkpoint Ready</span>
+    <span class="fps-badge" id="fpsBadge">-- FPS</span>
+  </footer>
   <script src="studio-core.js"></script>
   <script src="previews.js"></script>
   <script src="app.js"></script>
@@ -1172,5 +1215,6 @@
   <script src="lab.js"></script>
   <script src="performance.js"></script>
   <script src="studio.js"></script>
+  <script src="menubar.js"></script>
 </body>
 </html>

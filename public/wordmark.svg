@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 302 40">
+  <title>SCPH-ROT</title>
+  <defs>
+    <linearGradient id="foil" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".44" stop-color="#d6efff"/>
+      <stop offset=".5" stop-color="#92b9f9"/>
+      <stop offset=".51" stop-color="#577fdc"/>
+      <stop offset=".58" stop-color="#88aff8"/>
+      <stop offset=".86" stop-color="#d5efff"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <g id="type" transform="translate(10 2) skewX(-13)" fill-rule="evenodd">
+      <path d="M34 0H6L0 6V14L5 19H24V24H0V31H28L34 25V17L29 12H10V7H34Z"/>
+      <path d="M72 0H45L38 7V24L45 31H72V23H50L48 21V10L50 8H72Z"/>
+      <path d="M76 0H105L111 6V16L105 22H86V31H76ZM86 7V15H99L101 13V9L99 7Z"/>
+      <path d="M115 0H125V11H140V0H150V31H140V19H125V31H115Z"/>
+      <path d="M155 11H172V19H155Z"/>
+      <path d="M177 0H206L212 6V15L206 21L214 31H202L195 22H187V31H177ZM187 7V15H200L202 13V9L200 7Z"/>
+      <path d="M223 0H246L253 7V24L246 31H223L216 24V7ZM228 8L226 10V21L228 23H241L243 21V10L241 8Z"/>
+      <path d="M255 0H291V8H278V31H268V8H255Z"/>
+    </g>
+  </defs>
+  <use xlink:href="#type" y="4" fill="#142a8a" stroke="#030825" stroke-width="2"/>
+  <use xlink:href="#type" y="2" fill="#365bf3" stroke="#203fa7" stroke-width="2"/>
+  <use xlink:href="#type" fill="url(#foil)" stroke="#e4f6ff" stroke-width=".65"/>
+</svg>

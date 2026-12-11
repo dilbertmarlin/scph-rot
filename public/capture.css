@@ -1,12 +1,5 @@
-#captureTools {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-#captureTools .btn { gap: 5px; padding: 5px 8px; }
 #captureTools [hidden], #captureDialog [hidden] { display: none !important; }
-#captureTools button:disabled, #captureDialog button:disabled {
+#captureDialog button:disabled {
   opacity: .55;
   cursor: default;
   transform: none;
@@ -15,36 +8,35 @@
 #captureDialog {
   width: min(426px, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);
-  border: 1px solid var(--border-hi);
+  border: 1px solid var(--bg);
   background: var(--card);
   color: var(--text);
-  border-radius: 12px;
-  padding: 0;
+  padding: 3px;
   margin: auto;
-  box-shadow: 0 16px 70px #0009;
+  box-shadow: var(--raise), 3px 3px #0005;
   overflow: auto;
   overscroll-behavior: contain;
   color-scheme: dark;
 }
-#captureDialog::backdrop { background: rgb(4 6 12 / 66%); }
-#captureDialog header, #captureDialog footer, #captureDialog .capMeter {
+#captureDialog footer, #captureDialog .capMeter {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
 }
-#captureDialog header, #captureDialog footer {
-  padding: 12px 18px;
+#captureDialog h2 { font: inherit; }
+#captureDialog .capToggle:not(.capAudio) { font-weight: bold; }
+#captureDialog footer {
+  padding: 10px 12px;
   background: var(--bg);
+  box-shadow: var(--inset);
 }
-#captureDialog h2 { font-size: 16px; }
-#captureDialog h3, #captureDialog .capToggle { font-size: 13px; font-weight: 650; }
 #captureDialog section {
-  padding: 16px 18px;
+  padding: 15px;
   display: grid;
   gap: 10px;
-  border-top: 1px solid var(--border);
 }
+#captureDialog section + section { border-top: 1px solid var(--border); }
 #captureDialog p, #captureDialog footer { font-size: 12px; line-height: 1.45; color: var(--muted); }
 #captureDialog .capToggle {
   display: inline-flex;
@@ -61,9 +53,26 @@
   font-size: 12px;
 }
 #captureDialog select { margin-top: 5px; }
-#captureDialog .capMeter { font: 11px var(--mono); color: var(--teal); margin: 3px 0; }
-#captureDialog progress { min-width: 40px; height: 6px; flex: 1; accent-color: var(--teal); }
-#captureDialog footer { border-top: 1px solid var(--border); }
+#captureDialog .capMeter {
+  font: 12px var(--mono);
+  color: var(--teal);
+  padding: 7px 9px;
+  background: var(--bg);
+  box-shadow: var(--inset);
+}
+#captureDialog progress {
+  min-width: 40px;
+  height: 10px;
+  flex: 1;
+  appearance: none;
+  border: 0;
+  background: var(--surface);
+  --segments: repeating-linear-gradient(90deg, var(--teal) 0 6px, var(--bg) 6px 8px);
+}
+#captureDialog progress::-webkit-progress-bar { background: var(--surface); }
+#captureDialog progress::-webkit-progress-value { background: var(--segments); }
+#captureDialog progress::-moz-progress-bar { background: var(--segments); }
+#capTime, #capMessage { overflow-wrap: anywhere; }
 #captureDialog a { color: var(--teal); white-space: nowrap; }
 #capMessage[data-level="err"] { color: var(--danger); }
 #capMessage[data-level="warn"] { color: var(--amber); }
