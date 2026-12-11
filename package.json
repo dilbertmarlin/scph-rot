@@ -1,0 +1,16 @@
+{
+  "name": "scph-rot",
+  "version": "1.0.0",
+  "description": "SCPH-ROT — 60 FPS real-time PlayStation 1 circuit-bending, 3D geometry warping, VRAM/RAM/SPU glitch studio for PCSX-Redux",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dilbertmarlin/scph-rot.git"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,23 @@
+# Local user configuration & saved glitch recipes (contains local machine paths)
+config.json
+recipes.json
+
+# External emulator & MIPS cross-compiler toolchain (download locally)
+emulator/
+toolchain/
+
+# Runtime RAM dumps, local game save states & harvested VRAM organs
+dumps/
+savestates/
+organs/
+
+# Intermediate / Windows build artifacts (keep prebuilt PS1 binary homebrew/scene3d.exe)
+homebrew/scene3d.o
+homebrew/scene3d.elf
+scripts/Picker.exe
+
+# Node & OS clutter
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCPH-ROT — 60 FPS PS1 Glitch Studio</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- CLEAN TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="status-dot" id="connDot"></div>
+      <div class="brand-copy">
+        <div class="brand-name">SCPH-ROT <span class="fps-badge" id="fpsBadge">-- FPS</span></div>
+        <div class="brand-status" id="connLabel">Checking PS1 emulator...</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn btn-teal" id="btnLaunch3D" title="Boot the built-in 60 FPS photographic 3D PS1 test scene (House, Trees & Mountain)">3D Test Scene</button>
+      <button class="btn btn-outline-teal" id="btnOpenLauncher">Load Game / BIOS</button>
+      <button class="btn btn-ghost" id="btnOpenSavestates" title="Jump to saved spots across any part of your game, or bookmark your current spot">
+        Save States <span class="undo-count hidden" id="savestateCountBadge">0</span>
+      </button>
+      <button class="btn btn-ghost" id="btnOpenSettings" title="Xbox/Gamepad controls & native PCSX-Redux emulator settings">
+        <span class="pad-dot" id="padDot"></span>Controller &amp; Settings
+      </button>
+
+      <div class="btn-group">
+        <button class="btn btn-icon" id="btnResume" title="Play / Resume PS1">&#9654;</button>
+        <button class="btn btn-icon" id="btnPause" title="Pause PS1">&#10074;&#10074;</button>
+        <button class="btn btn-icon" id="btnRestart" title="Restart PS1">&#8635;</button>
+      </div>
+
+      <label class="rescue-pill" title="Automatically detects freezes, crashes, black screens, or emulator hangs and instantly restores your game without relaunching">
+        <input type="checkbox" id="chkAutoRescue" checked />
+        <span>Auto-Rescue</span>
+      </label>
+
+      <button class="btn btn-ghost" id="btnSaveCheckpoint" title="Save your current clean moment (instant memory + crash-proof disk backup)">Save Checkpoint</button>
+      <button class="btn btn-outline-amber" id="btnUndoGlitch" title="Step back to right before your last glitch — works even if the game froze! (Hotkey: Z)">
+        Undo Glitch <span class="undo-count hidden" id="undoCountBadge">0</span><span class="kbd">Z</span>
+      </button>
+      <button class="btn btn-ghost" id="btnRewind" title="Rewind ~3 seconds back to an automatically captured healthy gameplay state">Rewind 3s</button>
+      <button class="btn btn-amber" id="btnResetClean" title="Stop all glitches and return to your saved clean checkpoint (Hotkey: R)">
+        Reset to Clean <span class="kbd">R</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- LAUNCH / PS1 GAME LIBRARY DRAWER -->
+  <section class="launcher-drawer hidden" id="launcherDrawer">
+    <div class="launcher-inner">
+      <div class="launcher-head">
+        <div>
+          <strong>PS1 Game Library &amp; BIOS</strong>
+          <p class="sub">Pick your PS1 games folder once—it stays remembered and scans subfolders automatically for .cue, .chd, .iso, .pbp, and .bin games.</p>
+        </div>
+        <button class="btn btn-sm" id="btnCloseLauncher">Close</button>
+      </div>
+
+      <!-- GAMES FOLDER PICKER + SEARCH -->
+      <div class="library-toolbar">
+        <div class="row-gap" style="flex: 1.6;">
+          <input type="text" id="inputGamesDir" placeholder="Choose your PS1 games folder..." />
+          <button class="btn btn-teal" id="btnChooseFolder">Choose Folder...</button>
+          <button class="btn btn-ghost" id="btnRescanGames">Rescan</button>
+        </div>
+        <div class="row-gap" style="flex: 0.9;">
+          <input type="text" id="inputGameSearch" placeholder="Search games..." />
+          <span class="lib-count" id="gameCountBadge">0 games</span>
+        </div>
+      </div>
+
+      <!-- CLICK-TO-LAUNCH GAME LIST -->
+      <div class="game-list" id="gameList">
+        <div class="game-list-empty">
+          Click <strong>Choose Folder...</strong> to select where your PS1 games are stored.
+        </div>
+      </div>
+
+      <!-- BIOS PICKER & QUICK BOOT ROW -->
+      <div class="bios-bar">
+        <label class="field" style="flex: 1;">
+          <span>PS1 BIOS <em id="biosHint">(Use a retail console BIOS like SCPH5501.BIN for the classic PS1 boot menu)</em></span>
+          <div class="row-gap">
+            <input type="text" id="inputBios" placeholder="Retail PS1 BIOS path..." />
+            <button class="btn btn-sm" id="btnBrowseBios">Browse BIOS...</button>
+            <button class="btn btn-sm" id="btnUseRetailBios">Default</button>
+            <button class="btn btn-sm" id="btnUseOpenBios">OpenBIOS</button>
+            <button class="btn btn-outline-teal btn-sm" id="btnBootBiosOnly">Boot BIOS Only</button>
+          </div>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- SAVE STATES / SCENE BOOKMARKS DRAWER -->
+  <section class="launcher-drawer hidden" id="savestatesDrawer">
+    <div class="launcher-inner">
+      <div class="launcher-head">
+        <div>
+          <strong>Save States &amp; Scene Bookmarks</strong>
+          <p class="sub">Save unlimited named spots in any part of a game (with live screenshots) and teleport straight back in 1 click—even after closing the emulator.</p>
+        </div>
+        <button class="btn btn-sm" id="btnCloseSavestates">Close</button>
+      </div>
+
+      <div class="library-toolbar">
+        <div class="row-gap" style="flex: 1.8;">
+          <input type="text" id="inputSavestateName" placeholder="Name this spot (e.g. Level 1: Caves, Lara's Home, Boss Room)..." />
+          <button class="btn btn-teal" id="btnSaveBookmark">Save Current Spot</button>
+        </div>
+        <div class="row-gap">
+          <div class="segmented" id="ssFilterSwitch">
+            <button class="seg active" data-filter="current">This Game</button>
+            <button class="seg" data-filter="all">All Games</button>
+          </div>
+          <span class="lib-count" id="ssCountLabel">0 saved</span>
+        </div>
+      </div>
+
+      <div class="savestate-grid" id="savestateList">
+        <div class="game-list-empty">
+          No save states saved yet. Enter any part of a game and click <strong>Save Current Spot</strong> above!
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTROLLER & EMULATOR SETTINGS DRAWER -->
+  <section class="launcher-drawer hidden" id="settingsDrawer">
+    <div class="launcher-inner">
+      <div class="launcher-head">
+        <div>
+          <strong>Controller &amp; Emulator Settings</strong>
+          <p class="sub">Plug in an Xbox / PlayStation / USB controller and press any button—it works live at 60 FPS right inside this window.</p>
+        </div>
+        <button class="btn btn-sm" id="btnCloseSettings">Close</button>
+      </div>
+
+      <div class="settings-grid">
+        <div class="settings-card">
+          <div class="row-between">
+            <div>
+              <div class="section-title" id="padStatusTitle">No Controller Detected Yet</div>
+              <div class="section-sub" id="padStatusSub">Connect your Xbox controller (USB or Bluetooth) and press A / Start to activate.</div>
+            </div>
+            <label class="toggle-pill">
+              <input type="checkbox" id="chkPadEnabled" checked />
+              <span class="toggle-track"></span>
+              <span class="toggle-text">Active</span>
+            </label>
+          </div>
+
+          <div class="pad-options">
+            <label class="rescue-pill"><input type="checkbox" id="chkStickToDpad" checked /><span>Left Stick &rarr; D-Pad</span></label>
+            <label class="rescue-pill"><input type="checkbox" id="chkSwapAB" /><span>Swap A/B (&times;/&bigcirc;)</span></label>
+            <label class="rescue-pill"><input type="checkbox" id="chkKbPlay" /><span>Keyboard Plays Game (Arrows + Z/X/A/S/Enter)</span></label>
+          </div>
+
+          <div class="pad-live-pills" id="padLivePills">
+            <span class="pad-btn-pill" data-bit="4">UP</span>
+            <span class="pad-btn-pill" data-bit="6">DOWN</span>
+            <span class="pad-btn-pill" data-bit="7">LEFT</span>
+            <span class="pad-btn-pill" data-bit="5">RIGHT</span>
+            <span class="pad-btn-pill" data-bit="14">&times; Cross (A)</span>
+            <span class="pad-btn-pill" data-bit="13">&#9675; Circle (B)</span>
+            <span class="pad-btn-pill" data-bit="15">&#9633; Square (X)</span>
+            <span class="pad-btn-pill" data-bit="12">&#9651; Triangle (Y)</span>
+            <span class="pad-btn-pill" data-bit="10">L1 (LB)</span>
+            <span class="pad-btn-pill" data-bit="11">R1 (RB)</span>
+            <span class="pad-btn-pill" data-bit="8">L2 (LT)</span>
+            <span class="pad-btn-pill" data-bit="9">R2 (RT)</span>
+            <span class="pad-btn-pill" data-bit="0">SELECT</span>
+            <span class="pad-btn-pill" data-bit="3">START</span>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="section-title">Native PCSX-Redux Settings</div>
+          <div class="section-sub">Need full emulator settings (Controllers / Analog DualShock, GPU Shaders, Audio, Emulation Speed, Memory Cards, Debugger)? Bring the real PCSX-Redux window to the front:</div>
+          <button class="btn btn-teal full" id="btnFocusEmu">Open PCSX-Redux Window &amp; Menus</button>
+          <div class="section-sub">Inside PCSX-Redux, click <strong>Configuration &rarr; Controllers</strong>, <strong>Emulation</strong>, or <strong>GPU</strong> at the top menu bar.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN TWO-COLUMN STUDIO -->
+  <main class="studio">
+    <!-- LEFT HERO: TRUE 60 FPS LIVE PS1 CANVAS (+ OPTIONAL VIDEO MEMORY MAP) -->
+    <section class="monitor-col">
+      <div class="card monitor-card">
+        <div class="monitor-header">
+          <div class="segmented" id="viewSwitch">
+            <button class="seg active" data-view="screen">Live PS1 Screen (60 FPS)</button>
+            <button class="seg" data-view="vram">Full Video Memory</button>
+          </div>
+          <div class="row-gap">
+            <div class="monitor-meta" id="activeTargetBadge">Targeting: Screen</div>
+            <button class="btn btn-sm btn-ghost" id="btnToggleTheater" title="Hide/show the right controls sidebar (Hotkey: F)">Expand</button>
+            <button class="btn btn-sm btn-ghost" id="btnFullscreen" title="Browser Fullscreen">&#x26F6;</button>
+          </div>
+        </div>
+
+        <!-- VIEW 1: HERO 60 FPS LIVE PS1 SCREEN CANVAS -->
+        <div class="screen-stage" id="screenStage">
+          <canvas id="screenCanvas" width="320" height="240"></canvas>
+          <div class="screen-cam-hint hidden" id="camHint">Drag to look &middot; WASD to move &middot; Q/E up/down</div>
+          <div class="empty-stage" id="screenPlaceholder">
+            <div class="empty-title">PS1 Emulator Not Connected</div>
+            <p>Click <strong>3D Test Scene</strong> or <strong>Load Game / BIOS</strong> above to start.</p>
+          </div>
+        </div>
+
+        <!-- VIEW 2: FULL 1024x512 VRAM MEMORY MAP -->
+        <div class="vram-stage hidden" id="vramStage">
+          <canvas id="vramCanvas" width="1024" height="512"></canvas>
+          <canvas id="vramOverlay" width="1024" height="512"></canvas>
+          <div class="vram-tip">Drag anywhere to pick a custom texture or screen area</div>
+        </div>
+
+        <!-- 3D SCENE LIVE CAMERA & HARDWARE FX BAR (AUTO-SHOWS WHEN 3D SCENE IS RUNNING) -->
+        <div class="scene3d-bar hidden" id="scene3dBar">
+          <div class="scene3d-top">
+            <span class="scene3d-tag">3D PS1 ENGINE ACTIVE</span>
+            <div class="row-gap">
+              <label class="toggle-pill">
+                <input type="checkbox" id="chkAutoOrbit" />
+                <span class="toggle-track"></span>
+                <span class="toggle-text">Gentle Pan</span>
+              </label>
+              <button class="btn btn-sm" id="btnResetCam">Reset Camera</button>
+            </div>
+          </div>
+          <div class="scene3d-sliders">
+            <div class="slider-group">
+              <div class="slider-head"><span>3D Vertex Wobble</span><span class="slider-val" id="val3dJitter">Off</span></div>
+              <input type="range" id="s3dJitter" min="0" max="48" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Texture Swim</span><span class="slider-val" id="val3dUv">Off</span></div>
+              <input type="range" id="s3dUv" min="0" max="64" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Acid Sky / Tint</span><span class="slider-val" id="val3dTint">Off</span></div>
+              <input type="range" id="s3dTint" min="0" max="255" value="0" />
+            </div>
+          </div>
+        </div>
+
+        <!-- TOMB RAIDER LIVE 3D ENGINE SLIDERS (AUTO-SHOWS WHEN TOMB RAIDER 1 IS RUNNING) -->
+        <div class="scene3d-bar tr1-bar hidden" id="tr1Bar">
+          <div class="scene3d-top">
+            <span class="scene3d-tag">TOMB RAIDER 3D ENGINE</span>
+            <div class="row-gap">
+              <label class="toggle-pill" title="60 FPS pulsing shadow &amp; light waves across every 3D cave room">
+                <input type="checkbox" id="chkTr1LightPulse" />
+                <span class="toggle-track"></span>
+                <span class="toggle-text">Light Pulse</span>
+              </label>
+              <button class="btn btn-sm" id="btnResetTr1Sliders">Reset TR1</button>
+            </div>
+          </div>
+          <div class="scene3d-sliders tr1-sliders">
+            <div class="slider-group">
+              <div class="slider-head"><span>Cave Wall Melt</span><span class="slider-val" id="valTr1WallMelt">Off</span></div>
+              <input type="range" id="tr1WallMelt" min="0" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>World Wave</span><span class="slider-val" id="valTr1WorldWave">Off</span></div>
+              <input type="range" id="tr1WorldWave" min="0" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Cave Lighting</span><span class="slider-val" id="valTr1LightBias">Normal</span></div>
+              <input type="range" id="tr1LightBias" min="-100" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Lara Body Warp</span><span class="slider-val" id="valTr1LaraWarp">Off</span></div>
+              <input type="range" id="tr1LaraWarp" min="0" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Lara Head Size</span><span class="slider-val" id="valTr1HeadScale">100%</span></div>
+              <input type="range" id="tr1HeadScale" min="40" max="320" value="100" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Props &amp; Enemies</span><span class="slider-val" id="valTr1PropWarp">Off</span></div>
+              <input type="range" id="tr1PropWarp" min="0" max="100" value="0" />
+            </div>
+          </div>
+        </div>
+
+        <!-- DEAD OR ALIVE LIVE 3D ENGINE SLIDERS (AUTO-SHOWS WHEN DEAD OR ALIVE IS RUNNING) -->
+        <div class="scene3d-bar tr1-bar hidden" id="doaBar">
+          <div class="scene3d-top">
+            <span class="scene3d-tag">DEAD OR ALIVE 3D ENGINE</span>
+            <div class="row-gap">
+              <label class="toggle-pill" title="60 FPS wave ripple across the 3D arena floor &amp; skybox (fighters stay sharp)">
+                <input type="checkbox" id="chkDoaArenaWave" />
+                <span class="toggle-track"></span>
+                <span class="toggle-text">Arena Wave</span>
+              </label>
+              <label class="toggle-pill" title="60 FPS rainbow Gouraud neon lights across fighters &amp; stage">
+                <input type="checkbox" id="chkDoaNeonLights" />
+                <span class="toggle-track"></span>
+                <span class="toggle-text">Neon Lights</span>
+              </label>
+              <button class="btn btn-sm" id="btnResetDoaSliders">Reset DOA</button>
+            </div>
+          </div>
+          <div class="scene3d-sliders tr1-sliders">
+            <div class="slider-group">
+              <div class="slider-head"><span>Fighter 1 Warp</span><span class="slider-val" id="valDoaP1Warp">Off</span></div>
+              <input type="range" id="doaP1Warp" min="0" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Fighter 2 Warp</span><span class="slider-val" id="valDoaP2Warp">Off</span></div>
+              <input type="range" id="doaP2Warp" min="0" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Skeleton Stretch</span><span class="slider-val" id="valDoaSkelStretch">Off</span></div>
+              <input type="range" id="doaSkelStretch" min="0" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Fighter Scale</span><span class="slider-val" id="valDoaBodyScale">100%</span></div>
+              <input type="range" id="doaBodyScale" min="40" max="200" value="100" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Hands &amp; Shoes</span><span class="slider-val" id="valDoaLimbScale">100%</span></div>
+              <input type="range" id="doaLimbScale" min="50" max="260" value="100" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Arena Lighting</span><span class="slider-val" id="valDoaLightBias">Normal</span></div>
+              <input type="range" id="doaLightBias" min="-100" max="100" value="0" />
+            </div>
+          </div>
+        </div>
+
+        <!-- SIMPLE "WHERE TO APPLY" SELECTOR (AUTO-POPULATED PER GAME / GPU HARDWARE) -->
+        <div class="target-bar">
+          <span class="target-label">Apply to:</span>
+          <div class="target-pills" id="targetPills">
+            <button class="target-pill active" data-target="screen">Screen</button>
+            <button class="target-pill" data-target="textures">Active Textures</button>
+            <button class="target-pill" data-target="palettes">Color Palettes</button>
+            <button class="target-pill" data-target="everything">Full VRAM</button>
+          </div>
+          <button class="btn btn-sm" id="btnAutoDetect" title="Re-scan live PS1 GPU packets to map exact screen, texture & CLUT palette regions">Auto-Find</button>
+        </div>
+      </div>
+
+      <!-- FRIENDLY LIVE STATUS STRIP -->
+      <div class="status-strip" id="statusStrip">
+        <span class="status-pill-dot" id="toastDot"></span>
+        <span class="status-msg" id="toastMsg">Ready! Click 3D Test Scene or pick an Instant Effect on the right.</span>
+        <span class="status-hint" id="checkpointBadge">Auto-Checkpoint Ready</span>
+      </div>
+
+      <!-- COLLAPSIBLE ADVANCED DRAWER -->
+      <details class="advanced-drawer" id="advancedDrawer">
+        <summary>Advanced Hardware Details <span class="muted">(hex memory ranges, raw coordinates &amp; active layers)</span></summary>
+        <div class="advanced-body">
+          <div class="adv-grid">
+            <div class="adv-box">
+              <div class="adv-title">Custom Target Box (VRAM pixels)</div>
+              <div class="two-col">
+                <div class="slider-group">
+                  <div class="slider-head"><span>X</span><span class="slider-val" id="valRectX">0</span></div>
+                  <input type="range" id="rectX" min="0" max="1023" value="0" />
+                </div>
+                <div class="slider-group">
+                  <div class="slider-head"><span>Y</span><span class="slider-val" id="valRectY">0</span></div>
+                  <input type="range" id="rectY" min="0" max="511" value="0" />
+                </div>
+                <div class="slider-group">
+                  <div class="slider-head"><span>W</span><span class="slider-val" id="valRectW">320</span></div>
+                  <input type="range" id="rectW" min="1" max="1024" value="320" />
+                </div>
+                <div class="slider-group">
+                  <div class="slider-head"><span>H</span><span class="slider-val" id="valRectH">240</span></div>
+                  <input type="range" id="rectH" min="1" max="512" value="240" />
+                </div>
+              </div>
+            </div>
+            <div class="adv-box">
+              <div class="adv-title">Custom RAM Hex Range (Optional)</div>
+              <div class="two-col">
+                <label>Start <input type="text" id="advRamStart" value="0x0A0000" /></label>
+                <label>End <input type="text" id="advRamEnd" value="0x1EFFFF" /></label>
+              </div>
+            </div>
+          </div>
+          <div class="adv-box">
+            <div class="adv-title">Active Live Image Layers</div>
+            <div id="advLayers" class="adv-layers">None active</div>
+          </div>
+          <div class="adv-box">
+            <div class="adv-title">Recent Activity</div>
+            <div id="advLog" class="adv-log"></div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- RIGHT CREATIVE STUDIO -->
+    <section class="controls-col">
+      <!-- ONE-CLICK INSTANT GLITCH PRESETS (AUTO-LOADED PER GAME PROFILE!) -->
+      <div class="card presets-card">
+        <div class="card-head">
+          <div class="row-gap">
+            <span class="card-title">Instant Effects</span>
+            <span class="profile-pill" id="profileBadge">Auto-Detect</span>
+          </div>
+          <div class="row-gap">
+            <label class="stack-pill" title="Stack & accumulate effects on top of each other instead of replacing previous ones">
+              <input type="checkbox" id="chkStackPresets" checked />
+              <span>Stack</span>
+            </label>
+            <button class="btn btn-sm btn-danger-outline" id="btnStopAll">Stop All</button>
+          </div>
+        </div>
+        <div class="preset-grid" id="instantPresets"></div>
+      </div>
+
+      <!-- 4 CREATIVE TABS (INCLUDING UNIQUE PS1 CIRCUIT LAB!) -->
+      <div class="card deck-card">
+        <nav class="tabs tabs-four">
+          <button class="tab active" data-tab="glitch">Glitch &amp; Warp</button>
+          <button class="tab" data-tab="images">Images</button>
+          <button class="tab" data-tab="ramart">RAM Art</button>
+          <button class="tab tab-circuit" data-tab="circuit">Circuit Lab</button>
+        </nav>
+
+        <!-- TAB 1: GLITCH & WARP -->
+        <div class="tab-panel active" id="tab-glitch">
+          <!-- 3D SHAPE CORRUPTION -->
+          <div class="control-section">
+            <div class="section-head">
+              <div>
+                <div class="section-title">Warp 3D Shapes &amp; Game RAM</div>
+                <div class="section-sub" id="shapeSubText">Mutates active PS1 3D vertices &amp; game memory in real time.</div>
+              </div>
+              <label class="toggle-pill">
+                <input type="checkbox" id="chkShapeLoop" />
+                <span class="toggle-track"></span>
+                <span class="toggle-text">Auto-Loop</span>
+              </label>
+            </div>
+
+            <div class="chip-grid four" id="shapeStyleChips">
+              <button class="chip active" data-mode="add">Bend Shapes</button>
+              <button class="chip" data-mode="bitflip">Bit Glitch</button>
+              <button class="chip" data-mode="random">Chaos</button>
+              <button class="chip" data-mode="freeze_blast">Freeze Warp</button>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>Glitch Strength</span><span class="slider-val" id="valShapeStrength">Medium</span></div>
+              <input type="range" id="shapeStrength" min="1" max="100" value="35" />
+            </div>
+
+            <div class="row-between">
+              <span class="mini-label">Memory Target:</span>
+              <div class="mini-pills" id="shapeTargetPills">
+                <button class="mini-pill active" data-ramtarget="safe">Auto (Safest)</button>
+                <button class="mini-pill" data-ramtarget="models">3D Models</button>
+                <button class="mini-pill" data-ramtarget="chaos">Wild</button>
+              </div>
+            </div>
+
+            <div class="row-gap">
+              <button class="btn btn-danger full" id="btnWarpShapes">Corrupt Shapes <span class="kbd">B</span></button>
+              <button class="btn btn-ghost" id="btnUnfreeze" title="Release frozen memory locks">Unfreeze</button>
+            </div>
+          </div>
+
+          <!-- LIVE VIDEO & TEXTURE FX -->
+          <div class="control-section">
+            <div class="section-head">
+              <div>
+                <div class="section-title">Live Texture &amp; Video FX</div>
+                <div class="section-sub">Glitches whichever target you picked below the screen (House, Trees, Mountain, Screen...).</div>
+              </div>
+              <label class="toggle-pill">
+                <input type="checkbox" id="chkVideoLive" />
+                <span class="toggle-track"></span>
+                <span class="toggle-text">Live</span>
+              </label>
+            </div>
+
+            <div class="chip-grid five" id="fxStyleChips">
+              <button class="chip active" data-mode="feedback">Feedback</button>
+              <button class="chip" data-mode="scanline_shear">VHS Tear</button>
+              <button class="chip" data-mode="bitshift">Neon Shift</button>
+              <button class="chip" data-mode="clut_scramble">Scramble</button>
+              <button class="chip" data-mode="pixel_sort">Pixel Melt</button>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>Intensity</span><span class="slider-val" id="valFxIntensity">65%</span></div>
+              <input type="range" id="fxIntensity" min="5" max="100" value="65" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>Color Warp</span><span class="slider-val" id="valFxColor">1</span></div>
+              <input type="range" id="fxColor" min="0" max="15" value="1" />
+            </div>
+
+            <button class="btn btn-teal full" id="btnFxPulse">Apply Effect Once</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: YOUR IMAGES -->
+        <div class="tab-panel" id="tab-images">
+          <div class="control-section">
+            <div class="dropzone" id="imageDropzone">
+              <input type="file" id="imageFileInput" accept="image/*" hidden />
+              <div class="drop-title">Drop any PNG, JPG, or GIF here</div>
+              <div class="drop-sub">Applies straight onto your selected target (e.g. House, Mountain, Ground, or Screen!)</div>
+            </div>
+
+            <div class="starter-row">
+              <span class="mini-label">Or start with:</span>
+              <button class="mini-pill" id="btnGenPlasma">Neon Plasma</button>
+              <button class="mini-pill" id="btnGenGrid">Retro Grid</button>
+              <button class="mini-pill" id="btnGenBars">Glitch Bars</button>
+            </div>
+          </div>
+
+          <div class="control-section">
+            <div class="image-live-bar">
+              <div class="image-preview-box">
+                <canvas id="imagePreview" width="160" height="120"></canvas>
+              </div>
+              <div class="image-live-controls">
+                <div class="live-switch-row">
+                  <div>
+                    <div class="section-title">Show Live on PS1</div>
+                    <div class="section-sub">Keeps your image visible &amp; updates instantly when you drag sliders.</div>
+                  </div>
+                  <label class="toggle-pill big-toggle">
+                    <input type="checkbox" id="chkImageLive" />
+                    <span class="toggle-track"></span>
+                  </label>
+                </div>
+                <button class="btn btn-ghost full" id="btnImageBake" title="Writes your image once into PS1 memory so Video FX or the game can smear it naturally">
+                  Stamp Once &amp; Let PS1 Smear It
+                </button>
+              </div>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>PS1 Retro Crunch</span><span class="slider-val" id="valImgCrunch">Classic 15-bit</span></div>
+              <input type="range" id="imgCrunch" min="0" max="4" value="0" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>Color Glitch</span><span class="slider-val" id="valImgShift">Off</span></div>
+              <input type="range" id="imgShift" min="0" max="15" value="0" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>VHS Tear</span><span class="slider-val" id="valImgTear">0%</span></div>
+              <input type="range" id="imgTear" min="0" max="100" value="0" />
+            </div>
+
+            <div class="row-between">
+              <span class="mini-label">Fit Style:</span>
+              <div class="mini-pills" id="imgFitPills">
+                <button class="mini-pill active" data-fit="stretch">Fill Area</button>
+                <button class="mini-pill" data-fit="tile">Tile</button>
+                <button class="mini-pill" data-fit="contain">Centered</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: GAME RAM ART -->
+        <div class="tab-panel" id="tab-ramart">
+          <div class="control-section">
+            <div class="section-head">
+              <div>
+                <div class="section-title">Paint PS1 Game Memory as Art</div>
+                <div class="section-sub">Streams raw PS1 game RAM onto the House, Trees, Mountain, Ground, or Screen at 60 FPS!</div>
+              </div>
+              <label class="toggle-pill">
+                <input type="checkbox" id="chkRamStream" />
+                <span class="toggle-track"></span>
+                <span class="toggle-text">Stream</span>
+              </label>
+            </div>
+
+            <label class="field">
+              <span>Memory Source</span>
+              <select id="ramArtSource">
+                <option value="live">Live Running PS1 Memory</option>
+              </select>
+            </label>
+
+            <div class="row-gap">
+              <button class="btn btn-ghost full" id="btnCaptureDump">Save Current Game RAM</button>
+              <input type="file" id="dumpUploadInput" accept=".bin,.ram,.raw,.dmp" hidden />
+              <button class="btn btn-ghost full" id="btnImportDump">Import .bin Dump</button>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>Scrub Through Memory</span><span class="slider-val" id="valRamScrub">12%</span></div>
+              <input type="range" id="ramScrub" min="0" max="2080000" step="1024" value="262144" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>Auto-Scroll Speed</span><span class="slider-val" id="valRamScroll">Medium</span></div>
+              <input type="range" id="ramScroll" min="0" max="24576" step="512" value="2048" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>Glitch Noise &amp; Color Shift</span><span class="slider-val" id="valRamNoise">15%</span></div>
+              <input type="range" id="ramNoise" min="0" max="100" value="15" />
+            </div>
+
+            <div class="row-gap">
+              <button class="btn btn-teal full" id="btnRamPaintOnce">Paint Once</button>
+              <button class="btn btn-danger-outline full" id="btnMixIntoGame" title="Injects a chunk of a saved PS1 game RAM dump directly into live 3D vertices or game RAM">Mix Dump Into Live Game</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: PSX CIRCUIT LAB (UNIQUE PS1-NATIVE GPU PIPELINE, GTE RADAR WAVES, PATCHBAY, 60 FPS VRAM & RECIPES) -->
+        <div class="tab-panel" id="tab-circuit">
+          <!-- LIVE PS1 HARDWARE SIGNAL TELEMETRY -->
+          <div class="circuit-meters">
+            <div class="meter-item" title="Live PlayStation SPU sound-chip key-on energy (gunshots, footsteps, music)">
+              <span class="meter-lbl">SPU Audio</span>
+              <div class="meter-track"><div class="meter-fill spu" id="meterSpu"></div></div>
+            </div>
+            <div class="meter-item" title="Live PlayStation Main RAM activity / movement intensity">
+              <span class="meter-lbl">Motion</span>
+              <div class="meter-track"><div class="meter-fill mot" id="meterMotion"></div></div>
+            </div>
+            <div class="meter-stat" title="Live PS1 GPU triangles &amp; quads being bent each frame">
+              <span class="meter-lbl">GPU Polys</span>
+              <span class="meter-num" id="statPolysBent">0</span>
+            </div>
+          </div>
+
+          <!-- 5 CIRCUIT-BENDING MODULES -->
+          <div class="circuit-subtabs five-sub" id="circuitSubtabs">
+            <button class="csub active" data-csub="gpu">GPU</button>
+            <button class="csub" data-csub="wave">Radar</button>
+            <button class="csub" data-csub="patch">Patchbay</button>
+            <button class="csub" data-csub="spu">SPU Audio</button>
+            <button class="csub" data-csub="hw">Organs &amp; VRAM</button>
+          </div>
+
+          <!-- SUB-PANEL 1: GPU PIPELINE BENDER (0% CRASH, WORKS ON ANY PS1 GAME!) -->
+          <div class="control-section csub-panel active" id="csub-gpu">
+            <div class="section-head">
+              <div>
+                <div class="section-title">PS1 GPU Display-List Shaper</div>
+                <div class="section-sub" id="circuitGpuDesc">Intercepts live PS1 polygon packets before rasterization — 100% real inside PCSX-Redux, 0% crash!</div>
+              </div>
+            </div>
+
+            <div class="bend-pad-grid" id="gpuBendPads">
+              <button class="bend-pad active" data-fx="wireframe" title="Rewrites solid 3D triangles &amp; quads into real PS1 GP0 0x48/0x58 hardware wireframe polylines inside PCSX-Redux!">Wireframe</button>
+              <button class="bend-pad" data-fx="point_cloud" title="Rewrites 3D polygons into real PS1 GP0 0x60/0x68 hardware vertex dots &amp; point clouds inside PCSX-Redux!">Point Cloud</button>
+              <button class="bend-pad" data-fx="z_reverse" title="Physically reverses the PS1 DMA2 Ordering Table linked list so distant rooms draw IN FRONT of Lara (Inside-Out 3D!)">Inside-Out 3D</button>
+              <button class="bend-pad" data-fx="z_scramble" title="Shuffles PS1 polygon depth sorting into Cubist overlapping Escher collages">Z-Scramble</button>
+              <button class="bend-pad" data-fx="no_clear" title="Patches PS1 DRAWENV.isbg=0 &amp; drops GP0 0x02 clear packets inside PCSX-Redux for true hardware Hall of Mirrors!">Hall of Mirrors</button>
+              <button class="bend-pad" data-fx="xray_glass" title="Forces PS1 hardware semi-transparency bit on every polygon for ghostly translucent X-ray worlds">X-Ray Glass</button>
+              <button class="bend-pad" data-fx="mirror_world" title="Redirects every 3D polygon's texture page straight onto the live PS1 framebuffer!">Screen Mirror Tex</button>
+              <button class="bend-pad" data-fx="lowpoly_flat" title="Collapses polygon UVs to single solid texels for crisp untextured low-poly brutalism">Flat Low-Poly</button>
+              <button class="bend-pad" data-fx="vortex" title="Twists live screen-space polygons around the viewport center like a whirlpool">Vortex Swirl</button>
+              <button class="bend-pad" data-fx="hsync_poly" title="Horizontally wave-shears real PS1 polygon vertices directly in the GPU display list">H-Sync Wave</button>
+              <button class="bend-pad" data-fx="gravity_melt" title="Pulls 3D vertices downward in flowing organic waves like melting wax">Gravity Melt</button>
+              <button class="bend-pad" data-fx="shatter" title="Detaches and explodes triangles &amp; quads outward into floating crystalline shards">Polygon Shatter</button>
+              <button class="bend-pad" data-fx="cubist_snap" title="Quantizes polygon vertices onto a coarse spatial grid for bold Cubist geometry">Cubist Snap</button>
+              <button class="bend-pad" data-fx="kaleidoscope" title="Folds 3D polygon geometry symmetrically across center mirror axes">Kaleidoscope</button>
+              <button class="bend-pad" data-fx="liquid_uv" title="Flows texture coordinates smoothly across 3D surfaces like liquid paint">Liquid UVs</button>
+              <button class="bend-pad" data-fx="gouraud_acid" title="Rewrites per-vertex hardware RGB shading into flowing rainbow plasma">Gouraud Acid</button>
+              <button class="bend-pad" data-fx="spike_extrude" title="Stretches polygon shards into dramatic geometric starburst spikes">Geo Spikes</button>
+              <button class="bend-pad" data-fx="tpage_roulette" title="Scrambles polygon Texture Page &amp; CLUT palette pointers across all of VRAM">TPage Roulette</button>
+              <button class="bend-pad" data-fx="void_sky" title="Cycles the real PS1 DRAWENV GP0 0x02 hardware background clear color in RAM">Acid Void Sky</button>
+              <button class="bend-pad" data-fx="tex_window" title="Modulates the real PS1 GP0 0xE2 Hardware Texture Window mask &amp; offset register">Tex Window Tile</button>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>Bend Strength</span><span class="slider-val" id="valGpuStrength">65%</span></div>
+              <input type="range" id="gpuStrength" min="5" max="100" value="65" />
+            </div>
+
+            <div class="two-col">
+              <div class="slider-group">
+                <div class="slider-head"><span>Motion Speed</span><span class="slider-val" id="valGpuSpeed">35</span></div>
+                <input type="range" id="gpuSpeed" min="0" max="100" value="35" />
+              </div>
+              <div class="slider-group">
+                <div class="slider-head"><span>Poly Reach</span><span class="slider-val" id="valGpuSpread">100%</span></div>
+                <input type="range" id="gpuSpread" min="10" max="100" value="100" />
+              </div>
+            </div>
+
+            <button class="btn btn-teal full" id="btnAddGpuBend">+ Stack GPU Bend (0% Crash)</button>
+          </div>
+
+          <!-- SUB-PANEL 2: GTE 3D MATRIX & MOTION RADAR + LIVING LFO WAVES -->
+          <div class="control-section csub-panel" id="csub-wave">
+            <div class="row-between">
+              <div>
+                <div class="section-title">PS1 Memory Radar &amp; Living Waves</div>
+                <div class="section-sub">Hunts real GTE 3D matrices &amp; live moving bytes, then attaches smooth 60 FPS oscillators!</div>
+              </div>
+              <button class="btn btn-sm btn-teal" id="btnRadarScan">Scan Radar</button>
+            </div>
+
+            <div class="radar-chips">
+              <span class="radar-pill" id="radarMatCount">GTE Matrices: —</span>
+              <span class="radar-pill" id="radarHotCount">Hot Motion: —</span>
+              <span class="radar-pill" id="radarVertCount">3D Verts: —</span>
+            </div>
+
+            <label class="field">
+              <span>Radar Target Zone</span>
+              <select id="waveZone">
+                <option value="gte_matrices" selected>GTE 3D Matrices (Universal 3D Space/FOV!)</option>
+                <option value="hot_motion">Hot Motion RAM (Actively Moving Right Now)</option>
+                <option value="vertex_clusters">3D Vertex Clusters (SVECTOR Shapes)</option>
+                <option value="scratchpad">PS1 1 KB Hardware Scratchpad (0x1F800000)</option>
+                <option value="wild_ram">Deep Wild RAM (Unfiltered Chaos / Custom Range)</option>
+              </select>
+            </label>
+
+            <div class="two-col hidden" id="waveCustomRangeRow">
+              <label class="field"><span>Start Hex</span><input type="text" id="waveStartHex" value="0x080000" /></label>
+              <label class="field"><span>End Hex</span><input type="text" id="waveEndHex" value="0x1EFFFF" /></label>
+            </div>
+
+            <div class="chip-grid three" id="waveformChips">
+              <button class="chip active" data-wf="sine">Sine Breathe</button>
+              <button class="chip" data-wf="saw">Saw Drift</button>
+              <button class="chip" data-wf="pulse">Chaos Pulse</button>
+              <button class="chip" data-wf="bitrot">Bit-Rot</button>
+              <button class="chip" data-wf="gravity">Gravity Pull</button>
+              <button class="chip" data-wf="mirror">Harmonic Swap</button>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>Wave Depth</span><span class="slider-val" id="valWaveDepth">55%</span></div>
+              <input type="range" id="waveDepth" min="5" max="100" value="55" />
+            </div>
+
+            <div class="two-col">
+              <div class="slider-group">
+                <div class="slider-head"><span>Wave Speed</span><span class="slider-val" id="valWaveSpeed">35</span></div>
+                <input type="range" id="waveSpeed" min="1" max="100" value="35" />
+              </div>
+              <div class="slider-group">
+                <div class="slider-head"><span>Targets</span><span class="slider-val" id="valWaveSpread">24</span></div>
+                <input type="range" id="waveSpread" min="2" max="200" value="24" />
+              </div>
+            </div>
+
+            <div class="row-gap">
+              <button class="btn btn-teal full" id="btnAddWave">+ Stack Living Wave</button>
+              <button class="btn btn-danger" id="btnBakeWave" title="Permanently mutates discovered addresses deeper into live RAM (Undo [Z] protected)">Bake Permanent</button>
+            </div>
+          </div>
+
+          <!-- SUB-PANEL 3: MODULAR HARDWARE PATCHBAY + SONG / AUDIO FILE 3-BAND FFT -->
+          <div class="control-section csub-panel" id="csub-patch">
+            <div class="section-head">
+              <div>
+                <div class="section-title">Modular Patchbay &amp; Live Music FFT</div>
+                <div class="section-sub">Load any song/audio file, mic, demo beat, or internal PS1 signal to drive real PS1 GPU, VRAM &amp; SPU hardware!</div>
+              </div>
+            </div>
+
+            <!-- SONG / AUDIO FILE / MIC / DEMO BEAT FFT INPUT DECK -->
+            <div class="ext-audio-box" id="extAudioBox">
+              <input type="file" id="audioFileInput" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac" hidden />
+              <div class="row-between">
+                <span class="mini-label ext-audio-title" id="extAudioStatus">Audio Input: Off (or drop song here)</span>
+                <div class="row-gap">
+                  <button class="rack-mini-btn" id="btnAudioFile" title="Pick any MP3, WAV, OGG, FLAC, or M4A song/audio file from your computer">Load Song...</button>
+                  <button class="rack-mini-btn" id="btnAudioMic" title="Use your microphone or audio interface input">Mic</button>
+                  <button class="rack-mini-btn" id="btnAudioSynth" title="Built-in 128 BPM techno/breakcore test beat synth">Demo Beat</button>
+                  <button class="rack-mini-btn hidden" id="btnAudioStop">Stop</button>
+                </div>
+              </div>
+              <div class="audio-track-bar hidden" id="audioTrackBar">
+                <button class="rack-mini-btn on" id="btnAudioPlayPause" title="Play or pause song">&#10074;&#10074;</button>
+                <div class="audio-seek-wrap">
+                  <input type="range" id="audioSeek" min="0" max="1000" value="0" />
+                  <span class="audio-time" id="audioTime">0:00 / 0:00</span>
+                </div>
+                <div class="audio-vol-wrap" title="Speaker volume (FFT still drives PS1 at full strength even when muted)">
+                  <span class="audio-vol-lbl" id="valAudioVol">75%</span>
+                  <input type="range" id="audioVol" min="0" max="100" value="75" />
+                </div>
+              </div>
+              <div class="fft-spec-wrap">
+                <canvas id="fftSpecCanvas" width="360" height="106" title="Live 60 FPS Frequency Spectrum — click or drag any band window left/right (Freq) or up/down (Threshold)!"></canvas>
+              </div>
+              <div class="fft-tune-bar">
+                <div class="row-between">
+                  <div class="mini-pills" id="fftBandPills">
+                    <button class="mini-pill band-bass active" data-band="bass">Bass</button>
+                    <button class="mini-pill band-mid" data-band="mid">Mid</button>
+                    <button class="mini-pill band-high" data-band="high">High</button>
+                  </div>
+                  <div class="row-gap">
+                    <span class="fft-range-readout" id="fftRangeReadout">40–140 Hz</span>
+                    <button class="rack-mini-btn" id="btnFftReset" title="Reset Bass, Mid, and High frequency bands to defaults">Reset</button>
+                  </div>
+                </div>
+                <div class="fft-tune-sliders">
+                  <div class="slider-group">
+                    <div class="slider-head"><span>Center Freq</span><span class="slider-val" id="valBandFreq">75 Hz</span></div>
+                    <input type="range" id="bandFreq" min="0" max="1000" value="198" />
+                  </div>
+                  <div class="slider-group">
+                    <div class="slider-head"><span>Width</span><span class="slider-val" id="valBandWidth">1.8 oct</span></div>
+                    <input type="range" id="bandWidth" min="20" max="320" value="180" />
+                  </div>
+                  <div class="slider-group">
+                    <div class="slider-head"><span>Threshold</span><span class="slider-val" id="valBandThresh">22%</span></div>
+                    <input type="range" id="bandThresh" min="0" max="92" value="22" />
+                  </div>
+                </div>
+              </div>
+              <div class="fft-bars">
+                <div class="fft-band"><span>BASS</span><div class="meter-track"><div class="meter-fill bass" id="fftBass"></div></div></div>
+                <div class="fft-band"><span>MID</span><div class="meter-track"><div class="meter-fill mid" id="fftMid"></div></div></div>
+                <div class="fft-band"><span>HIGH</span><div class="meter-track"><div class="meter-fill high" id="fftHigh"></div></div></div>
+                <div class="fft-band"><span>BEAT</span><div class="meter-track"><div class="meter-fill beat" id="fftBeat"></div></div></div>
+              </div>
+            </div>
+
+            <div class="two-col">
+              <label class="field">
+                <span>Live Signal Source</span>
+                <select id="patchSource">
+                  <option value="ext_beat" selected>Beat Kick Punch (External Audio!)</option>
+                  <option value="ext_bass">Music Bass (20–180 Hz)</option>
+                  <option value="ext_mid">Music Mids (Vocals / Synths)</option>
+                  <option value="ext_high">Music Treble (Hi-Hats)</option>
+                  <option value="spu_audio">PS1 SPU Audio (In-Game SFX)</option>
+                  <option value="joypad">Controller / Keyboard Input</option>
+                  <option value="ram_motion">Live RAM Motion Activity</option>
+                  <option value="cpu_pc">MIPS CPU Clock Entropy</option>
+                  <option value="dual_lfo">Dual Polyrhythm LFO</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Hardware Destination</span>
+                <select id="patchDest">
+                  <option value="gpu_shatter" selected>GPU: Polygon Shatter</option>
+                  <option value="gpu_wireframe">GPU: Wireframe Strobe</option>
+                  <option value="gpu_vortex">GPU: Vortex Space Warp</option>
+                  <option value="gpu_hsync">GPU: H-Sync Wave</option>
+                  <option value="gpu_void_sky">GPU: Acid Void Sky</option>
+                  <option value="gpu_uv_tpage">GPU: Liquid UV + TPages</option>
+                  <option value="gpu_gouraud">GPU: Acid Vertex Lights</option>
+                  <option value="gpu_spikes">GPU: Geometry Spikes</option>
+                  <option value="vram_clut">VRAM: Active Color Palettes</option>
+                  <option value="vram_tex_feed">VRAM: Live RAM &rarr; 3D Textures</option>
+                  <option value="ram_crosswire">RAM: Hot Motion Crosswire</option>
+                  <option value="spu_pitch">SPU: 24-Voice Pitch Melt</option>
+                  <option value="spu_reverb">SPU: Infinite Reverb</option>
+                  <option value="spu_fm_noise">SPU: Hardware FM / Noise</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="two-col">
+              <div class="slider-group">
+                <div class="slider-head"><span>Signal Gain</span><span class="slider-val" id="valPatchGain">80%</span></div>
+                <input type="range" id="patchGain" min="10" max="100" value="80" />
+              </div>
+              <label class="field hidden" id="patchModeWrap">
+                <span>Crosswire Math</span>
+                <select id="patchMode">
+                  <option value="mix" selected>Direct Feed</option>
+                  <option value="xor">Bitwise XOR</option>
+                  <option value="add">Wave Blend (+)</option>
+                </select>
+              </label>
+            </div>
+
+            <button class="btn btn-teal full" id="btnAddCable">+ Plug Patch Cable</button>
+          </div>
+
+          <!-- SUB-PANEL 4: REAL PS1 SPU SOUND-CHIP CIRCUIT BENDER & SYNESTHESIA -->
+          <div class="control-section csub-panel" id="csub-spu">
+            <div class="row-between">
+              <div>
+                <div class="section-title">PS1 SPU Sound-Chip Circuit Bender</div>
+                <div class="section-sub" id="circuitSpuDesc">Writes directly to real PS1 SPU hardware registers (0x1F801C00) &amp; ADPCM decoder inside PCSX-Redux!</div>
+              </div>
+              <span class="radar-pill" id="spuHookBadge">SPU Ready</span>
+            </div>
+
+            <div class="bend-pad-grid" id="spuBendPads">
+              <button class="bend-pad active" data-spufx="reverb_cavern" title="Enables real PS1 hardware reverb on all 24 voices and cranks metallic Reverb DSP feedback">Infinite Reverb</button>
+              <button class="bend-pad" data-spufx="pitch_melt" title="LFO-bends all 24 real PlayStation SPU voice pitch registers in real time">24-Voice Pitch</button>
+              <button class="bend-pad" data-spufx="fm_synth" title="Enables real PS1 hardware FM Pitch Modulation (PMON) so voices frequency-modulate each other">Hardware FM</button>
+              <button class="bend-pad" data-spufx="noise_crush" title="Routes voices into the real PS1 SPU hardware white-noise generator (NON) with clock sweep">Hardware Noise</button>
+              <button class="bend-pad" data-spufx="adsr_drone" title="Stretches real SPU ADSR sustain/release envelopes so footsteps &amp; SFX turn into endless drones">ADSR Drone</button>
+              <button class="bend-pad" data-spufx="loop_hijack" title="Redirects active voice loop addresses across 512 KB SPU Sound RAM for wild sample stutters">Loop Hijack</button>
+              <button class="bend-pad syn-pad" data-spufx="vram_to_spu" title="TRUE SYNESTHESIA: Feeds live 3D VRAM Texture pixels straight into PCSX-Redux's real PS1 SPU ADPCM decoder!">3D Tex &rarr; Audio</button>
+            </div>
+
+            <div class="two-col">
+              <div class="slider-group">
+                <div class="slider-head"><span>SPU Depth</span><span class="slider-val" id="valSpuStrength">70%</span></div>
+                <input type="range" id="spuStrength" min="5" max="100" value="70" />
+              </div>
+              <div class="slider-group">
+                <div class="slider-head"><span>LFO Speed</span><span class="slider-val" id="valSpuSpeed">40</span></div>
+                <input type="range" id="spuSpeed" min="0" max="100" value="40" />
+              </div>
+            </div>
+
+            <button class="btn btn-teal full" id="btnAddSpuBend">+ Stack SPU Audio Bend</button>
+
+            <div class="hw-divider"></div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>PS1 SPU Tape Speed</span><span class="slider-val" id="valSpuTapeSpeed">100%</span></div>
+              <input type="range" id="hwSpuSpeed" min="25" max="250" step="5" value="100" />
+            </div>
+
+            <div class="row-between">
+              <label class="row-gap" style="font-size:11.5px; color:var(--muted);">
+                <span>SPU Filter:</span>
+                <select id="hwSpuInterp" style="width:auto; padding:4px 8px;">
+                  <option value="0">Raw Crunch (None)</option>
+                  <option value="1">Linear</option>
+                  <option value="2" selected>PS1 Gaussian</option>
+                  <option value="3">Cubic</option>
+                </select>
+              </label>
+              <label class="rescue-pill" title="Downmixes PS1 SPU output to mono">
+                <input type="checkbox" id="chkHwSpuMono" />
+                <span>Mono SPU</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- SUB-PANEL 5: CROSS-GAME ORGAN SAMPLER + REAL PS1 VRAM & SILICON -->
+          <div class="control-section csub-panel" id="csub-hw">
+            <div class="row-between">
+              <div>
+                <div class="section-title">Cross-Game Organ Sampler</div>
+                <div class="section-sub">Harvest real 3D Textures &amp; Color Palettes from any PS1 game, then graft them into another live inside PCSX-Redux!</div>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnOrganRestore" title="Restore the current game's original un-grafted VRAM textures &amp; palettes">Restore</button>
+            </div>
+
+            <div class="row-gap">
+              <input type="text" id="inputOrganName" placeholder="Organ name (e.g. Silent Hill Rust)..." />
+              <button class="btn btn-teal btn-sm" id="btnHarvestOrgan">Harvest</button>
+            </div>
+
+            <div class="row-between">
+              <span class="mini-label">Graft Blend Mode:</span>
+              <div class="mini-pills" id="organModePills">
+                <button class="mini-pill active" data-omode="replace">Replace</button>
+                <button class="mini-pill" data-omode="blend">50/50 Blend</button>
+                <button class="mini-pill" data-omode="xor">XOR Fuse</button>
+              </div>
+            </div>
+
+            <div class="organ-list" id="organList">
+              <div class="rack-empty">Boot any PS1 game and click <strong>Harvest</strong> to capture its real 3D textures &amp; palettes into your Organ Bank!</div>
+            </div>
+
+            <div class="hw-divider"></div>
+
+            <div class="section-title">Real PS1 VRAM FX &amp; Silicon</div>
+
+            <div class="chip-grid three" id="vramSigChips">
+              <button class="chip active" data-vfx="hsync_tear">H-Sync Textures</button>
+              <button class="chip" data-vfx="rgb555_twist">RGB555 Palettes</button>
+              <button class="chip" data-vfx="vram_ghost">Texture Smear</button>
+              <button class="chip" data-vfx="screen_bleed">Screen&rarr;Tex</button>
+              <button class="chip" data-vfx="pixel_drip">Thermal Tex Drip</button>
+            </div>
+
+            <div class="two-col">
+              <div class="slider-group">
+                <div class="slider-head"><span>Signal Depth</span><span class="slider-val" id="valVramSigStrength">65%</span></div>
+                <input type="range" id="vramSigStrength" min="5" max="100" value="65" />
+              </div>
+              <div class="slider-group">
+                <div class="slider-head"><span>Drift Speed</span><span class="slider-val" id="valVramSigSpeed">40</span></div>
+                <input type="range" id="vramSigSpeed" min="0" max="100" value="40" />
+              </div>
+            </div>
+
+            <button class="btn btn-teal full" id="btnAddVramSig">+ Stack Real PS1 VRAM FX</button>
+
+            <div class="hw-divider"></div>
+
+            <div class="slider-group">
+              <div class="slider-head"><span>CD-ROM Disc Scratch (Laser Errors)</span><span class="slider-val" id="valCdScratch">0%</span></div>
+              <input type="range" id="hwCdScratch" min="0" max="100" value="0" />
+            </div>
+
+            <div class="row-between">
+              <label class="row-gap" style="font-size:11.5px; color:var(--muted);">
+                <span>PS1 Dither:</span>
+                <select id="hwDither" style="width:auto; padding:4px 8px;">
+                  <option value="0">Off (Clean)</option>
+                  <option value="1" selected>PS1 Classic</option>
+                  <option value="2">Force All</option>
+                </select>
+              </label>
+              <label class="rescue-pill" title="Forces PS1 MDEC video/FMV hardware decoder into stark monochrome">
+                <input type="checkbox" id="chkHwBnwMdec" />
+                <span>B&amp;W FMV</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- UNIFIED ACTIVE SIGNAL RACK (PEDALBOARD FOR ALL STACKED EFFECTS!) -->
+          <div class="control-section">
+            <div class="row-between">
+              <div class="section-title">Active Signal Rack <span class="muted" id="circuitRackCount">(0)</span></div>
+              <button class="btn btn-ghost btn-sm" id="btnCircuitClear" title="Cleanly unplug &amp; restore all stacked Circuit Lab modules">Unplug All</button>
+            </div>
+            <div class="rack-list" id="circuitRackList">
+              <div class="rack-empty">Stack GPU Bends, Living Waves, Patch Cables, or VRAM Signals above — they chain together here!</div>
+            </div>
+          </div>
+
+          <!-- CUSTOM GLITCH RECIPES (PERMANENT ON DISK) -->
+          <div class="control-section">
+            <div class="section-title">Glitch Recipes (Save &amp; Replay Chains)</div>
+            <div class="row-gap">
+              <input type="text" id="inputRecipeName" placeholder="Name this signal chain..." />
+              <button class="btn btn-teal btn-sm" id="btnSaveRecipe">Save</button>
+            </div>
+            <div class="rack-list" id="circuitRecipeList">
+              <div class="rack-empty">Build a wild multi-hardware stack and save it as a reusable 1-click Recipe!</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
