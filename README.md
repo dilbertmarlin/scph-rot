@@ -2,16 +2,41 @@
 
 **Real-time 60 FPS PlayStation 1 circuit-bending, 3D geometry warping, VRAM/RAM/SPU glitch studio for PCSX-Redux.**
 
+![SCPH-ROT start screen with the 3D Test Scene and Load Game / BIOS choices on the left and Instant Effects on the right](docs/screenshots/studio.jpg)
+
 SCPH-ROT turns PCSX-Redux into a live audiovisual instrument. The Windows host connects the browser to emulated PS1 RAM, VRAM, GPU ordering tables and SPU registers. Stack effects, evolve a look, record a performance and save a clip, all on your machine.
+
+[Quick start](#quick-start-on-windows) · [Screenshot walkthrough](#screenshot-walkthrough) · [Workspaces](#workspaces) · [Capture](#capture) · [Keyboard shortcuts](#recovery-and-shortcuts)
 
 ## Quick start on Windows
 
 1. Install [Node.js 18 or newer](https://nodejs.org/). Extract the project to a writable folder or clone this repository. No npm packages are required.
 2. Double-click **`launch.bat`**. It downloads PCSX-Redux to `emulator/` if missing and opens [the studio](http://127.0.0.1:3333). Keep the terminal open. If you installed the emulator yourself, check for `emulator/pcsx-redux.exe` and run `npm start`.
 3. Click **3D Test Scene** for the included PS1 homebrew. The launcher looks for `openbios.bin` in the emulator folder, the PCSX-Redux data folder and its configured BIOS path. If the scene fails to start, check your OpenBIOS installation. To use your own BIOS and disc images, open **Load Game / BIOS**. Finish saving any existing emulator session before launching another game.
-4. Click **Save Checkpoint**, try **VHS Texture Tear**, then choose **Evolution → Capture parent**. Try a variation and press **L** to download the most recent footage. The replay buffer fills as you play.
+4. Once the cabin appears, click **Save Checkpoint** below the monitor. In **Studio → Effects**, choose **VHS Texture Tear** under **Instant Effects**. The textures shear sideways as the scene runs.
+5. Choose **Evolution → Capture parent**, then **Try 1** to apply a variation. Press **L** to download the buffered replay. Click **Reset to Clean** to restore your checkpoint.
 
 The browser, long-running Node host, local files and PCSX-Redux run together on the same PC. A static web deployment cannot run this setup. Launching the native file picker for the first time compiles `scripts/Picker.cs` with the Windows .NET Framework compiler.
+
+| Clean cabin used for preset previews | Corrupted cabin on the title screen |
+| :---: | :---: |
+| ![Dusk scene with a lit cabin, pine trees and mountains](public/alpine-dusk.png) | ![The same cabin with displaced geometry, shifted colors and torn textures](public/alpine-rot.png) |
+
+## Screenshot walkthrough
+
+To follow along without a disc or BIOS, run `node test-support/demo.js 17333` from the project folder and open the [isolated demo](http://127.0.0.1:17333). The colored waves below come from its synthetic video feed. Click any screenshot to open it at full size.
+
+| 1. Try a variation | 2. Blend two looks |
+| --- | --- |
+| [![Evolution with Live 1 selected in a grid of nine variations beside the monitor](docs/screenshots/evolution.jpg)](docs/screenshots/evolution.jpg) | [![Performance showing eight live macros, effect pads and the A/B morph slider at 50/50](docs/screenshots/performance.jpg)](docs/screenshots/performance.jpg) |
+| In **Studio → Effects**, click **TPage VRAM Hijack**. Open **Evolution**, choose **Capture parent** and click **Try 1**. The selected tile changes to **Live 1**. | Choose **Performance → Set A**. Return to **Evolution**, click **Try 9**, then choose **Performance → Set B**. Drag the **A/B morph** slider to blend the two settings. |
+
+| 3. Inspect a texture | 4. Save a clip |
+| --- | --- |
+| [![Laboratory showing the Video Memory map and a 128 × 128 texture from coordinates 320, 0](docs/screenshots/laboratory.jpg)](docs/screenshots/laboratory.jpg) | [![Capture dialog with 15 seconds of replay buffered and a five-second GIF selected](docs/screenshots/capture.jpg)](docs/screenshots/capture.jpg) |
+| Switch the monitor to **Video Memory** and choose **Laboratory → VRAM**. Click **Read** to preview the demo texture at the default coordinates. Edits stay local until you choose **Write changes**. | Switch back to **PS1 Screen**. Open **Capture…** below the monitor, choose a replay or GIF length and click **Save replay · WebM** or **Save animated GIF**. |
+
+Press **Enter** in the demo terminal to stop it. The demo simulates part of the emulator bridge and does not run the PS1 game code or Lua effects.
 
 ## Workspaces
 
@@ -90,7 +115,7 @@ Node.js Host Server (server.js)
 
 Scenes and timelines use `studio-data/`. Keep `savestates/`, `dumps/` and `organs/` with them when backing up. Game targets live in `user-profiles.json`, recipes in `recipes.json` and launcher preferences in `config.json`. JSON saves use verified file replacement and retain a previous revision in `.bak`. Favorites, shortcuts, macro assignments and MIDI mappings stay in the browser.
 
-Run `npm test` for the automated suite. For UI testing without a disc or BIOS, run `node test-support/demo.js 17333` and open [the isolated demo](http://127.0.0.1:17333). The temporary fixture emulates a subset of the bridge and streams synthetic frames. It does not execute Lua. Press Enter in that terminal to stop it.
+Run `npm test` for the automated suite. For interactive testing without a disc or BIOS, follow the [screenshot walkthrough](#screenshot-walkthrough).
 
 ---
 
