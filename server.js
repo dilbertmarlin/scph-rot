@@ -729,6 +729,8 @@ async function stopAllEffects() {
   await pcsxLua('tr1_sliders', { reset: 1 }).catch(() => {});
   await pcsxLua('doa_loop', { enabled: 0 }).catch(() => {});
   await pcsxLua('doa_sliders', { reset: 1 }).catch(() => {});
+  await pcsxLua('germs_loop', { enabled: 0 }).catch(() => {});
+  await pcsxLua('germs_sliders', { reset: 1 }).catch(() => {});
   await pcsxLua('circuit_clear', { restore: 1 }).catch(() => {});
 }
 
@@ -946,6 +948,8 @@ async function resetToClean(slot = 0) {
     await pcsxLua('tr1_restore', {}).catch(() => {});
   } else if (engine.activeProfile && engine.activeProfile.id === 'dead_or_alive') {
     await pcsxLua('doa_restore', {}).catch(() => {});
+  } else if (engine.activeProfile && engine.activeProfile.id === 'germs') {
+    await pcsxLua('germs_restore', {}).catch(() => {});
   }
   await pcsxLua('circuit_clear', { restore: 0 }).catch(() => {});
   engine.circuitVram.vramFx = [];
@@ -2423,12 +2427,55 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, r.data, r.ok ? 200 : r.status);
     }
 
+    // ---- GERMS: NERAWARETA MACHI SURGICAL 3D TOWN, SKY DOME & GTE FOV ENGINE ----
+    if (pathname === '/api/germs/status' && req.method === 'GET') {
+      const r = await pcsxLua('germs_status', {}, 'GET');
+      return sendJson(res, r.data, r.ok ? 200 : r.status);
+    }
+
+    if (pathname === '/api/germs/glitch' && req.method === 'POST') {
+      await ensureCheckpoint();
+      const body = await readJson(req);
+      const r = await pcsxLua('germs_glitch', {
+        mode: body.mode || 'arch_melt',
+        strength: body.strength ?? 62,
+        stack: body.stack !== false ? 1 : 0,
+      });
+      return sendJson(res, r.data, r.ok ? 200 : r.status);
+    }
+
+    if (pathname === '/api/germs/loop' && req.method === 'POST') {
+      const body = await readJson(req);
+      if (body.enabled) await ensureCheckpoint();
+      const r = await pcsxLua('germs_loop', {
+        enabled: body.enabled !== undefined ? (body.enabled ? 1 : 0) : 1,
+        mode: body.mode || 'arch_wave',
+        strength: body.strength ?? 60,
+        speed: body.speed ?? 1.2,
+        stack: body.stack !== false ? 1 : 0,
+      });
+      return sendJson(res, r.data, r.ok ? 200 : r.status);
+    }
+
+    if (pathname === '/api/germs/restore' && req.method === 'POST') {
+      const r = await pcsxLua('germs_restore', {});
+      return sendJson(res, r.data, r.ok ? 200 : r.status);
+    }
+
+    if (pathname === '/api/germs/sliders' && req.method === 'POST') {
+      const body = await readJson(req);
+      if (!body.reset) await ensureCheckpoint();
+      const r = await pcsxLua('germs_sliders', body);
+      return sendJson(res, r.data, r.ok ? 200 : r.status);
+    }
+
     // ---- PSX CIRCUIT LAB (NATIVE PS1 GPU PIPELINE, GTE RADAR WAVES, MODULAR PATCHBAY, 60 FPS VRAM & RECIPES) ----
     if (pathname === '/api/circuit/status' && req.method === 'GET') {
       let circuit = {
         modules: [],
         tr1Modes: [],
         doaModes: [],
+        germsModes: [],
         hwMods: { cdScratchRate: 0, ditherMode: 1, bnwMdec: false },
         telemetry: { spuEnergy: 0, padEnergy: 0, motionEnergy: 0, spuTriggers: 0, otHeads: 0, lastPolysBent: 0, lastNoClearDrops: 0 },
         radar: { gteMatrices: 0, hotMotion: 0, vertexClusters: 0 },
@@ -2578,6 +2625,10 @@ const server = http.createServer(async (req, res) => {
         const r = await pcsxLua('doa_loop', { enabled: 1, stack: 1, mode: body.doaMode, strength: body.strength ?? 60 });
         return sendJson(res, r.data, r.ok ? 200 : r.status);
       }
+      if (body.germsMode) {
+        const r = await pcsxLua('germs_loop', { enabled: 1, stack: 1, mode: body.germsMode, strength: body.strength ?? 60 });
+        return sendJson(res, r.data, r.ok ? 200 : r.status);
+      }
       const r = await pcsxLua('circuit_mod_update', {
         id: body.id || 0,
         action: body.action || 'toggle',
@@ -2596,6 +2647,10 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.doaMode) {
         const r = await pcsxLua('doa_loop', { enabled: 0, mode: body.doaMode });
+        return sendJson(res, r.data, r.ok ? 200 : r.status);
+      }
+      if (body.germsMode) {
+        const r = await pcsxLua('germs_loop', { enabled: 0, mode: body.germsMode });
         return sendJson(res, r.data, r.ok ? 200 : r.status);
       }
       const r = await pcsxLua('circuit_mod_remove', { id: body.id || 0 });
@@ -2622,19 +2677,21 @@ const server = http.createServer(async (req, res) => {
       const mods = (st.data.modules || []).filter((m) => m.enabled);
       const tr1Modes = st.data.tr1Modes || [];
       const doaModes = st.data.doaModes || [];
+      const germsModes = st.data.germsModes || [];
       const hwMods = st.data.hwMods || { cdScratchRate: 0, ditherMode: 1, bnwMdec: false };
-      if (mods.length === 0 && tr1Modes.length === 0 && doaModes.length === 0 && !hwMods.cdScratchRate && !hwMods.bnwMdec) {
+      if (mods.length === 0 && tr1Modes.length === 0 && doaModes.length === 0 && germsModes.length === 0 && !hwMods.cdScratchRate && !hwMods.bnwMdec) {
         return sendJson(res, { ok: false, error: 'Add at least one active Circuit Lab effect to save a Recipe!' }, 400);
       }
       const { gameKey, gameTitle } = getCurrentGameIdentity();
       const entry = {
         id: `rcp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name: String(body.name || '').trim().slice(0, 60) || `Signal Chain (${mods.length + tr1Modes.length + doaModes.length} fx)`,
+        name: String(body.name || '').trim().slice(0, 60) || `Signal Chain (${mods.length + tr1Modes.length + doaModes.length + germsModes.length} fx)`,
         gameKey,
         gameTitle,
         modules: mods,
         tr1Modes,
         doaModes,
+        germsModes,
         hwMods,
         createdAt: new Date().toISOString(),
       };
@@ -2678,6 +2735,10 @@ const server = http.createServer(async (req, res) => {
       }
       for (const dm of (entry.doaModes || [])) {
         await pcsxLua('doa_loop', { enabled: 1, stack: 1, mode: dm.mode, strength: dm.strength ?? 60 }).catch(() => {});
+        added++;
+      }
+      for (const gm of (entry.germsModes || [])) {
+        await pcsxLua('germs_loop', { enabled: 1, stack: 1, mode: gm.mode, strength: gm.strength ?? 60 }).catch(() => {});
         added++;
       }
       if (entry.hwMods) {
@@ -2736,6 +2797,16 @@ const server = http.createServer(async (req, res) => {
         const r = await pcsxLua('doa_loop', { enabled: 1, mode: act.mode, strength: act.strength ?? 60, speed: act.speed ?? 1.3, stack: stack ? 1 : 0 });
         if (!r.ok || !r.data.ok) return sendJson(res, r.data, 400);
         return sendJson(res, { ok: true, preset, stacked: stack, liveKind: 'doa_loop', result: r.data });
+      }
+      if (act.type === 'germs_glitch') {
+        const r = await pcsxLua('germs_glitch', { mode: act.mode, strength: act.strength ?? 62, stack: stack ? 1 : 0 });
+        if (!r.ok || !r.data.ok) return sendJson(res, r.data, 400);
+        return sendJson(res, { ok: true, preset, stacked: stack, result: r.data });
+      }
+      if (act.type === 'germs_loop') {
+        const r = await pcsxLua('germs_loop', { enabled: 1, mode: act.mode, strength: act.strength ?? 60, speed: act.speed ?? 1.2, stack: stack ? 1 : 0 });
+        if (!r.ok || !r.data.ok) return sendJson(res, r.data, 400);
+        return sendJson(res, { ok: true, preset, stacked: stack, liveKind: 'germs_loop', result: r.data });
       }
       if (act.type === 'circuit_gpu') {
         const r = await pcsxLua('circuit_gpu_add', {
@@ -2838,6 +2909,18 @@ const server = http.createServer(async (req, res) => {
         });
         return sendJson(res, { ...r.data, surgical3d: true, engineName: 'Dead or Alive', mutated: r.data.affected || 0 }, r.ok ? 200 : r.status);
       }
+      if (typeof body.target === 'string' && body.target.startsWith('germs_')) {
+        const modeMap = {
+          germs_town: body.mode === 'random' ? 'arch_spike' : 'arch_melt',
+          germs_props: body.mode === 'bitflip' ? 'giant_props' : 'props_melt',
+          germs_sky: 'sky_melt',
+        };
+        const r = await pcsxLua('germs_glitch', {
+          mode: modeMap[body.target] || 'arch_melt',
+          strength: body.strength ?? Math.min(100, Math.max(15, Math.round((body.intensity || 25) * 1.2))),
+        });
+        return sendJson(res, { ...r.data, surgical3d: true, engineName: 'Germs', mutated: r.data.affected || 0 }, r.ok ? 200 : r.status);
+      }
       await maybeSaveDiskUndo();
       let start = body.start;
       let end = body.end;
@@ -2893,6 +2976,21 @@ const server = http.createServer(async (req, res) => {
           mode: modeMap[body.target] || 'fighters_wave',
           strength: body.strength ?? 60,
           speed: 1.3,
+        });
+        return sendJson(res, { ...r.data, surgical3d: true }, r.ok ? 200 : r.status);
+      }
+      if (typeof body.target === 'string' && body.target.startsWith('germs_')) {
+        if (body.enabled) await ensureCheckpoint();
+        const modeMap = {
+          germs_town: 'arch_wave',
+          germs_props: 'props_wave',
+          germs_sky: 'sky_wave',
+        };
+        const r = await pcsxLua('germs_loop', {
+          enabled: body.enabled ? 1 : 0,
+          mode: modeMap[body.target] || 'arch_wave',
+          strength: body.strength ?? 60,
+          speed: 1.2,
         });
         return sendJson(res, { ...r.data, surgical3d: true }, r.ok ? 200 : r.status);
       }

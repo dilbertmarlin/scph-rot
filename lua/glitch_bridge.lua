@@ -96,6 +96,37 @@ local state = {
         arenaWave = 0,     -- 0 or 1 (GPU stage floor & sky ripple)
         neonLights = 0,    -- 0 or 1 (GPU Gouraud rainbow lights)
     },
+    germsCache = {
+        key = '',
+        archBanks = {},    -- [i] = { off, numVerts, origVerts, baseVerts, tmdAddr }
+        propBanks = {},    -- [i] = { off, numVerts, origVerts, baseVerts, tmdAddr }
+        skyBanks = {},     -- [i] = { off, numVerts, origVerts, baseVerts, tmdAddr }
+        archVertTotal = 0,
+        propVertTotal = 0,
+        skyVertTotal = 0,
+        lastScanFrame = -999,
+    },
+    germsLive = {
+        enabled = false,
+        modes = {},        -- [modeName] = { strength, speed, tick } -> stackable Germs 3D loops!
+    },
+    germsSliders = {
+        active = false,
+        dirty = false,
+        wasGeomActive = false,
+        wasFovActive = false,
+        origH = 228,
+        phase = 0,
+        gpuPhase = 0,
+        archMelt = 0,      -- 0..100 (static multi-harmonic brutalist building/room bend)
+        cityWave = 0,      -- 0..100 (60 FPS breathing concrete wave across town & rooms)
+        propWarp = 0,      -- 0..100 (60 FPS warp on cars, NPCs, floating arrows & CRT office gear)
+        skyWarp = 0,       -- 0..100 (3D Sky Dome vertex fold + surreal horizon sky tint!)
+        lightBias = 0,     -- -100..100 (Midnight Pitch Black <-> Fever Whiteout)
+        fovShift = 0,      -- -80..80 (PS1 GTE hardware CP2C.n.h Fisheye <-> Telephoto Tunnel!)
+        acidFog = 0,       -- 0 or 1 (GPU iridescent Gouraud fog & buildings, crisp HUD)
+        giantProps = 0,    -- 0 or 1 (2.2x giant cars, NPCs, boss & props!)
+    },
     circuit = {
         nextId = 1,
         gpuBends = {},     -- Stack of real-time PS1 GPU Ordering Table shaders (0% crash, ANY PS1 game!)
@@ -381,6 +412,10 @@ local function popUndoSnapshot()
     state.doaLive.modes = {}
     if resetDoaSlidersState then resetDoaSlidersState() end
     state.doaCache.key = ''
+    state.germsLive.enabled = false
+    state.germsLive.modes = {}
+    if resetGermsSlidersState then resetGermsSlidersState() end
+    state.germsCache.key = ''
     if clearAllCircuitModules then clearAllCircuitModules(false) end
     state.frozen = {}
     state.frozenCount = 0
@@ -416,6 +451,10 @@ local function loadRewindSnapshot()
     state.doaLive.modes = {}
     if resetDoaSlidersState then resetDoaSlidersState() end
     state.doaCache.key = ''
+    state.germsLive.enabled = false
+    state.germsLive.modes = {}
+    if resetGermsSlidersState then resetGermsSlidersState() end
+    state.germsCache.key = ''
     if clearAllCircuitModules then clearAllCircuitModules(false) end
     state.frozen = {}
     state.frozenCount = 0
@@ -464,6 +503,10 @@ local function loadAnchor(slot, keepFreeze)
     state.doaLive.modes = {}
     if resetDoaSlidersState then resetDoaSlidersState() end
     state.doaCache.key = ''
+    state.germsLive.enabled = false
+    state.germsLive.modes = {}
+    if resetGermsSlidersState then resetGermsSlidersState() end
+    state.germsCache.key = ''
     if clearAllCircuitModules then clearAllCircuitModules(false) end
     if not keepFreeze then
         state.frozen = {}
@@ -712,6 +755,22 @@ local function handleControlLine(line)
         if modeName and state.doaLive.modes[modeName] then
             state.doaLive.modes[modeName].strength = clamp(math.floor(tonumber(strS) or 60), 5, 100)
         end
+    elseif cmd == 'GERMS' then
+        -- 0.1ms Real-Time Germs 3D Town, Sky Dome & GTE FOV Sliders!
+        local vals = {}
+        for tok in line:gmatch('%S+') do table.insert(vals, tok) end
+        if #vals >= 9 and setGermsSliders then
+            setGermsSliders(
+                tonumber(vals[2]), tonumber(vals[3]), tonumber(vals[4]),
+                tonumber(vals[5]), tonumber(vals[6]), tonumber(vals[7]),
+                tonumber(vals[8]), tonumber(vals[9])
+            )
+        end
+    elseif cmd == 'GERMM' then
+        local modeName, strS = line:match('^GERMM%s+(%S+)%s+(%d+)')
+        if modeName and state.germsLive.modes[modeName] then
+            state.germsLive.modes[modeName].strength = clamp(math.floor(tonumber(strS) or 60), 5, 100)
+        end
     end
 end
 
@@ -837,6 +896,12 @@ state.vsyncListener = PCSX.Events.createEventListener('GPU::Vsync', function()
     end
     if state.doaSliders and (state.doaSliders.active or state.doaSliders.dirty) then
         pcall(tickDoaSliders)
+    end
+    if state.germsLive.enabled then
+        pcall(tickGermsLiveLoop)
+    end
+    if state.germsSliders and (state.germsSliders.active or state.germsSliders.dirty) then
+        pcall(tickGermsSliders)
     end
 
     -- 6. Continuous live melt / warp loop
@@ -2010,6 +2075,495 @@ function tickDoaSliders()
 end
 
 -- =========================================================================
+-- GERMS: NERAWARETA MACHI (SLPS_021.07) SURGICAL 3D TOWN, SKY & FOV ENGINE
+-- Dynamically scans live Sony PsyQ .TMD (0x00000041) 3D models in RAM across
+-- every open-world district & interior room (100% crash-proof!):
+--   * archBanks  : Streaming town buildings, brutalist blocks, roads & rooms
+--   * propBanks  : Blue hatchback car, NPCs, boss, arrows, office CRT & doors
+--   * skyBanks   : 144-quad 3D Sky Dome hemisphere (bbox span >= 20000)
+-- Plus real PS1 GTE hardware CP2C.n.h Camera FOV & GPU OT Fog/Sky shaders!
+-- =========================================================================
+local function isGermsGpuActive()
+    local gs = state.germsSliders
+    return gs and (gs.lightBias ~= 0 or gs.skyWarp > 0 or gs.acidFog ~= 0)
+end
+
+local function isGermsLoaded()
+    local s = detectDiscSerial()
+    return (s == 'SLPS_021.07')
+end
+
+local function computeGermsTmdSig(mem)
+    local u32 = ffi.cast('uint32_t*', mem)
+    local h = 0
+    local count = 0
+    for w = 0x040000 / 4, 0x1FBFC0 / 4 do
+        if u32[w] == 0x00000041 then
+            local flags = u32[w + 1]
+            local nobj = u32[w + 2]
+            if flags == 1 and nobj >= 1 and nobj <= 64 then
+                local vPtr = u32[w + 3]
+                local nV = u32[w + 4]
+                if vPtr >= 0x80040000 and vPtr < 0x801F8000 and nV > 0 and nV <= 6000 then
+                    count = count + 1
+                    h = bit.band(h * 33 + w + nV * 7 + nobj * 13, 0x7FFFFFFF)
+                end
+            end
+        end
+    end
+    return string.format('%d:%d', count, h), count
+end
+
+local function ensureGermsCache()
+    if not isGermsLoaded() then return false end
+    local mem = getMem()
+    local cache = state.germsCache
+    -- Fast signature check (at most once every 30 frames if cache already valid)
+    if cache.key ~= '' and (cache.archVertTotal + cache.propVertTotal + cache.skyVertTotal) >= 32
+        and (state.frameCount - (cache.lastScanFrame or -999)) < 30 then
+        return true
+    end
+    local sig, cnt = computeGermsTmdSig(mem)
+    cache.lastScanFrame = state.frameCount
+    if cnt == 0 then return false end
+    if cache.key == sig and (cache.archVertTotal + cache.propVertTotal + cache.skyVertTotal) >= 32 then
+        return true
+    end
+
+    -- Preserve existing clean backups for TMD vertex buffers that stayed in place across chunk loads!
+    local prevOrig = {}
+    for _, list in ipairs({ cache.archBanks, cache.propBanks, cache.skyBanks }) do
+        for _, bk in ipairs(list) do
+            prevOrig[bk.off] = bk
+        end
+    end
+
+    local u32 = ffi.cast('uint32_t*', mem)
+    local i16 = ffi.cast('int16_t*', mem)
+    local archBanks, propBanks, skyBanks = {}, {}, {}
+    local archTotal, propTotal, skyTotal = 0, 0, 0
+    local seenOff = {}
+
+    for w = 0x040000 / 4, 0x1FBFC0 / 4 do
+        if u32[w] == 0x00000041 then
+            local flags = u32[w + 1]
+            local nobj = u32[w + 2]
+            if flags == 1 and nobj >= 1 and nobj <= 64 and (w + 3 + nobj * 7) < (RAM_SIZE / 4) then
+                local tmdAddr = w * 4
+                local allValid = true
+                for oi = 0, nobj - 1 do
+                    local base = w + 3 + oi * 7
+                    local vPtr = u32[base]
+                    local nV = u32[base + 1]
+                    local pPtr = u32[base + 4]
+                    local nP = u32[base + 5]
+                    if vPtr < 0x80040000 or vPtr >= 0x801F8000 or nV == 0 or nV > 6000
+                        or pPtr < 0x80040000 or pPtr >= 0x801FC000 or nP > 12000 then
+                        allValid = false
+                        break
+                    end
+                    local vOff = bit.band(vPtr, 0x1FFFFF)
+                    if vOff + nV * 8 > RAM_SIZE then
+                        allValid = false
+                        break
+                    end
+                end
+                if allValid then
+                    for oi = 0, nobj - 1 do
+                        local base = w + 3 + oi * 7
+                        local vOff = bit.band(u32[base], 0x1FFFFF)
+                        local nV = u32[base + 1]
+                        if not seenOff[vOff] then
+                            seenOff[vOff] = true
+                            local bk = prevOrig[vOff]
+                            if not bk or bk.numVerts ~= nV then
+                                local origV = ffi.new('int16_t[?]', nV * 4)
+                                local baseV = ffi.new('int16_t[?]', nV * 4)
+                                ffi.copy(origV, mem + vOff, nV * 8)
+                                ffi.copy(baseV, mem + vOff, nV * 8)
+                                -- Compute bounding span to distinguish Sky Dome vs Architecture vs Props/Cars/NPCs
+                                local minX, maxX, minY, maxY, minZ, maxZ = 32767, -32768, 32767, -32768, 32767, -32768
+                                for v = 0, nV - 1 do
+                                    local vx, vy, vz = origV[v * 4], origV[v * 4 + 1], origV[v * 4 + 2]
+                                    if vx < minX then minX = vx end; if vx > maxX then maxX = vx end
+                                    if vy < minY then minY = vy end; if vy > maxY then maxY = vy end
+                                    if vz < minZ then minZ = vz end; if vz > maxZ then maxZ = vz end
+                                end
+                                local spanX, spanZ = maxX - minX, maxZ - minZ
+                                local role = 'arch'
+                                if spanX >= 20000 or spanZ >= 20000 then
+                                    role = 'sky'
+                                elseif tmdAddr >= 0x048000 and tmdAddr < 0x0C8000 then
+                                    role = 'arch'
+                                elseif nobj >= 2 or nV < 150 then
+                                    role = 'prop'
+                                else
+                                    role = 'arch'
+                                end
+                                bk = {
+                                    off = vOff,
+                                    numVerts = nV,
+                                    origVerts = origV,
+                                    baseVerts = baseV,
+                                    tmdAddr = tmdAddr,
+                                    role = role,
+                                    cx = math.floor((minX + maxX) * 0.5),
+                                    cy = math.floor((minY + maxY) * 0.5),
+                                    cz = math.floor((minZ + maxZ) * 0.5),
+                                }
+                            end
+                            if bk.role == 'sky' then
+                                table.insert(skyBanks, bk); skyTotal = skyTotal + nV
+                            elseif bk.role == 'prop' then
+                                table.insert(propBanks, bk); propTotal = propTotal + nV
+                            else
+                                table.insert(archBanks, bk); archTotal = archTotal + nV
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if (archTotal + propTotal + skyTotal) < 32 then return false end
+    state.germsCache = {
+        key = sig,
+        archBanks = archBanks,
+        propBanks = propBanks,
+        skyBanks = skyBanks,
+        archVertTotal = archTotal,
+        propVertTotal = propTotal,
+        skyVertTotal = skyTotal,
+        lastScanFrame = state.frameCount,
+    }
+    return true
+end
+
+local function setGermsGteH(val)
+    local h = clamp(math.floor(val), 64, 640)
+    pcall(function()
+        local regs = PCSX.getRegisters()
+        if regs and regs.CP2C then
+            if regs.CP2C.r then
+                regs.CP2C.r[26] = h
+            elseif regs.CP2C.n then
+                regs.CP2C.n.H = h
+            end
+        end
+    end)
+end
+
+local function getGermsGteH()
+    local ok, h = pcall(function()
+        local regs = PCSX.getRegisters()
+        if regs and regs.CP2C then
+            if regs.CP2C.r then return tonumber(regs.CP2C.r[26]) end
+            if regs.CP2C.n then return tonumber(regs.CP2C.n.H) end
+        end
+        return 228
+    end)
+    if ok and h and h >= 64 and h <= 1000 then return h end
+    return 228
+end
+
+function resetGermsSlidersState()
+    local gs = state.germsSliders
+    if gs.wasFovActive then
+        setGermsGteH(gs.origH or 228)
+    end
+    gs.active = false
+    gs.dirty = false
+    gs.wasGeomActive = false
+    gs.wasFovActive = false
+    gs.archMelt = 0
+    gs.cityWave = 0
+    gs.propWarp = 0
+    gs.skyWarp = 0
+    gs.lightBias = 0
+    gs.fovShift = 0
+    gs.acidFog = 0
+    gs.giantProps = 0
+end
+
+local function restoreGermsGeometry()
+    state.germsLive.enabled = false
+    state.germsLive.modes = {}
+    resetGermsSlidersState()
+    local cache = state.germsCache
+    if cache.key == '' then return false end
+    local mem = getMem()
+    for _, list in ipairs({ cache.archBanks, cache.propBanks, cache.skyBanks }) do
+        for _, bk in ipairs(list) do
+            if bk.numVerts > 0 then
+                ffi.copy(mem + bk.off, bk.origVerts, bk.numVerts * 8)
+                ffi.copy(bk.baseVerts, bk.origVerts, bk.numVerts * 8)
+            end
+        end
+    end
+    safeInvalidateCache()
+    return true
+end
+
+local function applyGermsGlitch(mode, strength, phase, stackMode)
+    if not ensureGermsCache() then
+        return false, 'Germs 3D scene not loaded yet (enter the office or Indenco town first!)'
+    end
+    local cache = state.germsCache
+    local mem = getMem()
+    local i16 = ffi.cast('int16_t*', mem)
+    strength = clamp(tonumber(strength) or 60, 1, 100)
+    local amp = strength / 100.0
+    local ph = tonumber(phase) or 0
+    local touched = 0
+    local isAnim = (mode == 'arch_wave' or mode == 'props_wave' or mode == 'sky_wave')
+    local shouldStack = (stackMode ~= false) and (not isAnim)
+
+    if mode == 'arch_melt' or mode == 'arch_spike' or mode == 'arch_wave' then
+        local maxD = (mode == 'arch_spike') and math.floor(amp * 520) or math.floor(amp * 240)
+        for bIdx, bk in ipairs(cache.archBanks) do
+            local vBase = bk.off / 2
+            local src = isAnim and bk.origVerts or (shouldStack and bk.baseVerts or bk.origVerts)
+            for v = 0, bk.numVerts - 1 do
+                local idx = v * 4
+                local ox, oy, oz = src[idx], src[idx + 1], src[idx + 2]
+                local nx, ny, nz = ox, oy, oz
+                if mode == 'arch_wave' then
+                    local w1 = math.sin(ph * 0.12 + ox * 0.0022 + oz * 0.0018 + bIdx * 0.5) * (amp * 220)
+                    local w2 = math.cos(ph * 0.10 + oy * 0.0032 - oz * 0.0015 + bIdx * 0.3) * (amp * 175)
+                    nx = clamp(math.floor(ox + w1), -32000, 32000)
+                    ny = clamp(math.floor(oy + w2), -32000, 32000)
+                    nz = clamp(math.floor(oz - w1 * 0.65), -32000, 32000)
+                else
+                    nx = clamp(ox + randInt(-maxD, maxD), -32000, 32000)
+                    ny = clamp(oy + randInt(-maxD, maxD), -32000, 32000)
+                    nz = clamp(oz + randInt(-maxD, maxD), -32000, 32000)
+                    if shouldStack then
+                        bk.baseVerts[idx] = nx; bk.baseVerts[idx + 1] = ny; bk.baseVerts[idx + 2] = nz
+                    end
+                end
+                i16[vBase + idx] = nx; i16[vBase + idx + 1] = ny; i16[vBase + idx + 2] = nz
+            end
+            touched = touched + bk.numVerts
+        end
+
+    elseif mode == 'props_melt' or mode == 'props_wave' or mode == 'giant_props' then
+        local banks = (#cache.propBanks > 0) and cache.propBanks or cache.archBanks
+        local scale = (mode == 'giant_props') and (1.0 + amp * 1.45) or 1.0
+        local maxD = math.floor(amp * 145)
+        for bIdx, bk in ipairs(banks) do
+            local vBase = bk.off / 2
+            local src = isAnim and bk.origVerts or (shouldStack and bk.baseVerts or bk.origVerts)
+            for v = 0, bk.numVerts - 1 do
+                local idx = v * 4
+                local ox, oy, oz = src[idx], src[idx + 1], src[idx + 2]
+                local nx, ny, nz = ox, oy, oz
+                if mode == 'giant_props' then
+                    nx = clamp(math.floor(bk.cx + (ox - bk.cx) * scale), -32000, 32000)
+                    ny = clamp(math.floor(bk.cy + (oy - bk.cy) * scale), -32000, 32000)
+                    nz = clamp(math.floor(bk.cz + (oz - bk.cz) * scale), -32000, 32000)
+                elseif mode == 'props_wave' then
+                    local w1 = math.sin(ph * 0.16 + v * 0.42 + bIdx * 0.7) * (amp * 125)
+                    local w2 = math.cos(ph * 0.13 + v * 0.31 - bIdx * 0.5) * (amp * 95)
+                    nx = clamp(math.floor(ox + w1), -32000, 32000)
+                    ny = clamp(math.floor(oy + w2), -32000, 32000)
+                    nz = clamp(math.floor(oz - w1 * 0.7), -32000, 32000)
+                else
+                    nx = clamp(ox + randInt(-maxD, maxD), -32000, 32000)
+                    ny = clamp(oy + randInt(-maxD, maxD), -32000, 32000)
+                    nz = clamp(oz + randInt(-maxD, maxD), -32000, 32000)
+                end
+                i16[vBase + idx] = nx; i16[vBase + idx + 1] = ny; i16[vBase + idx + 2] = nz
+                if shouldStack then
+                    bk.baseVerts[idx] = nx; bk.baseVerts[idx + 1] = ny; bk.baseVerts[idx + 2] = nz
+                end
+            end
+            touched = touched + bk.numVerts
+        end
+
+    elseif mode == 'sky_melt' or mode == 'sky_wave' then
+        local banks = (#cache.skyBanks > 0) and cache.skyBanks or cache.archBanks
+        for bIdx, bk in ipairs(banks) do
+            local vBase = bk.off / 2
+            local src = isAnim and bk.origVerts or (shouldStack and bk.baseVerts or bk.origVerts)
+            for v = 0, bk.numVerts - 1 do
+                local idx = v * 4
+                local ox, oy, oz = src[idx], src[idx + 1], src[idx + 2]
+                local w1 = math.sin(ph * 0.11 + v * 0.38 + bIdx) * (amp * 6500)
+                local w2 = math.cos(ph * 0.09 + v * 0.27) * (amp * 5200)
+                local nx = clamp(math.floor(ox + w1), -32700, 32700)
+                local ny = clamp(math.floor(oy + w2), -32700, 32700)
+                local nz = clamp(math.floor(oz - w1 * 0.75), -32700, 32700)
+                i16[vBase + idx] = nx; i16[vBase + idx + 1] = ny; i16[vBase + idx + 2] = nz
+                if shouldStack then
+                    bk.baseVerts[idx] = nx; bk.baseVerts[idx + 1] = ny; bk.baseVerts[idx + 2] = nz
+                end
+            end
+            touched = touched + bk.numVerts
+        end
+    end
+    return true, touched
+end
+
+function tickGermsLiveLoop()
+    local gl = state.germsLive
+    if not gl.enabled then return end
+    if (state.frameCount % 2) ~= 0 then return end
+    local anyActive = false
+    for modeName, cfg in pairs(gl.modes) do
+        anyActive = true
+        cfg.tick = (cfg.tick or 0) + (cfg.speed or 1.2)
+        applyGermsGlitch(modeName, cfg.strength or 60, cfg.tick, true)
+    end
+    if not anyActive then gl.enabled = false end
+end
+
+function setGermsSliders(archMelt, cityWave, propWarp, skyWarp, lightBias, fovShift, acidFog, giantProps)
+    local gs = state.germsSliders
+    if archMelt ~= nil then gs.archMelt = clamp(math.floor(archMelt), 0, 100) end
+    if cityWave ~= nil then gs.cityWave = clamp(math.floor(cityWave), 0, 100) end
+    if propWarp ~= nil then gs.propWarp = clamp(math.floor(propWarp), 0, 100) end
+    if skyWarp ~= nil then gs.skyWarp = clamp(math.floor(skyWarp), 0, 100) end
+    if lightBias ~= nil then gs.lightBias = clamp(math.floor(lightBias), -100, 100) end
+    if fovShift ~= nil then gs.fovShift = clamp(math.floor(fovShift), -80, 80) end
+    if acidFog ~= nil then gs.acidFog = (tonumber(acidFog) or 0) ~= 0 and 1 or 0 end
+    if giantProps ~= nil then gs.giantProps = (tonumber(giantProps) or 0) ~= 0 and 1 or 0 end
+    gs.active = (gs.archMelt > 0 or gs.cityWave > 0 or gs.propWarp > 0 or gs.skyWarp > 0
+        or gs.lightBias ~= 0 or gs.fovShift ~= 0 or gs.acidFog ~= 0 or gs.giantProps ~= 0)
+    gs.dirty = true
+end
+
+function tickGermsSliders()
+    local gs = state.germsSliders
+    if not gs.active and not gs.dirty then return end
+
+    -- Real PS1 GTE Hardware Projection (CP2C.n.h -> live Camera FOV / Fisheye Tunnel!)
+    if gs.fovShift ~= 0 then
+        if not gs.wasFovActive then
+            local curH = getGermsGteH()
+            gs.origH = (curH >= 120 and curH <= 400) and curH or 228
+            gs.wasFovActive = true
+        end
+        local baseH = gs.origH or 228
+        local targetH
+        if gs.fovShift < 0 then
+            targetH = math.floor(baseH * (1.0 + gs.fovShift / 118.0))
+        else
+            targetH = math.floor(baseH * (1.0 + gs.fovShift / 52.0))
+        end
+        setGermsGteH(targetH)
+    elseif gs.wasFovActive then
+        setGermsGteH(gs.origH or 228)
+        gs.wasFovActive = false
+    end
+
+    local geomActive = (gs.archMelt > 0 or gs.cityWave > 0 or gs.propWarp > 0 or gs.skyWarp > 0 or gs.giantProps ~= 0)
+    local needsAnim = (gs.cityWave > 0 or gs.propWarp > 0 or gs.skyWarp > 0)
+    if not gs.dirty and (not needsAnim or (state.frameCount % 2) ~= 0) then return end
+    if not geomActive and not gs.wasGeomActive then
+        gs.dirty = false
+        return
+    end
+    if not ensureGermsCache() then return end
+
+    local cache = state.germsCache
+    local mem = getMem()
+    local i16 = ffi.cast('int16_t*', mem)
+    if needsAnim then gs.phase = gs.phase + 1 end
+    local ph = gs.phase
+    gs.dirty = false
+
+    if not geomActive then
+        for _, list in ipairs({ cache.archBanks, cache.propBanks, cache.skyBanks }) do
+            for _, bk in ipairs(list) do
+                if bk.numVerts > 0 then ffi.copy(mem + bk.off, bk.origVerts, bk.numVerts * 8) end
+            end
+        end
+        gs.wasGeomActive = false
+        return
+    end
+
+    -- 1. Architecture & Streets (archMelt static bend + cityWave smooth 60 FPS ripple)
+    local mAmp = (gs.archMelt / 100.0) * 260.0
+    local wAmp = (gs.cityWave / 100.0) * 230.0
+    for bIdx, bk in ipairs(cache.archBanks) do
+        local vBase = bk.off / 2
+        local orig = bk.origVerts
+        if mAmp == 0 and wAmp == 0 then
+            ffi.copy(mem + bk.off, orig, bk.numVerts * 8)
+        else
+            for v = 0, bk.numVerts - 1 do
+                local idx = v * 4
+                local ox, oy, oz = orig[idx], orig[idx + 1], orig[idx + 2]
+                local dx, dy, dz = 0, 0, 0
+                if mAmp > 0 then
+                    dx = dx + math.sin(ox * 0.0041 + oy * 0.0029 + bIdx * 1.1) * mAmp
+                    dy = dy + math.cos(oz * 0.0037 - ox * 0.0023 + bIdx * 0.7) * (mAmp * 0.85)
+                    dz = dz + math.sin(oy * 0.0047 + oz * 0.0031 - bIdx * 0.9) * (mAmp * 0.75)
+                end
+                if wAmp > 0 then
+                    local s1 = math.sin(ph * 0.13 + ox * 0.0022 + oz * 0.0018 + bIdx * 0.4) * wAmp
+                    local c1 = math.cos(ph * 0.10 + oy * 0.0030 - oz * 0.0016 + bIdx * 0.3) * (wAmp * 0.78)
+                    dx = dx + s1
+                    dy = dy + c1
+                    dz = dz - s1 * 0.65
+                end
+                i16[vBase + idx]     = clamp(math.floor(ox + dx), -32000, 32000)
+                i16[vBase + idx + 1] = clamp(math.floor(oy + dy), -32000, 32000)
+                i16[vBase + idx + 2] = clamp(math.floor(oz + dz), -32000, 32000)
+            end
+        end
+    end
+
+    -- 2. Cars, NPCs, Boss, Floating Arrows & Office Props (propWarp + giantProps 2.2x)
+    local pAmp = (gs.propWarp / 100.0) * 140.0
+    local pScale = (gs.giantProps ~= 0) and 2.20 or 1.0
+    for bIdx, bk in ipairs(cache.propBanks) do
+        local vBase = bk.off / 2
+        local orig = bk.origVerts
+        if pAmp == 0 and pScale == 1.0 then
+            ffi.copy(mem + bk.off, orig, bk.numVerts * 8)
+        else
+            for v = 0, bk.numVerts - 1 do
+                local idx = v * 4
+                local ox = bk.cx + (orig[idx] - bk.cx) * pScale
+                local oy = bk.cy + (orig[idx + 1] - bk.cy) * pScale
+                local oz = bk.cz + (orig[idx + 2] - bk.cz) * pScale
+                if pAmp > 0 then
+                    local w1 = math.sin(ph * 0.17 + v * 0.48 + bIdx * 0.9) * pAmp
+                    local w2 = math.cos(ph * 0.13 + v * 0.34 - bIdx * 0.6) * (pAmp * 0.75)
+                    ox = ox + w1; oy = oy + w2; oz = oz - w1 * 0.7
+                end
+                i16[vBase + idx]     = clamp(math.floor(ox), -32000, 32000)
+                i16[vBase + idx + 1] = clamp(math.floor(oy), -32000, 32000)
+                i16[vBase + idx + 2] = clamp(math.floor(oz), -32000, 32000)
+            end
+        end
+    end
+
+    -- 3. 3D Sky Dome Hemisphere (skyWarp)
+    local sAmp = (gs.skyWarp / 100.0) * 6200.0
+    for bIdx, bk in ipairs(cache.skyBanks) do
+        local vBase = bk.off / 2
+        local orig = bk.origVerts
+        if sAmp == 0 then
+            ffi.copy(mem + bk.off, orig, bk.numVerts * 8)
+        else
+            for v = 0, bk.numVerts - 1 do
+                local idx = v * 4
+                local ox, oy, oz = orig[idx], orig[idx + 1], orig[idx + 2]
+                local w1 = math.sin(ph * 0.10 + v * 0.36 + bIdx) * sAmp
+                local w2 = math.cos(ph * 0.08 + v * 0.25) * (sAmp * 0.80)
+                i16[vBase + idx]     = clamp(math.floor(ox + w1), -32700, 32700)
+                i16[vBase + idx + 1] = clamp(math.floor(oy + w2), -32700, 32700)
+                i16[vBase + idx + 2] = clamp(math.floor(oz - w1 * 0.7), -32700, 32700)
+            end
+        end
+    end
+    gs.wasGeomActive = true
+end
+
+-- =========================================================================
 -- PSX CIRCUIT LAB v3.0 — ORIGINAL PS1 HARDWARE CIRCUIT-BENDING ENGINE
 -- 1. Live GPU Pipeline Bender (DMA2 Ordering Table Shaders — 0% crash, ANY PS1 game!)
 -- 2. GTE 3D Matrix & Motion Radar + Living LFO Memory Waves (Non-destructive + Bake)
@@ -2386,6 +2940,7 @@ function clearAllCircuitModules(restore)
     applyHardwareMods()
     state.tr1Cache.key = ''
     state.doaCache.key = ''
+    state.germsCache.key = ''
     if c.dmaBp then
         pcall(function() c.dmaBp:remove() end)
         c.dmaBp = nil
@@ -2500,6 +3055,18 @@ local function runCircuitRadarScan()
             if #verts >= 900 then break end
         end
     end
+    if #verts < 60 and ensureGermsCache() then
+        for _, list in ipairs({ state.germsCache.archBanks, state.germsCache.propBanks }) do
+            for _, bk in ipairs(list) do
+                for v = 0, bk.numVerts - 1, 2 do
+                    table.insert(verts, bk.off + v * 8)
+                    if #verts >= 900 then break end
+                end
+                if #verts >= 900 then break end
+            end
+            if #verts >= 900 then break end
+        end
+    end
     if #verts < 60 then
         local vIdx = 0x080000 / 2
         local vLim = 0x1E8000 / 2
@@ -2548,7 +3115,7 @@ local function sampleCircuitTelemetry()
     end
 
     -- Arm HWEvents for SPU audio triggers & DMA2 OT discovery
-    local needHw = (#c.gpuBends > 0) or (#c.cables > 0) or isDoaGpuActive() or (#tel.otHeads < 2 and state.frameCount < 180)
+    local needHw = (#c.gpuBends > 0) or (#c.cables > 0) or isDoaGpuActive() or isGermsGpuActive() or (#tel.otHeads < 2 and state.frameCount < 180)
     if needHw and not c.hwEventsArmed then
         pcall(function()
             PCSX.HWEvents.clear()
@@ -2839,7 +3406,8 @@ local function transformSingleGpuPacket(mem, u32, u16, i16, wIdx, count, bends, 
                 end
 
             elseif fx == 'gouraud_acid' then
-                if not (b.skipHud and isTex and tpageTx == 15) then
+                local skipThis = (b.skipHud and isTex and tpageTx == 15) or (b.skipLowTx and isTex and tpageTx < 6)
+                if not skipThis then
                     for i = 1, #colOffs do
                         local cb = (wIdx + colOffs[i]) * 4
                         local t = ph + polyHash * 6.28 + i * 1.1
@@ -2849,6 +3417,44 @@ local function transformSingleGpuPacket(mem, u32, u16, i16, wIdx, count, bends, 
                         mem[cb]     = math.floor(mem[cb] * (1 - amp) + r * amp)
                         mem[cb + 1] = math.floor(mem[cb + 1] * (1 - amp) + g * amp)
                         mem[cb + 2] = math.floor(mem[cb + 2] * (1 - amp) + bl * amp)
+                    end
+                end
+
+            elseif fx == 'germs_light' then
+                -- Real-time Germs per-vertex GPU Fog & Lighting bias (-100 Silent Hill Midnight <-> +100 Fever Whiteout), preserving HUD!
+                if not (isTex and tpageTx < 6) then
+                    local bias = (b.bias or 0) / 100.0
+                    for i = 1, #colOffs do
+                        local cb = (wIdx + colOffs[i]) * 4
+                        local r, g, bl = mem[cb], mem[cb + 1], mem[cb + 2]
+                        if bias < 0 then
+                            local sc = 1.0 + bias * 0.90
+                            mem[cb]     = clamp(math.floor(r * sc), 0, 255)
+                            mem[cb + 1] = clamp(math.floor(g * sc), 0, 255)
+                            mem[cb + 2] = clamp(math.floor(bl * sc), 0, 255)
+                        else
+                            local sc = 1.0 + bias * 0.92
+                            local add = math.floor(bias * 120)
+                            mem[cb]     = clamp(math.floor(r * sc + add), 0, 255)
+                            mem[cb + 1] = clamp(math.floor(g * sc + add), 0, 255)
+                            mem[cb + 2] = clamp(math.floor(bl * sc + add), 0, 255)
+                        end
+                    end
+                end
+
+            elseif fx == 'germs_sky_tint' then
+                -- Real-time Germs 3D Sky Dome Gouraud Horizon Tint (untextured Gouraud quads/tris 0x38/0x30)!
+                if isGour and (not isTex) then
+                    for i = 1, #colOffs do
+                        local cb = (wIdx + colOffs[i]) * 4
+                        local lum = (mem[cb] + mem[cb + 1] + mem[cb + 2]) / 765.0
+                        local t = ph * 0.65 + lum * 3.2 + i * 0.35
+                        local tr = clamp(math.floor((145 + 105 * math.sin(t)) * (0.45 + lum * 0.75)), 0, 255)
+                        local tg = clamp(math.floor((65 + 75 * math.sin(t + 2.3)) * (0.35 + lum * 0.7)), 0, 255)
+                        local tb = clamp(math.floor((135 + 115 * math.cos(t * 0.8 + 0.9)) * (0.45 + lum * 0.75)), 0, 255)
+                        mem[cb]     = math.floor(mem[cb] * (1 - amp) + tr * amp)
+                        mem[cb + 1] = math.floor(mem[cb + 1] * (1 - amp) + tg * amp)
+                        mem[cb + 2] = math.floor(mem[cb + 2] * (1 - amp) + tb * amp)
                     end
                 end
 
@@ -3101,6 +3707,40 @@ local function collectEffectiveGpuBends()
                 spread = 100,
                 phase = ds.gpuPhase,
                 skipHud = true,
+            })
+        end
+    end
+    -- Fold in Germs live Town Fog/Lighting, Sky Dome Horizon Tint & Acid Fog GPU sliders!
+    if isGermsGpuActive() then
+        local gs = state.germsSliders
+        gs.gpuPhase = (gs.gpuPhase or 0) + 0.085
+        if gs.skyWarp > 0 then
+            table.insert(active, {
+                fx = 'germs_sky_tint',
+                strength = clamp(math.floor(gs.skyWarp * 0.92), 10, 95),
+                speed = 35,
+                spread = 100,
+                phase = gs.gpuPhase,
+            })
+        end
+        if gs.lightBias ~= 0 then
+            table.insert(active, {
+                fx = 'germs_light',
+                strength = math.abs(gs.lightBias),
+                bias = gs.lightBias,
+                speed = 0,
+                spread = 100,
+                phase = gs.gpuPhase,
+            })
+        end
+        if gs.acidFog ~= 0 then
+            table.insert(active, {
+                fx = 'gouraud_acid',
+                strength = 78,
+                speed = 45,
+                spread = 100,
+                phase = gs.gpuPhase,
+                skipLowTx = true,
             })
         end
     end
@@ -3599,7 +4239,7 @@ function tickCircuitLab()
             uninstallSpuMipsHook()
         end
     end
-    if #state.circuit.gpuBends > 0 or #state.circuit.cables > 0 or isDoaGpuActive() then
+    if #state.circuit.gpuBends > 0 or #state.circuit.cables > 0 or isDoaGpuActive() or isGermsGpuActive() then
         tickPatchbayAndVramFx()
         runGpuPipelinePass()
     end
@@ -3657,14 +4297,18 @@ local function serializeCircuitStatus()
     for k, cfg in pairs(state.doaLive.modes) do
         table.insert(doaModes, string.format('{"mode":%s,"strength":%d}', jsonEscape(k), cfg.strength or 60))
     end
+    local germsModes = {}
+    for k, cfg in pairs(state.germsLive.modes) do
+        table.insert(germsModes, string.format('{"mode":%s,"strength":%d}', jsonEscape(k), cfg.strength or 60))
+    end
 
     if c.spuHook.installed then
         local u32 = ffi.cast('uint32_t*', getMem())
         tel.spuCmdTicks = u32[(SPU_MBOX_OFF - 8) / 4]
     end
     local p1 = string.format(
-        '{"ok":true,"modules":[%s],"tr1Modes":[%s],"doaModes":[%s],',
-        table.concat(mods, ','), table.concat(trModes, ','), table.concat(doaModes, ',')
+        '{"ok":true,"modules":[%s],"tr1Modes":[%s],"doaModes":[%s],"germsModes":[%s],',
+        table.concat(mods, ','), table.concat(trModes, ','), table.concat(doaModes, ','), table.concat(germsModes, ',')
     )
     local p2 = string.format(
         '"hwMods":{"cdScratchRate":%d,"ditherMode":%d,"bnwMdec":%s,"spuInterp":%d,"spuSpeed":%d,"spuMono":%s},',
@@ -4289,6 +4933,106 @@ PCSX.WebServer.Handlers['doa_sliders'] = wrapHandler(function(req)
         '{"ok":true,"active":%s,"p1Warp":%d,"p2Warp":%d,"skelStretch":%d,"bodyScale":%d,"limbScale":%d,"lightBias":%d,"arenaWave":%d,"neonLights":%d}',
         ds.active and 'true' or 'false',
         ds.p1Warp, ds.p2Warp, ds.skelStretch, ds.bodyScale, ds.limbScale, ds.lightBias, ds.arenaWave, ds.neonLights
+    ))
+end)
+
+-- ---- GERMS: NERAWARETA MACHI SURGICAL 3D ENGINE HANDLERS ----
+PCSX.WebServer.Handlers['germs_status'] = wrapHandler(function()
+    local ok = ensureGermsCache()
+    local c = state.germsCache
+    local activeModes = {}
+    for k, _ in pairs(state.germsLive.modes) do table.insert(activeModes, jsonEscape(k)) end
+    return jsonResponse(string.format(
+        '{"ok":true,"ready":%s,"archBanks":%d,"archVerts":%d,"propBanks":%d,"propVerts":%d,"skyBanks":%d,"skyVerts":%d,"gteH":%d,"live":%s,"activeModes":[%s]}',
+        ok and 'true' or 'false',
+        #c.archBanks, c.archVertTotal, #c.propBanks, c.propVertTotal, #c.skyBanks, c.skyVertTotal,
+        getGermsGteH(),
+        state.germsLive.enabled and 'true' or 'false',
+        table.concat(activeModes, ',')
+    ))
+end)
+
+PCSX.WebServer.Handlers['germs_glitch'] = wrapHandler(function(req)
+    local p = parseParams(req)
+    local mode = p.mode or 'arch_melt'
+    local strength = parseNum(p.strength, 62)
+    local phase = parseNum(p.phase, 0)
+    local stackMode = parseBool(p.stack, true)
+    local ok, info = applyGermsGlitch(mode, strength, phase, stackMode)
+    if not ok then return jsonResponse('{"ok":false,"error":' .. jsonEscape(info) .. '}', '400 Bad Request') end
+    return jsonResponse(string.format('{"ok":true,"mode":%s,"affected":%d,"stacked":%s}', jsonEscape(mode), tonumber(info) or 0, stackMode and 'true' or 'false'))
+end)
+
+PCSX.WebServer.Handlers['germs_loop'] = wrapHandler(function(req)
+    local p = parseParams(req)
+    local gl = state.germsLive
+    local stackMode = parseBool(p.stack, true)
+    local mode = (p.mode and p.mode ~= '') and p.mode or nil
+    local enabled = parseBool(p.enabled, true)
+
+    if not enabled then
+        if mode then
+            gl.modes[mode] = nil
+            local any = false
+            for _ in pairs(gl.modes) do any = true; break end
+            gl.enabled = any
+        else
+            gl.modes = {}
+            gl.enabled = false
+            if state.germsSliders and (state.germsSliders.active or state.germsSliders.wasGeomActive or state.germsSliders.wasFovActive) then
+                restoreGermsGeometry()
+            else
+                resetGermsSlidersState()
+            end
+            state.germsCache.key = ''
+        end
+        return jsonResponse(string.format('{"ok":true,"enabled":%s}', gl.enabled and 'true' or 'false'))
+    end
+
+    mode = mode or 'arch_wave'
+    if not stackMode then gl.modes = {} end
+    local strength = clamp(math.floor(parseNum(p.strength, 60)), 1, 100)
+    local speed = clamp(parseNum(p.speed, 1.2), 0.2, 5)
+    gl.modes[mode] = { strength = strength, speed = speed, tick = (gl.modes[mode] and gl.modes[mode].tick) or 1 }
+    gl.enabled = true
+    local ok, err = applyGermsGlitch(mode, strength, gl.modes[mode].tick, true)
+    if not ok then
+        gl.modes[mode] = nil
+        return jsonResponse('{"ok":false,"error":' .. jsonEscape(err) .. '}', '400 Bad Request')
+    end
+    return jsonResponse(string.format('{"ok":true,"enabled":true,"mode":%s,"strength":%d}', jsonEscape(mode), strength))
+end)
+
+PCSX.WebServer.Handlers['germs_restore'] = wrapHandler(function()
+    local restored = restoreGermsGeometry()
+    return jsonResponse(string.format('{"ok":true,"restored":%s}', restored and 'true' or 'false'))
+end)
+
+PCSX.WebServer.Handlers['germs_sliders'] = wrapHandler(function(req)
+    local p = parseParams(req)
+    if p.reset == '1' or p.reset == 'true' then
+        restoreGermsGeometry()
+    elseif p.archMelt ~= nil or p.cityWave ~= nil or p.propWarp ~= nil
+        or p.skyWarp ~= nil or p.lightBias ~= nil or p.fovShift ~= nil
+        or p.acidFog ~= nil or p.giantProps ~= nil then
+        setGermsSliders(
+            p.archMelt ~= nil and parseNum(p.archMelt, 0) or nil,
+            p.cityWave ~= nil and parseNum(p.cityWave, 0) or nil,
+            p.propWarp ~= nil and parseNum(p.propWarp, 0) or nil,
+            p.skyWarp ~= nil and parseNum(p.skyWarp, 0) or nil,
+            p.lightBias ~= nil and parseNum(p.lightBias, 0) or nil,
+            p.fovShift ~= nil and parseNum(p.fovShift, 0) or nil,
+            p.acidFog ~= nil and parseNum(p.acidFog, 0) or nil,
+            p.giantProps ~= nil and parseNum(p.giantProps, 0) or nil
+        )
+        tickGermsSliders()
+    end
+    local gs = state.germsSliders
+    return jsonResponse(string.format(
+        '{"ok":true,"active":%s,"archMelt":%d,"cityWave":%d,"propWarp":%d,"skyWarp":%d,"lightBias":%d,"fovShift":%d,"acidFog":%d,"giantProps":%d,"gteH":%d}',
+        gs.active and 'true' or 'false',
+        gs.archMelt, gs.cityWave, gs.propWarp, gs.skyWarp, gs.lightBias, gs.fovShift, gs.acidFog, gs.giantProps,
+        getGermsGteH()
     ))
 end)
 

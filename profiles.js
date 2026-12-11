@@ -268,6 +268,153 @@ const PROFILES = {
     ],
   },
 
+  germs: {
+    id: 'germs',
+    name: 'Germs: Nerawareta Machi (PS1)',
+    badge: 'Germs Profile Active',
+    serials: ['SLPS_021.07'],
+    defaultTarget: 'buildings',
+    vramTargets: [
+      {
+        id: 'screen',
+        label: 'Screen (320x240)',
+        desc: 'Both 320x240 double-buffered display framebuffers in VRAM',
+        overlayLabel: 'SCREEN (320x240)',
+        overlayColor: 'rgba(255, 190, 46, 0.72)',
+        rect: { x: 0, y: 0, width: 320, height: 240 },
+        secondary: { x: 0, y: 240, width: 320, height: 240 },
+      },
+      {
+        id: 'buildings',
+        label: 'Buildings & Trees',
+        desc: 'Brutalist Indenco building facades, windows, arches & pine trees (448..704, 0..256)',
+        overlayLabel: 'BUILDINGS & TREES',
+        overlayColor: 'rgba(0, 232, 198, 0.78)',
+        rect: { x: 448, y: 0, width: 256, height: 256 },
+      },
+      {
+        id: 'streets',
+        label: 'Streets & Interiors',
+        desc: 'Asphalt roads, concrete plazas, office walls, desks, doors & interior rooms (384..704, 256..512)',
+        overlayLabel: 'STREETS & INTERIORS',
+        overlayColor: 'rgba(120, 185, 255, 0.78)',
+        rect: { x: 384, y: 256, width: 320, height: 256 },
+      },
+      {
+        id: 'world_sky',
+        label: 'Foliage & Outdoor',
+        desc: 'Outdoor sky foliage, hills, storefronts & exterior props (704..896, 0..256)',
+        overlayLabel: 'FOLIAGE & OUTDOOR',
+        overlayColor: 'rgba(90, 235, 145, 0.75)',
+        rect: { x: 704, y: 0, width: 192, height: 256 },
+      },
+      {
+        id: 'signs_map',
+        label: 'Signs, OS & Transit',
+        desc: 'INDENCO billboards, C101/C102 transit route maps, computer OS & NPC faces (704..1024, 256..512)',
+        overlayLabel: 'SIGNS / INDENCO OS',
+        overlayColor: 'rgba(185, 130, 255, 0.78)',
+        rect: { x: 704, y: 256, width: 320, height: 256 },
+      },
+      {
+        id: 'mutants',
+        label: 'Mutants & Germ FX',
+        desc: 'Organic alien/germ blob sprites & underground anomaly textures (320..384, 256..512)',
+        overlayLabel: 'MUTANTS / GERM FX',
+        overlayColor: 'rgba(255, 105, 145, 0.80)',
+        rect: { x: 320, y: 256, width: 64, height: 256 },
+      },
+      {
+        id: 'hud',
+        label: 'HUD, Clock & Map',
+        desc: 'Day/time clock, health silhouette, compass radar & town map brochure (320..448, 0..256)',
+        overlayLabel: 'HUD & CLOCK',
+        overlayColor: 'rgba(255, 210, 90, 0.78)',
+        rect: { x: 320, y: 0, width: 128, height: 256 },
+      },
+      {
+        id: 'palettes',
+        label: 'Color Palettes (CLUT)',
+        desc: 'Germs live CLUT color palette bank at (0..288, 480..512) — shifts town, cars & interior colors',
+        overlayLabel: 'CLUT PALETTES',
+        overlayColor: 'rgba(255, 90, 220, 0.90)',
+        rect: { x: 0, y: 480, width: 288, height: 32 },
+      },
+      {
+        id: 'textures',
+        label: 'All Town Textures',
+        desc: 'Every active building, street, interior, sign & foliage texture page at once',
+        overlayLabel: 'ALL TOWN TEXTURES',
+        overlayColor: 'rgba(140, 170, 255, 0.55)',
+        rect: { x: 384, y: 0, width: 640, height: 512 },
+      },
+      {
+        id: 'everything',
+        label: 'Full VRAM',
+        desc: 'Entire 1024x512 PS1 Video RAM',
+        rect: { x: 0, y: 0, width: 1024, height: 512 },
+      },
+    ],
+    ramTargets: [
+      { id: 'germs_town', label: 'Buildings & Streets (3D)', desc: 'Directly bends every streaming Indenco building, room & street TMD mesh (100% crash-proof)' },
+      { id: 'germs_props', label: 'Cars, NPCs & Props (3D)', desc: 'Isolates and warps cars, NPCs, floating arrows, office CRT & furniture TMDs' },
+      { id: 'germs_sky', label: '3D Sky Dome', desc: 'Directly folds and warps Germs\'s 144-quad 3D sky hemisphere overhead' },
+      { id: 'safe', label: 'Upper Heap RAM (Safe)', desc: 'Safe upper-RAM scan with Undo & Auto-Rescue' },
+      { id: 'chaos', label: 'Wide RAM (Wild)', desc: 'Extreme chaos across heap memory (protected by Auto-Rescue)' },
+    ],
+    defaultRamTarget: 'germs_town',
+    presets: [
+      {
+        id: 'germs_melt_town',
+        name: 'Melt Indenco Buildings',
+        desc: 'Bends all streaming 3D brutalist buildings, windows, rooms & roads — 100% crash-proof',
+        action: { type: 'germs_glitch', mode: 'arch_melt', strength: 62 },
+      },
+      {
+        id: 'germs_breathing_city',
+        name: 'Breathing Concrete Loop',
+        desc: 'Smooth 60 FPS organic sine waves rippling through Indenco\'s brutalist skyline',
+        action: { type: 'germs_loop', mode: 'arch_wave', strength: 58, speed: 1.2 },
+      },
+      {
+        id: 'germs_twist_props',
+        name: 'Warp Cars, NPCs & Props',
+        desc: 'Continuously twists the blue hatchback, NPCs, boss, floating arrows & CRT office gear',
+        action: { type: 'germs_loop', mode: 'props_wave', strength: 68, speed: 1.4 },
+      },
+      {
+        id: 'germs_sky_fold',
+        name: 'Fold 3D Sky Dome',
+        desc: 'Buckles the giant overhead 144-quad 3D sky hemisphere in real time',
+        action: { type: 'germs_loop', mode: 'sky_wave', strength: 72, speed: 1.1 },
+      },
+      {
+        id: 'germs_acid_palettes',
+        name: 'Acid Town Palettes',
+        desc: 'Bit-shifts Germs\'s real CLUT strip at (0,480) for neon brutalist buildings & cars',
+        action: { type: 'vram_fx', target: 'palettes', mode: 'bitshift', amount: 100, shift: 3, continuous: false },
+      },
+      {
+        id: 'germs_vhs_facades',
+        name: 'VHS Building Facades',
+        desc: 'Live 60 FPS scanline shear directly across Indenco\'s windows, walls & pine trees',
+        action: { type: 'vram_fx', target: 'buildings', mode: 'scanline_shear', amount: 55, shift: 1, continuous: true },
+      },
+      {
+        id: 'germs_melt_streets',
+        name: 'Melt Streets & Interiors',
+        desc: 'Pixel-sorts & color-warps asphalt roads, corridors & office room textures',
+        action: { type: 'vram_fx', target: 'streets', mode: 'pixel_sort', amount: 65, shift: 2, continuous: false },
+      },
+      {
+        id: 'germs_wireframe_city',
+        name: 'Neon Wireframe Indenco',
+        desc: 'Rewrites the foggy brutalist town into real PS1 GP0 0x58 rainbow vector wireframes',
+        action: { type: 'circuit_gpu', fx: 'wireframe', strength: 88, speed: 28, spread: 100 },
+      },
+    ],
+  },
+
   scene3d: {
     id: 'scene3d',
     name: 'Built-in 3D PS1 Scene',
@@ -337,6 +484,10 @@ function resolveProfile({ scene3dActive, discSerial, isoPath }) {
   // Filename match for Dead or Alive
   if (/dead\s*or\s*alive/i.test(isoName)) {
     return PROFILES.dead_or_alive;
+  }
+  // Filename match for Germs: Nerawareta Machi
+  if (/\bgerms\b|nerawareta\s*machi/i.test(isoName)) {
+    return PROFILES.germs;
   }
   return PROFILES.generic;
 }

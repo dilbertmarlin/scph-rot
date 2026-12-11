@@ -45,6 +45,7 @@ const app = {
   circuitModules: [],
   circuitTr1Modes: [],
   circuitDoaModes: [],
+  circuitGermsModes: [],
   circuitRecipes: [],
   circuitTabOpen: false,
   extAudio: {
@@ -114,6 +115,16 @@ const app = {
     lightBias: 0,
     arenaWave: 0,
     neonLights: 0,
+  },
+  germs: {
+    archMelt: 0,
+    cityWave: 0,
+    propWarp: 0,
+    skyWarp: 0,
+    lightBias: 0,
+    fovShift: 0,
+    acidFog: 0,
+    giantProps: 0,
   },
   rackSig: '',
   rackDragging: false,
@@ -299,6 +310,35 @@ function resetDoaSlidersUI(sendReset = false) {
   if (sendReset && app.connected && app.profileId === 'dead_or_alive') {
     sendDoaSlidersToPs1();
     api('/api/doa/sliders', { reset: 1 }).catch(() => {});
+  }
+}
+
+function sendGermsSlidersToPs1() {
+  if (!app.connected || app.profileId !== 'germs') return;
+  const g = app.germs;
+  if (app.ws && app.ws.readyState === WebSocket.OPEN) {
+    app.ws.send(`GERMS ${Math.round(g.archMelt)} ${Math.round(g.cityWave)} ${Math.round(g.propWarp)} ${Math.round(g.skyWarp)} ${Math.round(g.lightBias)} ${Math.round(g.fovShift)} ${g.acidFog ? 1 : 0} ${g.giantProps ? 1 : 0}`);
+  } else {
+    api('/api/germs/sliders', g).catch(() => {});
+  }
+}
+
+function resetGermsSlidersUI(sendReset = false) {
+  Object.assign(app.germs, { archMelt: 0, cityWave: 0, propWarp: 0, skyWarp: 0, lightBias: 0, fovShift: 0, acidFog: 0, giantProps: 0 });
+  if ($('germsArchMelt')) {
+    $('germsArchMelt').value = 0;
+    $('germsCityWave').value = 0;
+    $('germsPropWarp').value = 0;
+    $('germsSkyWarp').value = 0;
+    $('germsLightBias').value = 0;
+    $('germsFovShift').value = 0;
+    $('chkGermsAcidFog').checked = false;
+    $('chkGermsGiantProps').checked = false;
+  }
+  syncSliderLabels();
+  if (sendReset && app.connected && app.profileId === 'germs') {
+    sendGermsSlidersToPs1();
+    api('/api/germs/sliders', { reset: 1 }).catch(() => {});
   }
 }
 
@@ -1024,9 +1064,9 @@ async function runInstantPreset(presetId) {
       selectNamedTarget(r.targetId);
     }
     if (r.liveKind === 'vram_fx') $('chkVideoLive').checked = true;
-    if (r.liveKind === 'ram_loop' || r.liveKind === 'tr1_loop' || r.liveKind === 'doa_loop') $('chkShapeLoop').checked = true;
+    if (r.liveKind === 'ram_loop' || r.liveKind === 'tr1_loop' || r.liveKind === 'doa_loop' || r.liveKind === 'germs_loop') $('chkShapeLoop').checked = true;
     if (r.liveKind === 'ram_feed') $('chkRamStream').checked = true;
-    if (r.liveKind === 'circuit_gpu' || r.liveKind === 'doa_loop' || r.liveKind === 'tr1_loop') refreshCircuitStatus();
+    if (r.liveKind === 'circuit_gpu' || r.liveKind === 'doa_loop' || r.liveKind === 'tr1_loop' || r.liveKind === 'germs_loop') refreshCircuitStatus();
 
     const p = r.preset || {};
     notify(`${stack ? 'Stacked: ' : ''}${p.name || 'Preset'} — ${p.desc || 'Press Z to undo or R to reset clean.'}`);
@@ -1655,6 +1695,7 @@ async function refreshCircuitStatus() {
     app.circuitModules = r.modules || [];
     app.circuitTr1Modes = r.tr1Modes || [];
     app.circuitDoaModes = r.doaModes || [];
+    app.circuitGermsModes = r.germsModes || [];
     app.circuitRecipes = r.recipes || [];
 
     const tel = r.telemetry || {};
@@ -1710,7 +1751,8 @@ function renderCircuitRack() {
   const mods = app.circuitModules || [];
   const tr1 = app.circuitTr1Modes || [];
   const doa = app.circuitDoaModes || [];
-  const total = mods.length + tr1.length + doa.length;
+  const germs = app.circuitGermsModes || [];
+  const total = mods.length + tr1.length + doa.length + germs.length;
   $('circuitRackCount').textContent = `(${total})`;
 
   if (total === 0) {
@@ -1724,7 +1766,8 @@ function renderCircuitRack() {
   // Structural signature: only rebuild DOM when module list or bypass states change (never interrupt slider drags!)
   const sig = mods.map((m) => `${m.id}:${m.kind}:${m.enabled ? 1 : 0}:${m.label}:${m.count ?? ''}`).join('|')
     + '||' + tr1.map((t) => `tr1:${t.mode}`).join('|')
-    + '||' + doa.map((d) => `doa:${d.mode}`).join('|');
+    + '||' + doa.map((d) => `doa:${d.mode}`).join('|')
+    + '||' + germs.map((g) => `germs:${g.mode}`).join('|');
 
   if (sig === app.rackSig) {
     if (app.rackDragging) return;
@@ -1759,6 +1802,14 @@ function renderCircuitRack() {
         if (lbl) lbl.textContent = `${dm.strength ?? 60}%`;
       }
     }
+    for (const gm of germs) {
+      const gIn = listEl.querySelector(`input[data-rack-germs="${gm.mode}"]`);
+      if (gIn && document.activeElement !== gIn) {
+        gIn.value = gm.strength ?? 60;
+        const lbl = listEl.querySelector(`[data-rack-germs-val="${gm.mode}"]`);
+        if (lbl) lbl.textContent = `${gm.strength ?? 60}%`;
+      }
+    }
     return;
   }
   app.rackSig = sig;
@@ -1776,6 +1827,7 @@ function renderCircuitRack() {
     if (dataAttrs.valKey) valSpan.dataset.rackVal = dataAttrs.valKey;
     if (dataAttrs.tr1ValKey) valSpan.dataset.rackTr1Val = dataAttrs.tr1ValKey;
     if (dataAttrs.doaValKey) valSpan.dataset.rackDoaVal = dataAttrs.doaValKey;
+    if (dataAttrs.germsValKey) valSpan.dataset.rackGermsVal = dataAttrs.germsValKey;
     head.appendChild(nameSpan);
     head.appendChild(valSpan);
 
@@ -1788,6 +1840,7 @@ function renderCircuitRack() {
     if (dataAttrs.param) input.dataset.param = dataAttrs.param;
     if (dataAttrs.tr1Mode) input.dataset.rackTr1 = dataAttrs.tr1Mode;
     if (dataAttrs.doaMode) input.dataset.rackDoa = dataAttrs.doaMode;
+    if (dataAttrs.germsMode) input.dataset.rackGerms = dataAttrs.germsMode;
 
     input.addEventListener('pointerdown', () => { app.rackDragging = true; });
     const endDrag = () => { app.rackDragging = false; };
@@ -1982,6 +2035,47 @@ function renderCircuitRack() {
     row.appendChild(sliders);
     listEl.appendChild(row);
   }
+
+  for (const gm of germs) {
+    const row = document.createElement('div');
+    row.className = 'rack-row kind-tr1';
+    const top = document.createElement('div');
+    top.className = 'rack-row-top';
+    const info = document.createElement('div');
+    info.className = 'rack-row-info';
+    info.innerHTML = `<div class="rack-row-title">Germs 3D Loop: ${gm.mode}</div>`;
+    const btnDel = document.createElement('button');
+    btnDel.className = 'rack-mini-btn';
+    btnDel.textContent = '×';
+    btnDel.title = 'Stop this stacked Germs 3D loop';
+    btnDel.addEventListener('click', async () => {
+      await api('/api/circuit/mod/remove', { germsMode: gm.mode });
+      refreshCircuitStatus();
+    });
+    top.appendChild(info);
+    top.appendChild(btnDel);
+    row.appendChild(top);
+
+    const sliders = document.createElement('div');
+    sliders.className = 'rack-sliders single';
+    sliders.appendChild(mkRackSlider({
+      label: 'Strength',
+      min: 5,
+      max: 100,
+      value: gm.strength ?? 60,
+      suffix: '%',
+      dataAttrs: { germsMode: gm.mode, germsValKey: gm.mode },
+      onInput: (val) => {
+        gm.strength = val;
+        if (app.ws && app.ws.readyState === WebSocket.OPEN) app.ws.send(`GERMM ${gm.mode} ${val}`);
+      },
+      onChange: (val) => {
+        api('/api/circuit/mod/update', { germsMode: gm.mode, strength: val }).catch(() => {});
+      },
+    }));
+    row.appendChild(sliders);
+    listEl.appendChild(row);
+  }
 }
 
 function renderCircuitRecipes() {
@@ -1996,7 +2090,7 @@ function renderCircuitRecipes() {
   for (const rcp of items) {
     const row = document.createElement('div');
     row.className = 'rack-row';
-    const count = (rcp.modules ? rcp.modules.length : 0) + (rcp.tr1Modes ? rcp.tr1Modes.length : 0) + (rcp.doaModes ? rcp.doaModes.length : 0);
+    const count = (rcp.modules ? rcp.modules.length : 0) + (rcp.tr1Modes ? rcp.tr1Modes.length : 0) + (rcp.doaModes ? rcp.doaModes.length : 0) + (rcp.germsModes ? rcp.germsModes.length : 0);
 
     const info = document.createElement('div');
     info.className = 'rack-row-info';
@@ -2150,6 +2244,7 @@ async function loadBookmark(s) {
     $('chkRamStream').checked = false;
     resetTr1SlidersUI(false);
     resetDoaSlidersUI(false);
+    resetGermsSlidersUI(false);
     document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => b.classList.remove('active'));
     notify(r.relaunched
       ? `Launched ${s.gameTitle} & loaded "${s.name}"!`
@@ -2236,6 +2331,20 @@ function syncSliderLabels() {
     $('valDoaLimbScale').textContent = `${$('doaLimbScale').value}%`;
     const dl = Number($('doaLightBias').value);
     $('valDoaLightBias').textContent = dl === 0 ? 'Normal' : (dl < 0 ? `Dark ${Math.abs(dl)}%` : `Bright +${dl}%`);
+  }
+  if ($('valGermsArchMelt')) {
+    const am = Number($('germsArchMelt').value);
+    $('valGermsArchMelt').textContent = am === 0 ? 'Off' : `${am}%`;
+    const cw = Number($('germsCityWave').value);
+    $('valGermsCityWave').textContent = cw === 0 ? 'Off' : `${cw}%`;
+    const pw = Number($('germsPropWarp').value);
+    $('valGermsPropWarp').textContent = pw === 0 ? 'Off' : `${pw}%`;
+    const sw = Number($('germsSkyWarp').value);
+    $('valGermsSkyWarp').textContent = sw === 0 ? 'Off' : `${sw}%`;
+    const gl = Number($('germsLightBias').value);
+    $('valGermsLightBias').textContent = gl === 0 ? 'Normal' : (gl < 0 ? `Dark ${Math.abs(gl)}%` : `Bright +${gl}%`);
+    const fv = Number($('germsFovShift').value);
+    $('valGermsFovShift').textContent = fv === 0 ? 'Normal' : (fv < 0 ? `Wide ${Math.abs(fv)}%` : `Tunnel +${fv}%`);
   }
   if ($('valRectX')) {
     $('valRectX').textContent = $('rectX').value;
@@ -2417,6 +2526,7 @@ async function pollStatus() {
       $('scene3dBar').classList.toggle('hidden', !app.scene3dActive);
       if ($('tr1Bar')) $('tr1Bar').classList.toggle('hidden', app.scene3dActive || app.profileId !== 'tomb_raider_1');
       if ($('doaBar')) $('doaBar').classList.toggle('hidden', app.scene3dActive || app.profileId !== 'dead_or_alive');
+      if ($('germsBar')) $('germsBar').classList.toggle('hidden', app.scene3dActive || app.profileId !== 'germs');
       $('camHint').classList.toggle('hidden', !app.scene3dActive);
       $('screenStage').classList.toggle('interactive', app.scene3dActive);
 
@@ -2451,6 +2561,7 @@ async function pollStatus() {
       $('scene3dBar').classList.add('hidden');
       if ($('tr1Bar')) $('tr1Bar').classList.add('hidden');
       if ($('doaBar')) $('doaBar').classList.add('hidden');
+      if ($('germsBar')) $('germsBar').classList.add('hidden');
       $('camHint').classList.add('hidden');
     }
 
@@ -2727,6 +2838,39 @@ function init() {
     $('btnResetDoaSliders').addEventListener('click', () => {
       resetDoaSlidersUI(true);
       notify('Dead or Alive 3D sliders reset cleanly.');
+    });
+  }
+
+  // Germs Live 3D Town Engine Sliders (60 FPS WebSocket -> real PS1 TMD vertices, Sky Dome, GPU Fog & GTE FOV!)
+  ['germsArchMelt', 'germsCityWave', 'germsPropWarp', 'germsSkyWarp', 'germsLightBias', 'germsFovShift'].forEach((id) => {
+    if (!$(id)) return;
+    $(id).addEventListener('input', () => {
+      syncSliderLabels();
+      app.germs.archMelt = Number($('germsArchMelt').value);
+      app.germs.cityWave = Number($('germsCityWave').value);
+      app.germs.propWarp = Number($('germsPropWarp').value);
+      app.germs.skyWarp = Number($('germsSkyWarp').value);
+      app.germs.lightBias = Number($('germsLightBias').value);
+      app.germs.fovShift = Number($('germsFovShift').value);
+      sendGermsSlidersToPs1();
+    });
+  });
+  if ($('chkGermsAcidFog')) {
+    $('chkGermsAcidFog').addEventListener('change', () => {
+      app.germs.acidFog = $('chkGermsAcidFog').checked ? 1 : 0;
+      sendGermsSlidersToPs1();
+    });
+  }
+  if ($('chkGermsGiantProps')) {
+    $('chkGermsGiantProps').addEventListener('change', () => {
+      app.germs.giantProps = $('chkGermsGiantProps').checked ? 1 : 0;
+      sendGermsSlidersToPs1();
+    });
+  }
+  if ($('btnResetGermsSliders')) {
+    $('btnResetGermsSliders').addEventListener('click', () => {
+      resetGermsSlidersUI(true);
+      notify('Germs 3D Town sliders reset cleanly.');
     });
   }
 

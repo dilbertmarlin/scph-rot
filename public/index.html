@@ -338,6 +338,52 @@
           </div>
         </div>
 
+        <!-- GERMS: NERAWARETA MACHI LIVE 3D ENGINE SLIDERS (AUTO-SHOWS WHEN GERMS IS RUNNING) -->
+        <div class="scene3d-bar tr1-bar hidden" id="germsBar">
+          <div class="scene3d-top">
+            <span class="scene3d-tag">GERMS 3D TOWN ENGINE</span>
+            <div class="row-gap">
+              <label class="toggle-pill" title="60 FPS iridescent Gouraud neon fog across Indenco buildings &amp; sky dome (HUD stays crisp)">
+                <input type="checkbox" id="chkGermsAcidFog" />
+                <span class="toggle-track"></span>
+                <span class="toggle-text">Acid Fog</span>
+              </label>
+              <label class="toggle-pill" title="Scales cars, NPCs, boss, arrows &amp; office CRT props 2.2x in real 3D">
+                <input type="checkbox" id="chkGermsGiantProps" />
+                <span class="toggle-track"></span>
+                <span class="toggle-text">Giant Cars/NPCs</span>
+              </label>
+              <button class="btn btn-sm" id="btnResetGermsSliders">Reset Germs</button>
+            </div>
+          </div>
+          <div class="scene3d-sliders tr1-sliders">
+            <div class="slider-group">
+              <div class="slider-head"><span>Buildings Melt</span><span class="slider-val" id="valGermsArchMelt">Off</span></div>
+              <input type="range" id="germsArchMelt" min="0" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Concrete Wave</span><span class="slider-val" id="valGermsCityWave">Off</span></div>
+              <input type="range" id="germsCityWave" min="0" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Cars &amp; NPCs</span><span class="slider-val" id="valGermsPropWarp">Off</span></div>
+              <input type="range" id="germsPropWarp" min="0" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Sky Dome</span><span class="slider-val" id="valGermsSkyWarp">Off</span></div>
+              <input type="range" id="germsSkyWarp" min="0" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Fog &amp; Lighting</span><span class="slider-val" id="valGermsLightBias">Normal</span></div>
+              <input type="range" id="germsLightBias" min="-100" max="100" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>Camera FOV</span><span class="slider-val" id="valGermsFovShift">Normal</span></div>
+              <input type="range" id="germsFovShift" min="-80" max="80" value="0" />
+            </div>
+          </div>
+        </div>
+
         <!-- SIMPLE "WHERE TO APPLY" SELECTOR (AUTO-POPULATED PER GAME / GPU HARDWARE) -->
         <div class="target-bar">
           <span class="target-label">Apply to:</span>

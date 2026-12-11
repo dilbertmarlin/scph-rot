@@ -18,6 +18,7 @@ SCPH-ROT turns a live emulated PlayStation 1 (MIPS R3000A + GTE + GPU + SPU) int
 - **Game-Aware 3D Engines & Profiles**
   - **Tomb Raider (`SLUS_001.52`)** — Hardware-verified 3D room geometry, Lara skeletal mesh/head warping, lighting strobes, and exact VRAM/CLUT maps with live performance sliders.
   - **Dead or Alive (`SLUS_006.06`)** — Exact `w4`-bounded P1/P2 fighter mesh & dynamic skeletal rig bending, GPU lighting/stage wave controls, and `512x480` VRAM targeting.
+  - **Germs: Nerawareta Machi (`SLPS_021.07`)** — Dynamic Sony PsyQ `.TMD` streaming city/interior, prop/car/mutant, and 144-quad 3D sky dome engine, real PS1 GTE `CP2C.r[26]` Camera FOV fisheye/telephoto warp, HUD-preserving GPU fog/lighting & sky dome shaders, and exact `320x240` VRAM/CLUT maps.
   - **Built-in 3D PS1 Homebrew Scene (`homebrew/scene3d.exe`)** — Native MIPS R3000A + GTE 60 FPS 3D cottage, pine forest, and alpine mountain scene with photographic textures and live camera/vertex/UV sliders.
 - **Crash-Proof Safety Net** — Automatic freeze/crash rescue, rolling rewind buffer, multi-step undo stack, and instant checkpoint restore.
 - **Zero External npm Dependencies** — Pure Node.js standard library backend (`server.js`), vanilla HTML/CSS/JS frontend (`public/`), and PCSX-Redux Lua bridge (`lua/glitch_bridge.lua`).
