@@ -45,7 +45,7 @@ window.PerformanceDeck = (() => {
   // Module IDs change on recall. Route by effect identity and occurrence
   // so removing an unrelated module never redirects a physical controller.
   function destinations(s) {
-    const list = controls(s, Studio.ranges());
+    const list = controls(s, Studio.ranges(s.synthMode));
     const map = new Map();
     const counts = new Map();
     for (const item of list) {

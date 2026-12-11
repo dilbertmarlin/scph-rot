@@ -55,16 +55,20 @@ window.Studio = (() => {
     gestures.delete(key);
     if(s.profile===app.profileId) setUI(s);
   }
+  function recordGesture(before) {
+    if(!app.connected || !before) return;
+    api('/api/rack/controls',{history:true,gestureOnly:true,gesture:remember(before)}).catch(report);
+  }
   const defaults={undo:'U',reset:'R',warp:'B',expand:'F',png:'P',replay:'L',video:'V',record:'T',play:'Y',stop:'K'};
   const names={undo:'Undo',reset:'Reset',warp:'Corrupt',expand:'Expand',png:'PNG',replay:'Replay clip',video:'Video',record:'Timeline rec',play:'Play timeline',stop:'Stop All'};
   let keys={...defaults,...read('keys',{})};
   let session='',workspace='studio',lastRack=null,lastLive=null,seed=0x1337beef,epoch=0;
   let parent=null,children=[],chosen=-1,parentSource=null,busy=false;
-  function ranges() {
+  function ranges(synthMode) {
     const out={};
-    const bar=profileBars[app.profileId];
+    const bar=synthMode?'vsSliders':profileBars[app.profileId];
     if(bar) for(const n of $(bar).querySelectorAll('input[type=range]')) {
-      out[n.id]=[+n.min,+n.max,n.closest('.slider-group').querySelector('span').textContent];
+      out[n.id]=[+n.min,+n.max,n.getAttribute('aria-label') || n.closest('.slider-group').querySelector('span').textContent];
     }
     return out;
   }
@@ -72,6 +76,7 @@ window.Studio = (() => {
     workspace=work;
     document.body.dataset.workspace=work;
     const name=tab==='main'?work:tab;
+    VideoSynth.show(name==='synth');
     for(const n of document.querySelectorAll('.side-workspace > section')) n.hidden=n.id!==name+'Workspace';
     for(const b of document.querySelectorAll('button[data-workspace]')) b.setAttribute('aria-pressed',b.dataset.workspace===work);
     for(const b of document.querySelectorAll('button[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===tab);
@@ -85,7 +90,7 @@ window.Studio = (() => {
     if(name==='scenes'||name==='timeline') loadList(name==='scenes'?'scenes':'tracks').catch(report);
     if(name==='timeline') Automation.draw();
     if(name==='studio' && app.connected && app.circuitTabOpen) refreshCircuitStatus();
-    if(innerWidth<=900) document.querySelector('.side-workspace').scrollIntoView({block:'nearest'});
+    if(innerWidth<=900 && document.activeElement!==$('startSynth')) document.querySelector('.side-workspace').scrollIntoView({block:'nearest'});
   }
   function decoratePreset(btn,p) {
     const wrap=el('div','preset-tile');
@@ -147,18 +152,21 @@ window.Studio = (() => {
   function titleKey(e) {
     if(app.connected || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
        !['ArrowDown','ArrowUp','Enter'].includes(e.key)) return;
-    const demo=$('startDemo'), library=$('startLibrary');
+    const choices=[...document.querySelectorAll('.start-choices button')];
+    const index=choices.indexOf(e.target);
     if(e.target===document.body) {
       // Require a deliberate selection before launching anything. On a
       // scrolling page leave the arrows available for page navigation.
       if(e.key==='Enter' || document.documentElement.scrollHeight>innerHeight) return;
-    } else if(e.target!==demo && e.target!==library) return;
-    if(!demo.getClientRects().length || document.querySelector('dialog[open]')) return;
+    } else if(index<0) return;
+    if(!choices[0].getClientRects().length || document.querySelector('dialog[open]')) return;
     e.preventDefault();
     if(e.key==='Enter') {
       if(!e.repeat) e.target.click();
     } else {
-      (e.target===library ? demo : library).focus();
+      const direction=e.key==='ArrowDown'?1:-1;
+      const next=index<0 ? (direction>0?1:choices.length-1) : index+direction;
+      choices[(next+choices.length)%choices.length].focus();
     }
   }
   function onStatus(data) {
@@ -213,6 +221,7 @@ window.Studio = (() => {
     const collect=(ids,prop)=>Object.fromEntries(ids.map(id=>[id,$(id)[prop]]));
     return {
       rack:clone(lastRack || {modules:[]}),seed,profile:app.profileId,
+      synthMode:VideoSynth.mode(),
       values:Object.fromEntries(rangeIds.map(id=>[id,+$(id).value])),
       flags:collect(flags,'checked'),settings:collect(settings,'value'),
       cam:clone(app.cam),bands:clone(app.extAudio.bands),band:app.extAudio.selectedBand,
@@ -255,6 +264,7 @@ window.Studio = (() => {
       setTargetRect(r.x,r.y,r.width,r.height,s.kind,true);
     }
     syncSliderLabels();
+    VideoSynth.restore(s.synthMode || 0);
     sendCamToPs1();sendTr1SlidersToPs1();sendDoaSlidersToPs1();sendGermsSlidersToPs1();
   }
   async function apply(s,{history=true,force=false,reseed=false}={}) {
@@ -529,7 +539,7 @@ window.Studio = (() => {
       // Playback is long-lived. Keep its transport available as a stop button.
       $('trackPlay').addEventListener('click',()=>play().catch(report));
       click('trackSave',save);draw();
-      for(const id of ['btnStopAll','btnResetClean','btnUndoGlitch','btnRewind','btnRestart','btnLaunch3D']) {
+      for(const id of ['btnStopAll','btnResetClean','btnUndoGlitch','btnRewind','btnRestart','btnLaunch3D','startSynth','vsPlay']) {
         $(id).addEventListener('click',()=>{if(playing || id==='btnLaunch3D') stop();},true);
       }
     }
@@ -549,7 +559,7 @@ window.Studio = (() => {
     $('parentInfo').textContent='Capture the current settings to begin.';
   }
   function setParent(s) {
-    const params=controls(s,ranges());
+    const params=controls(s,ranges(s.synthMode));
     if(!params.length) throw Error('Stack an effect in Circuit Lab or enable a live texture effect first.');
     parent=s;
     parentSource=el('canvas'); parentSource.width=256;parentSource.height=160;
@@ -567,7 +577,7 @@ window.Studio = (() => {
     generate();
   }
   function generate() {
-    const opts=controls(parent,ranges()).filter((p,i)=>!$('lockFields').children[i].firstChild.checked);
+    const opts=controls(parent,ranges(parent.synthMode)).filter((p,i)=>!$('lockFields').children[i].firstChild.checked);
     if(!opts.length) throw Error('Unlock at least one control to generate variations.');
     children=vary(parent,opts,getSeed('variationSeed'),+$('variationAmount').value);
     chosen=-1;$('nextGen').disabled=true;
@@ -660,6 +670,7 @@ window.Studio = (() => {
 
   function start() {
     initSplitter();
+    VideoSynth.init(recordGesture);
     for(const b of document.querySelectorAll('button[data-workspace]')) b.onclick=()=>show(b.dataset.workspace);
     for(const b of document.querySelectorAll('button[data-tool]')) b.onclick=()=>show(workspace,b.dataset.tool);
     $('startDemo').onclick=()=>$('btnLaunch3D').click();
@@ -706,13 +717,14 @@ window.Studio = (() => {
     document.addEventListener('input',trackInput);
     let beforeSlider;
     function rememberStart(e) {
-      if (app.connected && e.target.matches('.scene3d-bar input') && !e.repeat) beforeSlider=snapshot();
+      if (app.connected && !e.repeat && (e.target.matches('.scene3d-bar input') ||
+          (VideoSynth.active() && e.target.matches('#vsSliders input')))) beforeSlider=snapshot();
     }
     document.addEventListener('pointerdown',rememberStart,true);
     document.addEventListener('keydown',rememberStart,true);
     document.addEventListener('change',e=>{
-      if (!beforeSlider || !app.connected || !e.target.matches('.scene3d-bar input')) return;
-      api('/api/rack/controls',{history:true,gestureOnly:true,gesture:remember(beforeSlider)}).catch(report);
+      if (!beforeSlider || !app.connected || !e.target.matches('.scene3d-bar input, #vsSliders input')) return;
+      recordGesture(beforeSlider);
       beforeSlider=null;
     });
     window.CaptureStudio.init();window.LabStudio.init();window.PerformanceDeck.init();

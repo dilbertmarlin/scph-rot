@@ -40,6 +40,13 @@
 #define MAX_FACES 1200
 
 typedef struct {
+    volatile uint32_t signature;
+    volatile int32_t mode, speed, warp, symmetry, hue, trails, response;
+    volatile int32_t bass, mid, high, beat;
+    volatile uint32_t audioTick;
+} SynthControl;
+
+typedef struct {
     volatile uint32_t magic;
     volatile int32_t  camX;
     volatile int32_t  camY;
@@ -53,7 +60,11 @@ typedef struct {
     volatile int32_t  resetGeom;
     volatile int32_t  meshAddr;
     volatile int32_t  meshBytes;
+    SynthControl synth;
 } SceneControlBlock;
+
+_Static_assert(offsetof(SceneControlBlock, synth) == 13 * 4, "Lua synth signature offset");
+_Static_assert(offsetof(SceneControlBlock, synth.audioTick) == 25 * 4, "Lua synth audio tick offset");
 
 typedef struct {
     uint16_t v0, v1, v2, v3;
@@ -68,8 +79,10 @@ typedef struct {
 static DISPENV disp[2];
 static DRAWENV draw[2];
 static uint32_t ot[2][OT_LEN];
-static uint8_t  pktBuf[2][PACKET_BYTES];
+static uint8_t  pktBuf[2][PACKET_BYTES] __attribute__((aligned(4)));
 static int      db = 0;
+
+#include "synth.h"
 
 static SVECTOR  live_verts[MAX_VERTS] __attribute__((aligned(16)));
 static SVECTOR  pristine_verts[MAX_VERTS] __attribute__((aligned(16)));
@@ -380,6 +393,15 @@ static inline int clip_screen_ok(int16_t x, int16_t y) {
     return (x > -520 && x < (SCREEN_W + 520) && y > -440 && y < (SCREEN_H + 440));
 }
 
+static void present(void) {
+    DrawSync(0);
+    VSync(0);
+    PutDispEnv(&disp[db]);
+    PutDrawEnv(&draw[db]);
+    DrawOTag(&ot[db][OT_LEN - 1]);
+    db ^= 1;
+}
+
 int main(void) {
     ResetGraph(0);
 
@@ -401,7 +423,7 @@ int main(void) {
     build_scene();
 
     SceneControlBlock *ctrl = (SceneControlBlock *)CTRL_ADDR;
-    ctrl->magic      = SCENE3D_MAGIC;
+    ctrl->magic      = 0;
     ctrl->camX       = 0;
     ctrl->camY       = -235;
     ctrl->camZ       = -180;
@@ -414,6 +436,8 @@ int main(void) {
     ctrl->resetGeom  = 0;
     ctrl->meshAddr   = (int32_t)(((uint32_t)live_verts) & 0x1FFFFFu);
     ctrl->meshBytes  = (int32_t)(num_verts * (int)sizeof(SVECTOR));
+    synth_init(&ctrl->synth);
+    ctrl->magic      = SCENE3D_MAGIC;
 
     SetDispMask(1);
 
@@ -427,6 +451,14 @@ int main(void) {
             upload_textures();
             ctrl->resetGeom = 0;
         }
+
+        ClearOTagR(ot[db], OT_LEN);
+        if (synth_draw(&ctrl->synth)) {
+            setRGB0(&draw[db], 0, 0, 0);
+            present();
+            continue;
+        }
+        setRGB0(&draw[db], 64, 128, 214);
 
         int32_t cx, cy, cz, yaw, pitch;
         if (ctrl->autoOrbit) {
@@ -465,7 +497,6 @@ int main(void) {
         gte_SetRotMatrix(&viewMat);
         gte_SetTransMatrix(&viewMat);
 
-        ClearOTagR(ot[db], OT_LEN);
         uint8_t *nextpri = pktBuf[db];
         uint8_t *priLimit = pktBuf[db] + PACKET_BYTES - 128;
 
@@ -606,12 +637,7 @@ int main(void) {
             }
         }
 
-        DrawSync(0);
-        VSync(0);
-        PutDispEnv(&disp[db]);
-        PutDrawEnv(&draw[db]);
-        DrawOTag(&ot[db][OT_LEN - 1]);
-        db ^= 1;
+        present();
     }
 
     return 0;

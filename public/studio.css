@@ -312,7 +312,7 @@ body[data-workspace=performance] .monitor-col :is(.scene3d-bar, .target-bar, .ad
   #idleArt { left: auto; width: 210cqh; mask-image: linear-gradient(90deg, transparent, #000 22%); }
 }
 @container standby (max-aspect-ratio: 6/5) {
-  #idleArt { height: min(95cqw,100% - 128px); object-position: 82% 50%; mask-image: linear-gradient(#000 74%, transparent); }
+  #idleArt { height: min(95cqw,100% - 160px); object-position: 82% 50%; mask-image: linear-gradient(#000 74%, transparent); }
   .start-block { align-self: flex-end; margin-bottom: 5%; width: min(64%, 340px); }
   .start-choices { margin-top: 12px; }
 }
@@ -321,10 +321,10 @@ body[data-workspace=performance] .monitor-col :is(.scene3d-bar, .target-bar, .ad
   .standby-tag { font-size: 10px; letter-spacing: .15em; }
   .start-choices button { font-size: clamp(11px, 3cqw, 14px); padding-right: 0; min-height: 32px; }
 }
-@container standby (max-height: 215px) {
-  .start-choices { margin-top: 9px; }
-  .start-choices button { font-size: 13px; }
-  .title-logo { max-width: 260px; }
+@container standby (max-height: 270px) {
+  .start-choices { margin-top: 9px; gap: 0; }
+  .start-choices button { font-size: clamp(11px, 3cqw, 14px); min-height: 30px; }
+  .title-logo { max-width: 240px; }
   .standby-tag { display: none; }
 }
 

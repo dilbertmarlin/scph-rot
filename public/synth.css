@@ -1,0 +1,66 @@
+/* The synthesizer is another instrument in the existing property sheet. */
+.synth-running #scene3dBar { display: none; }
+.synth-running:has(#synthWorkspace:not([hidden])):has(#screenStage:not(.hidden)) :is(.target-bar, #activeTargetBadge) { display: none; }
+.synth-running #screenStage { cursor: crosshair; touch-action: none; }
+.synth-running [data-tool="synth"]::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: var(--teal);
+  box-shadow: inset 1px 1px #167e7d, 1px 1px #0006;
+  margin-right: 4px;
+  vertical-align: 1px;
+}
+#synthWorkspace { container-type: inline-size; }
+#synthWorkspace .panel-heading { justify-content: space-between; }
+#vsPlay { padding: 5px 10px; font-weight: bold; }
+.synth-patterns, .synth-sliders {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 4px;
+}
+.synth-patterns .btn {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 5px;
+  font-weight: bold;
+  white-space: normal;
+  text-align: left;
+}
+.synth-patterns .btn[aria-pressed=true] {
+  background: var(--pressed);
+  box-shadow: var(--inset);
+  color: var(--teal);
+}
+.synth-patterns img {
+  image-rendering: pixelated;
+  border: 1px solid;
+  border-color: #081431 #7f94b5 #7f94b5 #081431;
+  background: var(--well);
+}
+.synth-sliders {
+  box-shadow: var(--inset);
+  background: #1b2a47;
+  padding: 9px;
+  gap: 5px 14px;
+}
+.synth-sliders .slider-group { gap: 3px; }
+.synth-sliders .slider-head { font-size: 11px; }
+#synthWorkspace .ext-audio-box { box-shadow: var(--inset); padding: 8px; }
+#vsAudio .ext-audio-box > .row-between, #vsAudio .row-gap { flex-wrap: wrap; }
+#vsAudio .ext-audio-title { flex-basis: 100%; max-width: 100%; }
+#vsAudio .ext-audio-box > .row-between .row-gap { flex: 1; gap: 3px; }
+#vsAudio .rack-mini-btn { flex: auto; min-height: 25px; }
+#vsAudio #fftSpecCanvas { height: 84px; }
+#vsAudio .fft-bars { order: -1; }
+@container (max-width: 315px) {
+  .synth-patterns .btn { gap: 4px; }
+  .synth-patterns img { width: 40px; height: 30px; }
+  .synth-sliders { gap: 5px 8px; padding: 6px; }
+  #vsAudio .audio-track-bar { flex-wrap: wrap; }
+}
+@media(max-width: 385px) {
+  .tool-switch button, .tool-switch button[aria-pressed=true] { padding-inline: 2px; }
+  .synth-running [data-tool="synth"]::before { display: none; }
+}

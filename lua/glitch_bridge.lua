@@ -12,6 +12,7 @@ local bit = require('bit')
 local RAM_SIZE = 2 * 1024 * 1024
 local CTRL_OFFSET = 0x1E0000
 local SCENE3D_MAGIC = 0x33445850
+local SYNTH_MAGIC = 0x53594E31
 local STREAM_PORT = 3334
 local MAX_UNDO = 6
 local MAX_REWIND = 5
@@ -379,6 +380,41 @@ local function writeScene3DField(index, val)
     return true
 end
 
+-- Video Synth extends the cabin's control block. Older builds and unrelated
+-- games must never receive writes to the extra words, even after a state load.
+local function synthControl()
+    local ctrl = ffi.cast('int32_t*', getMem() + CTRL_OFFSET)
+    if ctrl[0] == SCENE3D_MAGIC and ctrl[13] == SYNTH_MAGIC then return ctrl end
+end
+
+local synthFields = {
+    { 'mode', 0, 4 }, { 'speed', 0, 100 }, { 'warp', 0, 100 }, { 'symmetry', 3, 16 },
+    { 'hue', 0, 255 }, { 'trails', 0, 100 }, { 'response', 0, 100 },
+}
+
+local function synthJson(ctrl)
+    if not ctrl then return 'null' end
+    local fields = {}
+    for i, field in ipairs(synthFields) do
+        fields[i] = string.format('"%s":%d', field[1], ctrl[13 + i])
+    end
+    return '{' .. table.concat(fields, ',') .. '}'
+end
+
+local function writeSynth(ctrl, values)
+    if #values ~= #synthFields then return false end
+    for i, field in ipairs(synthFields) do
+        local v = values[i]
+        if not v or not v:match('^%d%d?%d?$') then return false end
+        v = tonumber(v)
+        if v < field[2] or v > field[3] then return false end
+        values[i] = v
+    end
+    -- Validate the entire packet before writing anything, and publish mode last.
+    for i = #synthFields, 1, -1 do ctrl[13 + i] = values[i] end
+    return true
+end
+
 local function saveAnchor(slot)
     slot = clamp(math.floor(slot or 0), 0, 3)
     local mem = getMem()
@@ -700,6 +736,13 @@ local function handleControlLine(line)
         end
     elseif cmd == 'RESET_GEOM' then
         writeScene3DField(10, 1)
+    elseif cmd == 'SYN' then
+        local ctrl = synthControl()
+        if ctrl then
+            local values = {}
+            for token in line:sub(4):gmatch('%S+') do values[#values + 1] = token end
+            writeSynth(ctrl, values)
+        end
     elseif cmd == 'AUD' then
         -- 0.1ms External Audio 3-Band FFT + Beat Transient stream from Browser WebAudio!
         local b, m, h, bt = line:match('^AUD%s+([%d%.]+)%s+([%d%.]+)%s+([%d%.]+)%s+([%d%.]+)')
@@ -710,6 +753,14 @@ local function handleControlLine(line)
             tel.extHigh = clamp(tonumber(h) or 0, 0, 1)
             tel.extBeat = clamp(tonumber(bt) or 0, 0, 1)
             tel.extAudioAt = state.frameCount
+            local ctrl = synthControl()
+            if ctrl then
+                ctrl[21] = math.floor(tel.extBass * 255 + 0.5)
+                ctrl[22] = math.floor(tel.extMid * 255 + 0.5)
+                ctrl[23] = math.floor(tel.extHigh * 255 + 0.5)
+                ctrl[24] = math.floor(tel.extBeat * 255 + 0.5)
+                ctrl[25] = bit.band(ctrl[25] + 1, 0x7FFFFFFF)
+            end
         end
     elseif cmd == 'TR1' then
         -- 0.1ms Real-Time Tomb Raider 1 3D Engine Sliders (mirroring 3D Test Scene CAM pipe!)
@@ -973,9 +1024,10 @@ PCSX.WebServer.Handlers['glitch_status'] = wrapHandler(function()
     for i = 0, 3 do table.insert(anchorList, state.anchors[i] ~= nil and 'true' or 'false') end
     local s3d = readScene3DInfo()
     local s3dJson = s3d.active and string.format(
-        '{"active":true,"camX":%d,"camY":%d,"camZ":%d,"camYaw":%d,"camPitch":%d,"autoOrbit":%d,"vertJitter":%d,"uvWarp":%d,"colorTint":%d,"meshAddr":%d,"meshBytes":%d}',
+        '{"active":true,"camX":%d,"camY":%d,"camZ":%d,"camYaw":%d,"camPitch":%d,"autoOrbit":%d,"vertJitter":%d,"uvWarp":%d,"colorTint":%d,"meshAddr":%d,"meshBytes":%d,"synth":%s}',
         s3d.camX, s3d.camY, s3d.camZ, s3d.camYaw, s3d.camPitch,
-        s3d.autoOrbit, s3d.vertJitter, s3d.uvWarp, s3d.colorTint, s3d.meshAddr, s3d.meshBytes
+        s3d.autoOrbit, s3d.vertJitter, s3d.uvWarp, s3d.colorTint, s3d.meshAddr, s3d.meshBytes,
+        synthJson(synthControl())
     ) or '{"active":false}'
 
     local live = state.live
@@ -5512,6 +5564,10 @@ end)
 
 PCSX.WebServer.Handlers['scene3d_set'] = wrapHandler(function(req)
     local p = parseParams(req)
+    if p.stopSynth == '1' then
+        local ctrl = synthControl()
+        if ctrl then ctrl[14] = 0 end
+    end
     local fields = {
         camX = 1, camY = 2, camZ = 3, camYaw = 4, camPitch = 5,
         autoOrbit = 6, vertJitter = 7, uvWarp = 8, colorTint = 9, resetGeom = 10
@@ -5520,6 +5576,20 @@ PCSX.WebServer.Handlers['scene3d_set'] = wrapHandler(function(req)
         if p[k] ~= nil then writeScene3DField(idx, parseNum(p[k], 0)) end
     end
     return jsonResponse('{"ok":true}')
+end)
+
+PCSX.WebServer.Handlers['scene3d_synth'] = wrapHandler(function(req)
+    local ctrl = synthControl()
+    if not ctrl then
+        return jsonResponse('{"ok":false,"error":"Start the updated built-in 3D scene to use Video Synth."}', '409 Conflict')
+    end
+    local params = parseParams(req)
+    local values = {}
+    for i, field in ipairs(synthFields) do values[i] = params[field[1]] end
+    if not writeSynth(ctrl, values) then
+        return jsonResponse('{"ok":false,"error":"Invalid Video Synth controls."}', '400 Bad Request')
+    end
+    return jsonResponse('{"ok":true,"synth":' .. synthJson(ctrl) .. '}')
 end)
 
 print('[SCPH-ROT] 60 FPS Lua bridge v' .. state.version .. ' ready (Undo + Rolling Rewind + Health Monitor)')

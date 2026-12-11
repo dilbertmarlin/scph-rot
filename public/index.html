@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="capture.css" />
   <link rel="stylesheet" href="lab.css" />
   <link rel="stylesheet" href="performance.css" />
+  <link rel="stylesheet" href="synth.css" />
 </head>
 <body data-workspace="studio">
   <dialog id="programInfo" aria-labelledby="infoTitle">
@@ -22,7 +23,8 @@
       </div>
       <div class="help-content" id="quickContent">
         <p><b>Getting started</b></p>
-        <p>Choose 3D Test Scene to explore the cabin or Load Game / BIOS to select a disc. During play, Load Game / BIOS lets you switch to another disc or the test scene.</p>
+        <p>Choose 3D Test Scene to explore the cabin, Video Synth to play with patterns, or Load Game / BIOS to select a disc.</p>
+        <p>In Synth, pick a pattern and drag on the PS1 screen to change hue and warp. Try Demo Beat or drop a song onto Audio input. Back to Cabin keeps the scene running.</p>
         <p>Click Save Checkpoint before experimenting. Choose a target below the monitor and click an effect.</p>
         <p>Undo reverses the last change. Stop All turns off active effects. Reset to Clean restores the checkpoint.</p>
         <p><b>Keyboard shortcuts</b></p>
@@ -223,6 +225,7 @@
               <div class="standby-tag">PS1 GLITCH STUDIO</div>
               <nav class="start-choices" aria-label="Start a session">
                 <button id="startDemo">3D Test Scene</button>
+                <button id="startSynth">Video Synth</button>
                 <button id="startLibrary">Load Game / BIOS</button>
               </nav>
             </div>
@@ -486,6 +489,7 @@
       </nav>
       <nav class="tool-switch" aria-label="Creative tools">
         <button data-tool="main" aria-pressed="true" id="mainTool">Effects</button>
+        <button data-tool="synth" aria-pressed="false" title="PS1 Video Synth">Synth</button>
         <button data-tool="scenes" aria-pressed="false">Scenes</button>
         <button data-tool="evolve" aria-pressed="false">Evolution</button>
         <button data-tool="timeline" aria-pressed="false">Timeline <i id="timelineLight"></i></button>
@@ -1142,6 +1146,54 @@
         </div>
       </div>
     </section>
+      <section id="synthWorkspace" class="studio-panel" hidden>
+        <div class="panel-heading">
+          <h2>PS1 Video Synth</h2>
+          <button class="btn btn-teal" id="vsPlay">Start Video Synth</button>
+        </div>
+        <p class="studio-note" id="vsInfo" role="status"></p>
+        <div class="synth-patterns" role="group" aria-label="Visual pattern">
+          <button class="btn" data-pattern="1" aria-pressed="true"><img src="synth-1.png" width="52" height="39" alt="" />Spiral Tunnel</button>
+          <button class="btn" data-pattern="2" aria-pressed="false"><img src="synth-2.png" width="52" height="39" alt="" />Kaleidoscope</button>
+          <button class="btn" data-pattern="3" aria-pressed="false"><img src="synth-3.png" width="52" height="39" alt="" />Wave Terrain</button>
+          <button class="btn" data-pattern="4" aria-pressed="false"><img src="synth-4.png" width="52" height="39" alt="" />Ribbon Orbit</button>
+        </div>
+        <div class="row-between">
+          <h3>Picture controls</h3>
+          <div class="row-gap">
+            <button class="btn btn-sm" id="vsShuffle">Randomize</button>
+            <button class="btn btn-sm" id="vsDefault">Defaults</button>
+          </div>
+        </div>
+        <div class="synth-sliders" id="vsSliders">
+          <label class="slider-group">
+            <span class="slider-head"><span>Speed</span><output class="slider-val" for="vsSpeed"></output></span>
+            <input type="range" id="vsSpeed" aria-label="Speed" min="0" max="100" value="50" />
+          </label>
+          <label class="slider-group">
+            <span class="slider-head"><span>Warp</span><output class="slider-val" for="vsWarp"></output></span>
+            <input type="range" id="vsWarp" aria-label="Warp" min="0" max="100" value="58" />
+          </label>
+          <label class="slider-group">
+            <span class="slider-head"><span>Symmetry</span><output class="slider-val" for="vsSymmetry"></output></span>
+            <input type="range" id="vsSymmetry" aria-label="Symmetry" min="3" max="16" value="10" />
+          </label>
+          <label class="slider-group">
+            <span class="slider-head"><span>Hue</span><output class="slider-val" for="vsHue"></output></span>
+            <input type="range" id="vsHue" aria-label="Hue" min="0" max="255" value="146" />
+          </label>
+          <label class="slider-group">
+            <span class="slider-head"><span>Trails</span><output class="slider-val" for="vsTrails"></output></span>
+            <input type="range" id="vsTrails" aria-label="Trails" min="0" max="100" value="65" />
+          </label>
+          <label class="slider-group">
+            <span class="slider-head"><span>Audio response</span><output class="slider-val" for="vsResponse"></output></span>
+            <input type="range" id="vsResponse" aria-label="Audio response" min="0" max="100" value="80" />
+          </label>
+        </div>
+        <h3>Audio input</h3>
+        <div id="vsAudio"></div>
+      </section>
       <section id="performanceWorkspace" class="studio-panel" hidden></section>
       <section id="labWorkspace" hidden></section>
       <section id="scenesWorkspace" class="studio-panel" hidden></section>
@@ -1168,6 +1220,7 @@
   <script src="capture.js"></script>
   <script src="lab.js"></script>
   <script src="performance.js"></script>
+  <script src="synth.js"></script>
   <script src="studio.js"></script>
 </body>
 </html>

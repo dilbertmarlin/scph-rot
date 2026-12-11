@@ -28,7 +28,7 @@ Object.assign(process.env, {
   PORT: base, STREAM_PORT: base + 1, PCSX_PORT: base + 2, PCSX_HOST: host,
   PSX_BIOS: '', APPDATA: dir, HOME: dir, USERPROFILE: dir,
 });
-for (const name of ['server.js', 'studio-store.js', 'profiles.js', 'rack.js', 'analyze.js']) {
+for (const name of ['server.js', 'synth-bridge.js', 'studio-store.js', 'profiles.js', 'rack.js', 'analyze.js']) {
   fs.copyFileSync(path.join(src, name), path.join(dir, name));
 }
 fs.mkdirSync(path.join(dir, 'public'));

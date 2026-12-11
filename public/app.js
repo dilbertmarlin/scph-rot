@@ -443,7 +443,7 @@ function pollGamepadAndCamera() {
   sendPadMaskToPs1(mask);
 
   // 3. Drive 3D Test Scene Camera (WASD + Xbox Left/Right thumbsticks!)
-  if (app.scene3dActive) {
+  if (app.scene3dActive && !VideoSynth.active()) {
     const speed = 7;
     const turnSpeed = 14;
     let moved = false;
@@ -502,7 +502,7 @@ let camDragging = false;
 let lastMouse = { x: 0, y: 0 };
 
 $('screenStage').addEventListener('mousedown', (e) => {
-  if (!app.scene3dActive) return;
+  if (!app.scene3dActive || VideoSynth.active()) return;
   camDragging = true;
   lastMouse = { x: e.clientX, y: e.clientY };
   if (app.cam.autoOrbit) {
@@ -512,7 +512,7 @@ $('screenStage').addEventListener('mousedown', (e) => {
 });
 
 window.addEventListener('mousemove', (e) => {
-  if (!camDragging || !app.scene3dActive) return;
+  if (!camDragging || !app.scene3dActive || VideoSynth.active()) return;
   const dx = e.clientX - lastMouse.x;
   const dy = e.clientY - lastMouse.y;
   lastMouse = { x: e.clientX, y: e.clientY };
@@ -1631,7 +1631,7 @@ async function startExtAudio(mode, file = null) {
     updateExtAudioButtons();
     ea.rafId = requestAnimationFrame(tickExtAudio);
     notify(mode === 'synth'
-      ? 'Demo Beat Synth (128 BPM) streaming 3-band FFT into PS1! Plug a Patch Cable below!'
+      ? 'Demo Beat at 128 BPM. Audio levels are available to Video Synth and Patchbay.'
       : (mode === 'file'
         ? `Playing "${ea.trackName}" — 60 Hz 3-Band FFT streaming straight into PS1 hardware!`
         : 'Live Microphone 3-Band FFT streaming straight into PS1 hardware!'));
@@ -2689,7 +2689,8 @@ async function pollStatus() {
     const was3D = app.scene3dActive;
     app.connected = Boolean(data.connected);
     updatePlayback(data);
-    app.scene3dActive = Boolean(data.scene3d && data.scene3d.active);
+    app.scene3dActive = Boolean(app.connected && data.scene3d?.active);
+    VideoSynth.onStatus(data);
     app.defaultBios = data.defaultBios || '';
     if (data.gameIdentity) app.currentGame = data.gameIdentity;
     if (data.profile) applyProfileToUI(data.profile);
@@ -2728,7 +2729,8 @@ async function pollStatus() {
     } else if (app.connected) {
       const running = data.flow && data.flow.running;
       dot.className = 'status-dot online';
-      lbl.textContent = !running ? 'PS1 Connected (Paused)' : app.scene3dActive
+      lbl.textContent = !running ? 'PS1 Connected (Paused)' : VideoSynth.active()
+        ? 'Video Synth · ' + VideoSynth.name() : app.scene3dActive
         ? 'PS1 3D Scene Running · Drag Screen or WASD to Explore'
         : 'PS1 Connected & Running';
       if (data.hasDiskCheckpoint) {
@@ -2755,7 +2757,7 @@ async function pollStatus() {
       $('camHint').classList.toggle('hidden', !app.scene3dActive);
       $('screenStage').classList.toggle('interactive', app.scene3dActive);
 
-      if (app.scene3dActive && !was3D) {
+      if (app.scene3dActive && !was3D && !VideoSynth.active() && !VideoSynth.starting()) {
         notify('3D PS1 Scene live at 60 FPS! Drag on the screen or use WASD to move, or target House/Trees/Mountain!');
       }
 
@@ -2821,6 +2823,8 @@ async function pollStatus() {
     }
   } catch {
     app.connected = false;
+    app.scene3dActive = false;
+    VideoSynth.onStatus({ connected: false });
     updatePlayback({ connected: false });
     $('connDot').className = 'status-dot';
     $('connLabel').textContent = 'Controller Server Offline';
@@ -3690,7 +3694,7 @@ function init() {
     if (Studio.shortcut(e)) return;
     if (e.key === 'Enter' && e.target.matches('button:focus-visible')) return;
     if (e.target.matches('input[type=range]') && e.code.startsWith('Arrow')) return;
-    if (app.scene3dActive && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+    if (app.scene3dActive && !VideoSynth.active() && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
       e.preventDefault();
       app.keysDown.add(e.code);
       return;

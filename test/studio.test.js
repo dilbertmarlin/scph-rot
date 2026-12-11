@@ -47,6 +47,22 @@ test('A/B matches repeated effects by occurrence and fades additional effects',(
   assert.notEqual(topology(mid.rack),topology(a.rack));
 });
 
+test('synth faders blend continuously and pattern switches survive timeline playback',()=>{
+  const a=setup(), b=setup();
+  a.synthMode=1;
+  b.synthMode=4;
+  a.values={vsSpeed:50,vsWarp:58,vsSymmetry:10,vsHue:146,vsTrails:65,vsResponse:80};
+  b.values={vsSpeed:0,vsWarp:0,vsSymmetry:4,vsHue:100,vsTrails:55,vsResponse:100};
+  assert.equal(morph(a,b,0.49).synthMode,1);
+  const mid=morph(a,b,0.5);
+  assert.equal(mid.synthMode,4);
+  assert.deepEqual(mid.values,{vsSpeed:25,vsWarp:29,vsSymmetry:7,vsHue:123,vsTrails:60,vsResponse:90});
+  const cabin={...b,synthMode:0};
+  const events=JSON.parse(JSON.stringify([diff(a,mid),diff(mid,b),diff(b,cabin)]));
+  const replay=structuredClone(a);
+  for(const [i,expected] of [mid,b,cabin].entries()) assert.deepEqual(applyDelta(replay,events[i]),expected);
+});
+
 test('mixed A/B racks preserve the current emulator IDs in per-kind order',()=>{
   const gpu=setup().rack.modules[0],spu={kind:'spu',fx:'pitch'};
   const saved={modules:[{...spu,id:1},{...gpu,id:2},{...gpu,id:3}]};

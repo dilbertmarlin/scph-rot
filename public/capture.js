@@ -289,7 +289,7 @@ window.CaptureStudio = (() => {
         <h3>Live capture</h3>
         <p id="capRecordNote"></p>
         <label class="capToggle capAudio"><input type="checkbox" id="capSong"> Include Circuit Lab song or demo beat</label>
-        <p>Start a song or demo beat in Patchbay to add it to recordings. The PS1 video feed has no game audio.</p>
+        <p>Start a song or demo beat in Synth or Patchbay to add it to recordings. The PS1 video feed has no game audio.</p>
         <div class="capGrid">
           <button class="btn" id="capRecord">Start recording</button>
           <button class="btn" id="capPng">Save frame · PNG</button>

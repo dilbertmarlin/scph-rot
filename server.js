@@ -16,6 +16,7 @@ const zlib = require('zlib');
 const { spawn, execFileSync } = require('child_process');
 const { PROFILES, resolveProfile, buildDynamicVramTargets } = require('./profiles');
 const { readJsonStore, writeJsonStore, createRackController, countRack } = require('./rack');
+const { createSynthBridge } = require('./synth-bridge');
 
 const PORT = Number(process.env.PORT || 3333);
 const STREAM_PORT = Number(process.env.STREAM_PORT || 3334);
@@ -391,6 +392,8 @@ function sendControlToLua(line) {
   return false;
 }
 
+const synthBridge = createSynthBridge({ sendControlToLua, pcsxLua, stopAllEffects, resetToClean });
+
 function attachWsClient(socket) {
   socket.setNoDelay(true);
   engine.wsClients.add(socket);
@@ -440,8 +443,7 @@ function attachWsClient(socket) {
       } else if (opcode === 0x09) {
         socket.write(encodeWsFrame(payload, 0x0A)); // Pong
       } else if (opcode === 0x01) {
-        // Ultra-fast control message from browser -> forward straight to Lua TCP socket!
-        const msg = payload.toString('utf8').trim();
+        const msg = synthBridge.forwardControl(payload.toString('utf8'));
         if (msg) {
           if (msg.startsWith('AUD ')) {
             const p = msg.split(/\s+/);
@@ -471,7 +473,6 @@ function attachWsClient(socket) {
               }
             }
           }
-          sendControlToLua(msg);
         }
       }
     }
@@ -2775,7 +2776,8 @@ async function handleRequest(req, res, pathname, query, sendJson) {
         streamFps: engine.streamFps,
         streamConnected: Boolean(engine.luaSocket && !engine.luaSocket.destroyed),
         scene3dBuilt: fs.existsSync(SCENE3D_EXE),
-        scene3d: engine.scene3d,
+        synthSupported: true,
+        scene3d: connected && lua ? engine.scene3d : { active: false },
         discSerial: engine.discSerial,
         gameIdentity: getCurrentGameIdentity(),
         profile: getProfilePayload(),
@@ -2881,6 +2883,11 @@ async function handleRequest(req, res, pathname, query, sendJson) {
       return sendJson(res, r.data, r.ok ? 200 : r.status);
     }
 
+    if (pathname === '/api/scene3d/synth' && req.method === 'POST') {
+      const r = await synthBridge.set(await readJson(req));
+      return sendJson(res, r.data, r.status);
+    }
+
     if (pathname === '/api/flow' && req.method === 'POST') {
       const body = await readJson(req);
       const fn = body.function || 'resume';
@@ -2928,12 +2935,12 @@ async function handleRequest(req, res, pathname, query, sendJson) {
 
     if (pathname === '/api/reset-clean' && req.method === 'POST') {
       const body = await readJson(req);
-      return sendJson(res, await resetToClean(body.slot ?? 0));
+      return sendJson(res, await synthBridge.reset(body.slot ?? 0));
     }
 
     if (pathname === '/api/stop-all' && req.method === 'POST') {
       rackController.clear();
-      await stopAllEffects();
+      await synthBridge.stop();
       return sendJson(res, { ok: true });
     }
 

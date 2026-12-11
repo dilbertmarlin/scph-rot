@@ -2,11 +2,11 @@
 
 **Real-time 60 FPS PlayStation 1 circuit-bending, 3D geometry warping, VRAM/RAM/SPU glitch studio for PCSX-Redux.**
 
-![SCPH-ROT start screen with the 3D Test Scene and Load Game / BIOS choices on the left and Instant Effects on the right](docs/screenshots/studio.jpg)
+![SCPH-ROT start screen with 3D Test Scene, Video Synth and Load Game / BIOS beside Instant Effects](docs/screenshots/studio.jpg)
 
 SCPH-ROT turns PCSX-Redux into a live audiovisual instrument. The Windows host connects the browser to emulated PS1 RAM, VRAM, GPU ordering tables and SPU registers. Stack effects, evolve a look, record a performance and save a clip, all on your machine.
 
-[Quick start](#quick-start-on-windows) · [Screenshot walkthrough](#screenshot-walkthrough) · [Workspaces](#workspaces) · [Capture](#capture) · [Keyboard shortcuts](#recovery-and-shortcuts)
+[Quick start](#quick-start-on-windows) · [PS1 Video Synth](#ps1-video-synth) · [Screenshot walkthrough](#screenshot-walkthrough) · [Workspaces](#workspaces) · [Capture](#capture) · [Keyboard shortcuts](#recovery-and-shortcuts)
 
 ## Quick start on Windows
 
@@ -21,6 +21,23 @@ The browser, long-running Node host, local files and PCSX-Redux run together on 
 | Clean cabin used for preset previews | Corrupted cabin on the title screen |
 | :---: | :---: |
 | ![Dusk scene with a lit cabin, pine trees and mountains](public/alpine-dusk.png) | ![The same cabin with displaced geometry, shifted colors and torn textures](public/alpine-rot.png) |
+
+## PS1 Video Synth
+
+Choose **Video Synth** on the title screen, then **Demo Beat** for a 128 BPM pulse. From the cabin, choose **Synth → Start Video Synth** to switch without rebooting. Save your progress first if you're playing a disc game, since starting the built-in scene replaces that session.
+
+[![Wave Terrain running in PCSX-Redux with the picture controls, Demo Beat and live spectrum visible](docs/screenshots/synth.jpg)](docs/screenshots/synth.jpg)
+
+The included `homebrew/scene3d.exe` draws the geometry, shading and feedback on the emulated PS1 GPU. These are 320 × 240 frames captured from PCSX-Redux.
+
+| Spiral Tunnel | Kaleidoscope | Wave Terrain | Ribbon Orbit |
+| :---: | :---: | :---: | :---: |
+| ![Violet spiral of illuminated rings](public/synth-1.png) | ![Green and blue crystal petals](public/synth-2.png) | ![Striped sun above a rolling grid](public/synth-3.png) | ![Intertwined ribbons with rainbow trails](public/synth-4.png) |
+
+- **Play the picture.** Drag across the PS1 screen to change hue and up or down to change warp. Adjust speed, symmetry and trails, or try **Randomize**. **Undo** reverses a drag or pattern change. **Defaults** restores that pattern's settings.
+- **Play with sound.** Use **Load Song...**, drop a song onto **Audio input**, or choose **Mic**. The browser sends bass, mid, high and beat levels to the PS1. Set **Speed** and **Trails** to zero to see just the audio response. All four patterns can animate in silence.
+- **Save a performance.** Use **Scenes** to save settings or **T** to record and finish a control sequence. For video with sound, start a song or demo beat, select **Capture → Include Circuit Lab song or demo beat**, then press **V** to start and stop recording. Microphone input drives the visuals but is excluded from recordings.
+- **Return to the cabin.** **Back to Cabin** keeps the audio available in Patchbay. **Stop All** exits the running synth and stops its audio and effects.
 
 ## Screenshot walkthrough
 
@@ -60,7 +77,7 @@ The RAM inspector highlights changes between reads. **Target RAM** selects a ran
 
 Open **Capture** for a native-resolution PNG, silent WebM replay of the last 10, 15, 20 or 30 seconds, or a looping GIF. Replay uses up to 15 fps and a 64 MiB memory limit. Larger frames are scaled down and the available clip may be shorter. Turning replay off clears it.
 
-For longer takes press **V** to start and stop live video. The browser chooses a supported codec and saves the recording at about 256 MiB if left running. Start a song or demo beat in Patchbay and opt in to include it. The PS1 video stream carries no game audio.
+For longer takes press **V** to start and stop live video. The browser chooses a supported codec and saves the recording at about 256 MiB if left running. Start a song or demo beat in Synth or Patchbay and opt in to include it. The PS1 video stream carries no game audio.
 
 ### Recovery and shortcuts
 
