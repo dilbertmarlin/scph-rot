@@ -1,6 +1,12 @@
 # Local user configuration & saved glitch recipes (contains local machine paths)
 config.json
 recipes.json
+config.json.bak
+recipes.json.bak
+user-profiles.json
+user-profiles.json.bak
+*.json.*.tmp
+studio-data/
 
 # External emulator & MIPS cross-compiler toolchain (download locally)
 emulator/

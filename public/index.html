@@ -5,18 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SCPH-ROT — 60 FPS PS1 Glitch Studio</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="studio.css" />
+  <link rel="stylesheet" href="capture.css" />
+  <link rel="stylesheet" href="lab.css" />
+  <link rel="stylesheet" href="performance.css" />
 </head>
-<body>
+<body data-workspace="studio">
   <!-- CLEAN TOP BAR -->
   <header class="topbar">
     <div class="brand">
-      <div class="status-dot" id="connDot"></div>
+      <svg class="rot-mark" viewBox="0 0 36 36" aria-hidden="true"><path d="M18 1 34 10 18 19 2 10Z M2 14 16 22V35L2 27Z M34 14 20 22V35L34 27Z" fill="currentColor"/><path d="M5 19h23m-18 7h11M6 9h10" stroke="#10131d" stroke-width="2"/></svg>
       <div class="brand-copy">
         <div class="brand-name">SCPH-ROT <span class="fps-badge" id="fpsBadge">-- FPS</span></div>
-        <div class="brand-status" id="connLabel">Checking PS1 emulator...</div>
+        <div class="brand-status"><div class="status-dot" id="connDot"></div><span id="connLabel">Checking emulator…</span></div>
       </div>
     </div>
-
+    <nav class="mode-switch" aria-label="Workspace">
+      <button data-workspace="studio" aria-pressed="true">Studio</button>
+      <button data-workspace="performance" aria-pressed="false">Performance</button>
+      <button data-workspace="lab" aria-pressed="false">Laboratory</button>
+    </nav>
     <div class="top-actions">
       <button class="btn btn-teal" id="btnLaunch3D" title="Boot the built-in 60 FPS photographic 3D PS1 test scene (House, Trees & Mountain)">3D Test Scene</button>
       <button class="btn btn-outline-teal" id="btnOpenLauncher">Load Game / BIOS</button>
@@ -24,9 +32,12 @@
         Save States <span class="undo-count hidden" id="savestateCountBadge">0</span>
       </button>
       <button class="btn btn-ghost" id="btnOpenSettings" title="Xbox/Gamepad controls & native PCSX-Redux emulator settings">
-        <span class="pad-dot" id="padDot"></span>Controller &amp; Settings
+        <span class="pad-dot" id="padDot"></span>Settings
       </button>
-
+    </div>
+  </header>
+  <div class="transport">
+    <div class="transport-group">
       <div class="btn-group">
         <button class="btn btn-icon" id="btnResume" title="Play / Resume PS1">&#9654;</button>
         <button class="btn btn-icon" id="btnPause" title="Pause PS1">&#10074;&#10074;</button>
@@ -38,16 +49,18 @@
         <span>Auto-Rescue</span>
       </label>
 
-      <button class="btn btn-ghost" id="btnSaveCheckpoint" title="Save your current clean moment (instant memory + crash-proof disk backup)">Save Checkpoint</button>
-      <button class="btn btn-outline-amber" id="btnUndoGlitch" title="Step back to right before your last glitch — works even if the game froze! (Hotkey: Z)">
-        Undo Glitch <span class="undo-count hidden" id="undoCountBadge">0</span><span class="kbd">Z</span>
+      <button class="btn btn-ghost" id="btnSaveCheckpoint" title="Save a clean checkpoint in memory and request a disk backup">Save Checkpoint</button>
+      <button class="btn btn-outline-amber" id="btnUndoGlitch" title="Undo the last glitch">
+        Undo <span class="undo-count hidden" id="undoCountBadge">0</span><span class="kbd">U</span>
       </button>
       <button class="btn btn-ghost" id="btnRewind" title="Rewind ~3 seconds back to an automatically captured healthy gameplay state">Rewind 3s</button>
       <button class="btn btn-amber" id="btnResetClean" title="Stop all glitches and return to your saved clean checkpoint (Hotkey: R)">
         Reset to Clean <span class="kbd">R</span>
       </button>
+      <button class="btn btn-sm btn-danger-outline" id="btnStopAll">Stop All</button>
     </div>
-  </header>
+    <div id="captureTools"></div>
+  </div>
 
   <!-- LAUNCH / PS1 GAME LIBRARY DRAWER -->
   <section class="launcher-drawer hidden" id="launcherDrawer">
@@ -201,6 +214,9 @@
         </div>
 
         <div class="settings-card">
+          <div class="section-title">Studio shortcuts</div>
+          <div id="shortcutGrid"></div>
+          <button class="btn btn-sm" id="resetKeys">Restore defaults</button>
           <div class="section-title">Native PCSX-Redux Settings</div>
           <div class="section-sub">Need full emulator settings (Controllers / Analog DualShock, GPU Shaders, Audio, Emulation Speed, Memory Cards, Debugger)? Bring the real PCSX-Redux window to the front:</div>
           <button class="btn btn-teal full" id="btnFocusEmu">Open PCSX-Redux Window &amp; Menus</button>
@@ -217,8 +233,8 @@
       <div class="card monitor-card">
         <div class="monitor-header">
           <div class="segmented" id="viewSwitch">
-            <button class="seg active" data-view="screen">Live PS1 Screen (60 FPS)</button>
-            <button class="seg" data-view="vram">Full Video Memory</button>
+            <button class="seg active" data-view="screen">PS1 Screen</button>
+            <button class="seg" data-view="vram">Video Memory</button>
           </div>
           <div class="row-gap">
             <div class="monitor-meta" id="activeTargetBadge">Targeting: Screen</div>
@@ -232,8 +248,13 @@
           <canvas id="screenCanvas" width="320" height="240"></canvas>
           <div class="screen-cam-hint hidden" id="camHint">Drag to look &middot; WASD to move &middot; Q/E up/down</div>
           <div class="empty-stage" id="screenPlaceholder">
-            <div class="empty-title">PS1 Emulator Not Connected</div>
-            <p>Click <strong>3D Test Scene</strong> or <strong>Load Game / BIOS</strong> above to start.</p>
+            <canvas id="idleArt" width="512" height="288" aria-hidden="true"></canvas>
+            <div class="start-block">
+              <div class="standby-tag">SCPH-ROT &nbsp; / &nbsp; PS1 GLITCH STUDIO</div>
+              <div class="empty-title">Start a session</div>
+              <p>Try the built-in 3D scene or open your own disc.</p>
+              <div class="row-gap"><button class="btn btn-teal" id="startDemo">▶ &nbsp;3D Test Scene</button><button class="btn" id="startLibrary">Load Game / BIOS</button></div>
+            </div>
           </div>
         </div>
 
@@ -420,9 +441,9 @@
       </div>
 
       <!-- FRIENDLY LIVE STATUS STRIP -->
-      <div class="status-strip" id="statusStrip">
+      <div class="status-strip" id="statusStrip" role="status">
         <span class="status-pill-dot" id="toastDot"></span>
-        <span class="status-msg" id="toastMsg">Ready! Click 3D Test Scene or pick an Instant Effect on the right.</span>
+        <span class="status-msg" id="toastMsg">Ready. Use OpenBIOS for the built-in scene.</span>
         <span class="status-hint" id="checkpointBadge">Auto-Checkpoint Ready</span>
       </div>
 
@@ -473,7 +494,14 @@
     </section>
 
     <!-- RIGHT CREATIVE STUDIO -->
-    <section class="controls-col">
+    <aside class="side-workspace">
+      <nav class="tool-switch" aria-label="Creative tools">
+        <button data-tool="main" aria-pressed="true" id="mainTool">Effects</button>
+        <button data-tool="scenes" aria-pressed="false">Scenes</button>
+        <button data-tool="evolve" aria-pressed="false">Evolution</button>
+        <button data-tool="timeline" aria-pressed="false">Timeline <i id="timelineLight"></i></button>
+      </nav>
+    <section class="controls-col" id="studioWorkspace">
       <!-- ONE-CLICK INSTANT GLITCH PRESETS (AUTO-LOADED PER GAME PROFILE!) -->
       <div class="card presets-card">
         <div class="card-head">
@@ -486,10 +514,11 @@
               <input type="checkbox" id="chkStackPresets" checked />
               <span>Stack</span>
             </label>
-            <button class="btn btn-sm btn-danger-outline" id="btnStopAll">Stop All</button>
+            <button class="btn btn-sm btn-ghost" id="togglePresets" aria-label="Collapse instant effects" aria-expanded="true">−</button>
           </div>
         </div>
         <div class="preset-grid" id="instantPresets"></div>
+        <div id="presetHint">Hover for details. Star an effect to pin it in Performance.</div>
       </div>
 
       <!-- 4 CREATIVE TABS (INCLUDING UNIQUE PS1 CIRCUIT LAB!) -->
@@ -837,7 +866,7 @@
 
             <div class="row-gap">
               <button class="btn btn-teal full" id="btnAddWave">+ Stack Living Wave</button>
-              <button class="btn btn-danger" id="btnBakeWave" title="Permanently mutates discovered addresses deeper into live RAM (Undo [Z] protected)">Bake Permanent</button>
+              <button class="btn btn-danger" id="btnBakeWave" title="Write the discovered changes into live RAM. Save a checkpoint first.">Bake Permanent</button>
             </div>
           </div>
 
@@ -1128,8 +1157,20 @@
         </div>
       </div>
     </section>
+      <section id="performanceWorkspace" class="studio-panel" hidden></section>
+      <section id="labWorkspace" hidden></section>
+      <section id="scenesWorkspace" class="studio-panel" hidden></section>
+      <section id="evolveWorkspace" class="studio-panel" hidden></section>
+      <section id="timelineWorkspace" class="studio-panel" hidden></section>
+    </aside>
   </main>
 
+  <script src="studio-core.js"></script>
+  <script src="previews.js"></script>
   <script src="app.js"></script>
+  <script src="capture.js"></script>
+  <script src="lab.js"></script>
+  <script src="performance.js"></script>
+  <script src="studio.js"></script>
 </body>
 </html>

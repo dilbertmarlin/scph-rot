@@ -29,13 +29,14 @@ if _G.PSXGlitchBridge then
 end
 
 local state = {
-    version = '4.0.0',
+    version = '5.0.0',
     frameCount = 0,
     streamedFrames = 0,
     totalBlasts = 0,
     lastBlastBytes = 0,
     anchors = {},          -- slot 0..3 -> { saveState = Slice, ramCopy = uint8_t[2MB], savedAtFrame = N }
     activeAnchor = 0,
+    undoStamp = 0,
     undoStack = {},        -- LIFO stack of { saveState = Slice, savedAtFrame = N } captured right BEFORE each blast
     rewindRing = {},       -- Rolling clean states captured automatically every ~180 frames while playing healthy
     lastRewindFrame = 0,
@@ -304,6 +305,7 @@ end
 
 local function jsonEscape(s)
     s = tostring(s or ''):gsub('\\', '\\\\'):gsub('"', '\\"'):gsub('\n', '\\n'):gsub('\r', '\\r')
+    s = s:gsub('%c', function(c) return string.format('\\u%04x', c:byte()) end)
     return '"' .. s .. '"'
 end
 
@@ -391,16 +393,27 @@ local function saveAnchor(slot)
     return true
 end
 
-local function pushUndoSnapshot()
+local function captureUndoSnapshot()
     -- Only push healthy snapshots onto the Undo stack!
     if state.health.badPcFrames > 4 then return false end
     local ok, slice = pcall(function() return PCSX.createSaveState() end)
     if not ok or not slice then return false end
-    table.insert(state.undoStack, { saveState = slice, savedAtFrame = state.frameCount })
+    return { saveState = slice, savedAtFrame = state.frameCount }
+end
+
+local function commitUndoSnapshot(entry)
+    if not entry then return false end
+    state.undoStamp = state.undoStamp + 1
+    entry.stamp = state.undoStamp
+    table.insert(state.undoStack, entry)
     while #state.undoStack > MAX_UNDO do
         table.remove(state.undoStack, 1)
     end
     return true
+end
+
+local function pushUndoSnapshot()
+    return commitUndoSnapshot(captureUndoSnapshot())
 end
 
 local function popUndoSnapshot()
@@ -439,7 +452,7 @@ local function popUndoSnapshot()
     state.health.lastBlastFrame = -9999
     safeInvalidateCache()
     safeResume()
-    return true, entry.savedAtFrame
+    return true, entry.savedAtFrame, entry.stamp or 0
 end
 
 local function loadRewindSnapshot()
@@ -946,6 +959,15 @@ local function wrapHandler(fn)
     end
 end
 
+PCSX.WebServer.Handlers['glitch_seed'] = wrapHandler(function(req)
+    local seed = parseNum(parseParams(req).seed, nil)
+    if not seed or seed < 0 or seed > 4294967295 or seed ~= math.floor(seed) then
+        return jsonResponse('{"ok":false,"error":"Expected a 32-bit unsigned seed"}', '400 Bad Request')
+    end
+    state.seed = seed == 0 and 0xCAFEBABE or seed
+    return jsonResponse('{"ok":true}')
+end)
+
 PCSX.WebServer.Handlers['glitch_status'] = wrapHandler(function()
     local anchorList = {}
     for i = 0, 3 do table.insert(anchorList, state.anchors[i] ~= nil and 'true' or 'false') end
@@ -958,7 +980,7 @@ PCSX.WebServer.Handlers['glitch_status'] = wrapHandler(function()
 
     local live = state.live
     local json = string.format(
-        '{"ok":true,"version":%s,"frameCount":%d,"streamedFrames":%d,"streamConnected":%s,"rawPC":%u,"badPcFrames":%d,"staticRamFrames":%d,"undoDepth":%d,"rewindDepth":%d,"totalBlasts":%d,"frozenCount":%d,"activeAnchor":%d,"anchors":[%s],"scene3d":%s,"live":{"enabled":%s,"everyN":%d,"startAddr":%d,"endAddr":%d,"intensity":%d,"mode":%s,"step":%d,"strobeFrames":%d}}',
+        '{"ok":true,"version":%s,"frameCount":%d,"streamedFrames":%d,"streamConnected":%s,"rawPC":%u,"badPcFrames":%d,"staticRamFrames":%d,"undoDepth":%d,"rewindDepth":%d,"totalBlasts":%d,"frozenCount":%d,"activeAnchor":%d,"anchors":[%s],"scene3d":%s,"live":{"enabled":%s,"everyN":%d,"startAddr":%d,"endAddr":%d,"intensity":%d,"mode":%s,"step":%d,"strobeFrames":%d,"align":%d,"skipZero":%s}}',
         jsonEscape(state.version),
         state.frameCount, state.streamedFrames,
         state.stream.connected and 'true' or 'false',
@@ -970,7 +992,8 @@ PCSX.WebServer.Handlers['glitch_status'] = wrapHandler(function()
         state.totalBlasts, state.frozenCount, state.activeAnchor,
         table.concat(anchorList, ','), s3dJson,
         live.enabled and 'true' or 'false', live.everyN,
-        live.startAddr, live.endAddr, live.intensity, jsonEscape(live.mode), live.step, live.strobeFrames
+        live.startAddr, live.endAddr, live.intensity, jsonEscape(live.mode), live.step, live.strobeFrames,
+        live.align, live.skipZero and 'true' or 'false'
     )
     return jsonResponse(json)
 end)
@@ -992,13 +1015,13 @@ end)
 
 PCSX.WebServer.Handlers['undo_push'] = wrapHandler(function()
     local ok = pushUndoSnapshot()
-    return jsonResponse(string.format('{"ok":%s,"undoDepth":%d}', ok and 'true' or 'false', #state.undoStack))
+    return jsonResponse(string.format('{"ok":%s,"undoDepth":%d,"undoStamp":%d}', ok and 'true' or 'false', #state.undoStack, state.undoStamp))
 end)
 
 PCSX.WebServer.Handlers['undo_pop'] = wrapHandler(function()
-    local ok, info = popUndoSnapshot()
+    local ok, info, stamp = popUndoSnapshot()
     if not ok then return jsonResponse('{"ok":false,"error":' .. jsonEscape(info) .. '}', '404 Not Found') end
-    return jsonResponse(string.format('{"ok":true,"restoredFrame":%d,"undoDepth":%d}', tonumber(info) or 0, #state.undoStack))
+    return jsonResponse(string.format('{"ok":true,"restoredFrame":%d,"undoDepth":%d,"undoStamp":%d}', tonumber(info) or 0, #state.undoStack, stamp))
 end)
 
 PCSX.WebServer.Handlers['rewind_back'] = wrapHandler(function()
@@ -1021,7 +1044,7 @@ PCSX.WebServer.Handlers['ram_blast'] = wrapHandler(function(req)
         freeze = parseBool(p.freeze, false),
         saveUndo = parseBool(p.save_undo, true),
     })
-    return jsonResponse(string.format('{"ok":true,"mutated":%d,"frozenCount":%d,"undoDepth":%d}', mutated, state.frozenCount, #state.undoStack))
+    return jsonResponse(string.format('{"ok":true,"mutated":%d,"frozenCount":%d,"undoDepth":%d,"undoStamp":%d}', mutated, state.frozenCount, #state.undoStack, state.undoStamp))
 end)
 
 PCSX.WebServer.Handlers['ram_live'] = wrapHandler(function(req)
@@ -1042,7 +1065,7 @@ PCSX.WebServer.Handlers['ram_live'] = wrapHandler(function(req)
         live.strobeFrames = clamp(math.floor(parseNum(p.strobe_frames, live.strobeFrames)), 0, 600)
         live.strobeCounter = 0
     end
-    return jsonResponse(string.format('{"ok":true,"enabled":%s,"undoDepth":%d}', live.enabled and 'true' or 'false', #state.undoStack))
+    return jsonResponse(string.format('{"ok":true,"enabled":%s,"undoDepth":%d,"undoStamp":%d}', live.enabled and 'true' or 'false', #state.undoStack, state.undoStamp))
 end)
 
 PCSX.WebServer.Handlers['ram_freeze_clear'] = wrapHandler(function(req)
@@ -4621,14 +4644,16 @@ local function serializeCircuitStatus()
 
     for _, b in ipairs(c.gpuBends) do
         table.insert(mods, string.format(
-            '{"id":%d,"kind":"gpu","fx":%s,"label":%s,"enabled":%s,"strength":%d,"speed":%d,"spread":%d}',
-            b.id, jsonEscape(b.fx), jsonEscape(b.label), b.enabled and 'true' or 'false', b.strength, b.speed, b.spread
+            '{"id":%d,"kind":"gpu","fx":%s,"label":%s,"enabled":%s,"strength":%d,"speed":%d,"spread":%d,"skipHud":%s,"skipLowTx":%s}',
+            b.id, jsonEscape(b.fx), jsonEscape(b.label), b.enabled and 'true' or 'false', b.strength, b.speed, b.spread,
+            b.skipHud and 'true' or 'false', b.skipLowTx and 'true' or 'false'
         ))
     end
     for _, w in ipairs(c.waves) do
         table.insert(mods, string.format(
-            '{"id":%d,"kind":"wave","zone":%s,"waveform":%s,"label":%s,"enabled":%s,"strength":%d,"speed":%d,"count":%d}',
-            w.id, jsonEscape(w.zone), jsonEscape(w.waveform), jsonEscape(w.label), w.enabled and 'true' or 'false', w.depth, w.speed, #w.targets
+            '{"id":%d,"kind":"wave","zone":%s,"waveform":%s,"label":%s,"enabled":%s,"strength":%d,"speed":%d,"count":%d,"spread":%d,"start":%d,"end":%d}',
+            w.id, jsonEscape(w.zone), jsonEscape(w.waveform), jsonEscape(w.label), w.enabled and 'true' or 'false', w.depth, w.speed,
+            #w.targets, w.spread, w.startAddr, w.endAddr
         ))
     end
     for _, cab in ipairs(c.cables) do
@@ -4653,15 +4678,15 @@ local function serializeCircuitStatus()
     -- Also expose stacked TR1 & DOA live 3D loops so the Active Signal Rack unifies everything!
     local trModes = {}
     for k, cfg in pairs(state.tr1Live.modes) do
-        table.insert(trModes, string.format('{"mode":%s,"strength":%d}', jsonEscape(k), cfg.strength or 55))
+        table.insert(trModes, string.format('{"mode":%s,"strength":%d,"speed":%.6g}', jsonEscape(k), cfg.strength or 55, cfg.speed or 1.2))
     end
     local doaModes = {}
     for k, cfg in pairs(state.doaLive.modes) do
-        table.insert(doaModes, string.format('{"mode":%s,"strength":%d}', jsonEscape(k), cfg.strength or 60))
+        table.insert(doaModes, string.format('{"mode":%s,"strength":%d,"speed":%.6g}', jsonEscape(k), cfg.strength or 60, cfg.speed or 1.3))
     end
     local germsModes = {}
     for k, cfg in pairs(state.germsLive.modes) do
-        table.insert(germsModes, string.format('{"mode":%s,"strength":%d}', jsonEscape(k), cfg.strength or 60))
+        table.insert(germsModes, string.format('{"mode":%s,"strength":%d,"speed":%.6g}', jsonEscape(k), cfg.strength or 60, cfg.speed or 1.2))
     end
 
     if c.spuHook.installed then
@@ -4669,8 +4694,8 @@ local function serializeCircuitStatus()
         tel.spuCmdTicks = u32[(SPU_MBOX_OFF - 8) / 4]
     end
     local p1 = string.format(
-        '{"ok":true,"modules":[%s],"tr1Modes":[%s],"doaModes":[%s],"germsModes":[%s],',
-        table.concat(mods, ','), table.concat(trModes, ','), table.concat(doaModes, ','), table.concat(germsModes, ',')
+        '{"ok":true,"undoStamp":%d,"modules":[%s],"tr1Modes":[%s],"doaModes":[%s],"germsModes":[%s],',
+        state.undoStamp, table.concat(mods, ','), table.concat(trModes, ','), table.concat(doaModes, ','), table.concat(germsModes, ',')
     )
     local p2 = string.format(
         '"hwMods":{"cdScratchRate":%d,"ditherMode":%d,"bnwMdec":%s,"spuInterp":%d,"spuSpeed":%d,"spuMono":%s},',
@@ -4762,6 +4787,8 @@ local GPU_FX_LABELS = {
 PCSX.WebServer.Handlers['circuit_gpu_add'] = wrapHandler(function(req)
     local p = parseParams(req)
     local fx = p.fx or 'tpage_hijack'
+    if not GPU_FX_LABELS[fx] then return jsonResponse('{"ok":false,"error":"Unknown GPU effect"}', '400 Bad Request') end
+    if #state.circuit.gpuBends >= 16 then return jsonResponse('{"ok":false,"error":"All 16 GPU slots are occupied"}', '409 Conflict') end
     local strength = clamp(math.floor(parseNum(p.strength, 65)), 1, 100)
     local speed = clamp(math.floor(parseNum(p.speed, 35)), 0, 100)
     local spread = clamp(math.floor(parseNum(p.spread, 100)), 5, 100)
@@ -4779,7 +4806,6 @@ PCSX.WebServer.Handlers['circuit_gpu_add'] = wrapHandler(function(req)
         skipHud = parseBool(p.skipHud, false),
     }
     table.insert(state.circuit.gpuBends, mod)
-    while #state.circuit.gpuBends > 16 do table.remove(state.circuit.gpuBends, 1) end
     return jsonResponse(string.format('{"ok":true,"id":%d,"fx":%s,"label":%s}', mod.id, jsonEscape(fx), jsonEscape(mod.label)))
 end)
 
@@ -4810,7 +4836,10 @@ PCSX.WebServer.Handlers['circuit_wave_add'] = wrapHandler(function(req)
     local endAddr = parseNum(p['end'], 0x1EFFFF)
     local bake = parseBool(p.bake, false)
 
-    if bake then pushUndoSnapshot() end
+    if not ZONE_LABELS[zone] or not WAVE_LABELS[waveform] then
+        return jsonResponse('{"ok":false,"error":"Unknown wave or target zone"}', '400 Bad Request')
+    end
+    if not bake and #state.circuit.waves >= 12 then return jsonResponse('{"ok":false,"error":"All 12 wave slots are occupied"}', '409 Conflict') end
     local targets = buildWaveTargets(zone, spread, startAddr, endAddr)
     if #targets == 0 then
         return jsonResponse('{"ok":false,"error":"Radar found 0 targets in this zone — try moving in-game and scanning again or pick Wild RAM"}', '400 Bad Request')
@@ -4818,6 +4847,7 @@ PCSX.WebServer.Handlers['circuit_wave_add'] = wrapHandler(function(req)
 
     if bake then
         -- Permanent cumulative RAM mutation!
+        pushUndoSnapshot()
         local mem = (zone == 'scratchpad') and PCSX.getScratchPtr() or getMem()
         local i16 = ffi.cast('int16_t*', mem)
         local amp = (zone == 'gte_matrices') and ((depth / 100.0) * 1600) or ((depth / 100.0) * 500)
@@ -4828,7 +4858,7 @@ PCSX.WebServer.Handlers['circuit_wave_add'] = wrapHandler(function(req)
         safeInvalidateCache()
         state.totalBlasts = state.totalBlasts + 1
         state.health.lastBlastFrame = state.frameCount
-        return jsonResponse(string.format('{"ok":true,"baked":true,"count":%d,"zone":%s}', #targets, jsonEscape(zone)))
+        return jsonResponse(string.format('{"ok":true,"baked":true,"count":%d,"zone":%s,"undoStamp":%d}', #targets, jsonEscape(zone), state.undoStamp))
     end
 
     local mod = {
@@ -4840,14 +4870,13 @@ PCSX.WebServer.Handlers['circuit_wave_add'] = wrapHandler(function(req)
         enabled = true,
         depth = depth,
         speed = speed,
+        spread = spread,
+        startAddr = startAddr,
+        endAddr = endAddr,
         phase = 0,
         targets = targets,
     }
     table.insert(state.circuit.waves, mod)
-    while #state.circuit.waves > 12 do
-        local dropped = table.remove(state.circuit.waves, 1)
-        restoreWaveTargets(dropped)
-    end
     return jsonResponse(string.format('{"ok":true,"id":%d,"count":%d,"label":%s}', mod.id, #targets, jsonEscape(mod.label)))
 end)
 
@@ -4890,10 +4919,14 @@ PCSX.WebServer.Handlers['circuit_cable_add'] = wrapHandler(function(req)
     local dest = p.dest or 'gpu_shatter'
     local gain = clamp(math.floor(parseNum(p.gain, 75)), 5, 100)
     local mode = p.mode or 'mix'
+    if not SRC_LABELS[source] or not DST_LABELS[dest] or (mode ~= 'mix' and mode ~= 'add' and mode ~= 'xor') then
+        return jsonResponse('{"ok":false,"error":"Unknown patch cable route"}', '400 Bad Request')
+    end
+    if #state.circuit.cables >= 12 then return jsonResponse('{"ok":false,"error":"All 12 patch slots are occupied"}', '409 Conflict') end
 
     local pairsList = nil
     if dest == 'ram_crosswire' then
-        pushUndoSnapshot()
+        if not parseBool(p.rack_edit, false) then pushUndoSnapshot() end
         if #state.circuit.radar.hotMotion < 12 then runCircuitRadarScan() end
         local pool = state.circuit.radar.hotMotion
         local mem = getMem()
@@ -4928,11 +4961,7 @@ PCSX.WebServer.Handlers['circuit_cable_add'] = wrapHandler(function(req)
         enabled = true,
     }
     table.insert(state.circuit.cables, mod)
-    while #state.circuit.cables > 12 do
-        local dropped = table.remove(state.circuit.cables, 1)
-        restoreCableTargets(dropped)
-    end
-    return jsonResponse(string.format('{"ok":true,"id":%d,"label":%s}', mod.id, jsonEscape(mod.label)))
+    return jsonResponse(string.format('{"ok":true,"id":%d,"label":%s,"undoStamp":%d}', mod.id, jsonEscape(mod.label), state.undoStamp))
 end)
 
 local VRAM_FX_LABELS = {
@@ -4947,6 +4976,10 @@ PCSX.WebServer.Handlers['circuit_vram_add'] = wrapHandler(function(req)
     local p = parseParams(req)
     local fx = p.fx or 'hsync_tear'
     local target = (p.target and p.target ~= '') and p.target or 'auto'
+    if not VRAM_FX_LABELS[fx] or (target ~= 'auto' and target ~= 'palettes' and target ~= 'textures') then
+        return jsonResponse('{"ok":false,"error":"Unknown VRAM effect or target"}', '400 Bad Request')
+    end
+    if #state.circuit.vramFx >= 8 then return jsonResponse('{"ok":false,"error":"All 8 VRAM slots are occupied"}', '409 Conflict') end
     local strength = clamp(math.floor(parseNum(p.strength, 65)), 5, 100)
     local speed = clamp(math.floor(parseNum(p.speed, 40)), 0, 100)
     local mod = {
@@ -4961,7 +4994,6 @@ PCSX.WebServer.Handlers['circuit_vram_add'] = wrapHandler(function(req)
         phase = 0,
     }
     table.insert(state.circuit.vramFx, mod)
-    while #state.circuit.vramFx > 8 do table.remove(state.circuit.vramFx, 1) end
     return jsonResponse(string.format('{"ok":true,"id":%d,"fx":%s,"label":%s}', mod.id, jsonEscape(fx), jsonEscape(mod.label)))
 end)
 
@@ -4978,6 +5010,8 @@ local SPU_FX_LABELS = {
 PCSX.WebServer.Handlers['circuit_spu_add'] = wrapHandler(function(req)
     local p = parseParams(req)
     local fx = p.fx or 'reverb_cavern'
+    if not SPU_FX_LABELS[fx] then return jsonResponse('{"ok":false,"error":"Unknown SPU effect"}', '400 Bad Request') end
+    if #state.circuit.spuBends >= 10 then return jsonResponse('{"ok":false,"error":"All 10 SPU slots are occupied"}', '409 Conflict') end
     local strength = clamp(math.floor(parseNum(p.strength, 70)), 5, 100)
     local speed = clamp(math.floor(parseNum(p.speed, 40)), 0, 100)
     local mod = {
@@ -4991,12 +5025,10 @@ PCSX.WebServer.Handlers['circuit_spu_add'] = wrapHandler(function(req)
         phase = 0,
     }
     table.insert(state.circuit.spuBends, mod)
-    while #state.circuit.spuBends > 10 do table.remove(state.circuit.spuBends, 1) end
     return jsonResponse(string.format('{"ok":true,"id":%d,"fx":%s,"label":%s}', mod.id, jsonEscape(fx), jsonEscape(mod.label)))
 end)
 
-PCSX.WebServer.Handlers['circuit_hw_set'] = wrapHandler(function(req)
-    local p = parseParams(req)
+local function updateCircuitHardware(p)
     local hm = state.circuit.hwMods
     if p.cd_scratch ~= nil then hm.cdScratchRate = clamp(math.floor(parseNum(p.cd_scratch, 0)), 0, 100) end
     if p.dither ~= nil then hm.ditherMode = clamp(math.floor(parseNum(p.dither, 1)), 0, 2) end
@@ -5005,8 +5037,65 @@ PCSX.WebServer.Handlers['circuit_hw_set'] = wrapHandler(function(req)
     if p.spu_speed ~= nil then hm.spuSpeed = clamp(math.floor(parseNum(p.spu_speed, 100)), 25, 250) end
     if p.spu_mono ~= nil then hm.spuMono = parseBool(p.spu_mono, false) end
     applyHardwareMods()
+    return hm
+end
+
+PCSX.WebServer.Handlers['circuit_hw_set'] = wrapHandler(function(req)
+    local hm = updateCircuitHardware(parseParams(req))
     return jsonResponse(string.format('{"ok":true,"cdScratchRate":%d,"ditherMode":%d,"bnwMdec":%s,"spuInterp":%d,"spuSpeed":%d,"spuMono":%s}',
         hm.cdScratchRate, hm.ditherMode, hm.bnwMdec and 'true' or 'false', hm.spuInterp, hm.spuSpeed, hm.spuMono and 'true' or 'false'))
+end)
+
+-- Apply one automation frame atomically. Check the complete routing and order
+-- before touching a fader, even when a scene recall has reassigned module IDs.
+local function moduleSignature(m)
+    if m.kind == 'gpu' then
+        return 'gpu:' .. m.fx .. ':' .. (m.skipHud and '1' or '0') .. ':' .. (m.skipLowTx and '1' or '0')
+    elseif m.kind == 'wave' then return 'wave:' .. m.zone .. ':' .. m.waveform
+    elseif m.kind == 'cable' then return 'cable:' .. m.source .. ':' .. m.dest .. ':' .. m.mode
+    elseif m.kind == 'vram' then return 'vram:' .. m.fx .. ':' .. m.target end
+    return m.kind .. ':' .. m.fx
+end
+
+PCSX.WebServer.Handlers['circuit_controls'] = wrapHandler(function(req)
+    local p = parseParams(req)
+    local c = state.circuit
+    local function mismatch()
+        return jsonResponse('{"ok":false,"error":"Live rack changed. Reload the rack to continue."}', '409 Conflict')
+    end
+    local modules, edits = {}, {}
+    for _, list in ipairs({ c.gpuBends, c.waves, c.cables, c.vramFx, c.spuBends }) do
+        for _, m in ipairs(list) do table.insert(modules, m) end
+    end
+    for row in (p.mods or ''):gmatch('[^;]+') do
+        local key, depth, speed, spread, enabled = row:match('^([^,]+),(%d+),(%d+),(%d+),([01])$')
+        local m = modules[#edits + 1]
+        if not m or key ~= moduleSignature(m) or (enabled == '1') ~= m.enabled then return mismatch() end
+        table.insert(edits, { mod = m, depth = tonumber(depth), speed = tonumber(speed), spread = tonumber(spread) })
+    end
+    if #edits ~= #modules then return mismatch() end
+    local games = { tr1Modes = state.tr1Live.modes, doaModes = state.doaLive.modes, germsModes = state.germsLive.modes }
+    local modeEdits = {}
+    for row in (p.modes or ''):gmatch('[^;]+') do
+        local game, key, depth, speed = row:match('^([^,]+),([^,]+),(%d+),([%d.]+)$')
+        local cfg = games[game] and games[game][key]
+        if not cfg or not tonumber(speed) or modeEdits[cfg] then return mismatch() end
+        modeEdits[cfg] = { strength = clamp(tonumber(depth), 1, 100), speed = clamp(tonumber(speed), 0.2, 5) }
+    end
+    for _, modes in pairs(games) do
+        for _, cfg in pairs(modes) do if not modeEdits[cfg] then return mismatch() end end
+    end
+    for _, edit in ipairs(edits) do
+        local m = edit.mod
+        if m.kind == 'wave' then m.depth = clamp(edit.depth, 1, 100)
+        elseif m.kind == 'cable' then m.gain = clamp(edit.depth, 5, 100)
+        else m.strength = clamp(edit.depth, m.kind == 'gpu' and 1 or 5, 100) end
+        if m.kind ~= 'cable' then m.speed = clamp(edit.speed, m.kind == 'wave' and 1 or 0, 100) end
+        if m.kind == 'gpu' then m.spread = clamp(edit.spread, 5, 100) end
+    end
+    for cfg, edit in pairs(modeEdits) do cfg.strength = edit.strength; cfg.speed = edit.speed end
+    updateCircuitHardware(p)
+    return jsonResponse(serializeCircuitStatus())
 end)
 
 PCSX.WebServer.Handlers['circuit_mod_update'] = wrapHandler(function(req)
@@ -5027,8 +5116,11 @@ PCSX.WebServer.Handlers['circuit_mod_update'] = wrapHandler(function(req)
                         restoreDrawEnvs()
                     end
                 elseif action == 'set' then
+                    if m.kind == 'gpu' and p.spread ~= nil then
+                        m.spread = clamp(math.floor(parseNum(p.spread, m.spread)), 5, 100)
+                    end
                     if p.strength ~= nil then
-                        local v = clamp(math.floor(parseNum(p.strength, 65)), 5, 100)
+                        local v = clamp(math.floor(parseNum(p.strength, 65)), (m.kind == 'gpu' or m.kind == 'wave') and 1 or 5, 100)
                         if m.kind == 'wave' then m.depth = v
                         elseif m.kind == 'cable' then m.gain = v
                         else m.strength = v end
@@ -5054,6 +5146,7 @@ PCSX.WebServer.Handlers['circuit_mod_update'] = wrapHandler(function(req)
                                 else i16[t.addr / 2] = t.orig end
                             end
                             m.targets = kept
+                            m.spread = #kept
                             safeInvalidateCache()
                         else
                             m.depth = clamp(m.depth - 20, 5, 100)
@@ -5139,9 +5232,11 @@ PCSX.WebServer.Handlers['tr1_glitch'] = wrapHandler(function(req)
     local strength = parseNum(p.strength, 55)
     local phase = parseNum(p.phase, 0)
     local stackMode = parseBool(p.stack, true)
+    local before = captureUndoSnapshot()
     local ok, info = applyTr1Glitch(mode, strength, phase, stackMode)
     if not ok then return jsonResponse('{"ok":false,"error":' .. jsonEscape(info) .. '}', '400 Bad Request') end
-    return jsonResponse(string.format('{"ok":true,"mode":%s,"affected":%d,"stacked":%s}', jsonEscape(mode), tonumber(info) or 0, stackMode and 'true' or 'false'))
+    commitUndoSnapshot(before)
+    return jsonResponse(string.format('{"ok":true,"mode":%s,"affected":%d,"stacked":%s,"undoStamp":%d}', jsonEscape(mode), tonumber(info) or 0, stackMode and 'true' or 'false', state.undoStamp))
 end)
 
 PCSX.WebServer.Handlers['tr1_loop'] = wrapHandler(function(req)
@@ -5173,7 +5268,7 @@ PCSX.WebServer.Handlers['tr1_loop'] = wrapHandler(function(req)
     mode = mode or 'rooms_wave'
     if not stackMode then tl.modes = {} end
     local strength = clamp(math.floor(parseNum(p.strength, 55)), 1, 100)
-    local speed = clamp(parseNum(p.speed, 1.2), 0.2, 5)
+    local speed = clamp(parseNum(p.speed, (tl.modes[mode] and tl.modes[mode].speed) or 1.2), 0.2, 5)
     tl.modes[mode] = { strength = strength, speed = speed, tick = (tl.modes[mode] and tl.modes[mode].tick) or 1 }
     tl.enabled = true
     local ok, err = applyTr1Glitch(mode, strength, tl.modes[mode].tick, true)
@@ -5234,9 +5329,11 @@ PCSX.WebServer.Handlers['doa_glitch'] = wrapHandler(function(req)
     local strength = parseNum(p.strength, 58)
     local phase = parseNum(p.phase, 0)
     local stackMode = parseBool(p.stack, true)
+    local before = captureUndoSnapshot()
     local ok, info = applyDoaGlitch(mode, strength, phase, stackMode)
     if not ok then return jsonResponse('{"ok":false,"error":' .. jsonEscape(info) .. '}', '400 Bad Request') end
-    return jsonResponse(string.format('{"ok":true,"mode":%s,"affected":%d,"stacked":%s}', jsonEscape(mode), tonumber(info) or 0, stackMode and 'true' or 'false'))
+    commitUndoSnapshot(before)
+    return jsonResponse(string.format('{"ok":true,"mode":%s,"affected":%d,"stacked":%s,"undoStamp":%d}', jsonEscape(mode), tonumber(info) or 0, stackMode and 'true' or 'false', state.undoStamp))
 end)
 
 PCSX.WebServer.Handlers['doa_loop'] = wrapHandler(function(req)
@@ -5268,7 +5365,7 @@ PCSX.WebServer.Handlers['doa_loop'] = wrapHandler(function(req)
     mode = mode or 'fighters_wave'
     if not stackMode then dl.modes = {} end
     local strength = clamp(math.floor(parseNum(p.strength, 60)), 1, 100)
-    local speed = clamp(parseNum(p.speed, 1.3), 0.2, 5)
+    local speed = clamp(parseNum(p.speed, (dl.modes[mode] and dl.modes[mode].speed) or 1.3), 0.2, 5)
     dl.modes[mode] = { strength = strength, speed = speed, tick = (dl.modes[mode] and dl.modes[mode].tick) or 1 }
     dl.enabled = true
     local ok, err = applyDoaGlitch(mode, strength, dl.modes[mode].tick, true)
@@ -5333,9 +5430,11 @@ PCSX.WebServer.Handlers['germs_glitch'] = wrapHandler(function(req)
     local strength = parseNum(p.strength, 62)
     local phase = parseNum(p.phase, 0)
     local stackMode = parseBool(p.stack, true)
+    local before = captureUndoSnapshot()
     local ok, info = applyGermsGlitch(mode, strength, phase, stackMode)
     if not ok then return jsonResponse('{"ok":false,"error":' .. jsonEscape(info) .. '}', '400 Bad Request') end
-    return jsonResponse(string.format('{"ok":true,"mode":%s,"affected":%d,"stacked":%s}', jsonEscape(mode), tonumber(info) or 0, stackMode and 'true' or 'false'))
+    commitUndoSnapshot(before)
+    return jsonResponse(string.format('{"ok":true,"mode":%s,"affected":%d,"stacked":%s,"undoStamp":%d}', jsonEscape(mode), tonumber(info) or 0, stackMode and 'true' or 'false', state.undoStamp))
 end)
 
 PCSX.WebServer.Handlers['germs_loop'] = wrapHandler(function(req)
@@ -5367,7 +5466,7 @@ PCSX.WebServer.Handlers['germs_loop'] = wrapHandler(function(req)
     mode = mode or 'arch_wave'
     if not stackMode then gl.modes = {} end
     local strength = clamp(math.floor(parseNum(p.strength, 60)), 1, 100)
-    local speed = clamp(parseNum(p.speed, 1.2), 0.2, 5)
+    local speed = clamp(parseNum(p.speed, (gl.modes[mode] and gl.modes[mode].speed) or 1.2), 0.2, 5)
     gl.modes[mode] = { strength = strength, speed = speed, tick = (gl.modes[mode] and gl.modes[mode].tick) or 1 }
     gl.enabled = true
     local ok, err = applyGermsGlitch(mode, strength, gl.modes[mode].tick, true)

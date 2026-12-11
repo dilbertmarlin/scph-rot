@@ -383,7 +383,7 @@ const PROFILES = {
       },
     ],
     ramTargets: [
-      { id: 'germs_town', label: 'Buildings & Streets (3D)', desc: 'Directly bends every streaming Indenco building, room & street TMD mesh (100% crash-proof)' },
+      { id: 'germs_town', label: 'Buildings & Streets (3D)', desc: 'Bends active TMD meshes for buildings, rooms and streets in Indenco' },
       { id: 'germs_props', label: 'Cars, NPCs & Props (3D)', desc: 'Isolates and warps cars, NPCs, floating arrows, office CRT & furniture TMDs' },
       { id: 'germs_sky', label: '3D Sky Dome', desc: 'Directly folds and warps Germs\'s 144-quad 3D sky hemisphere overhead' },
       { id: 'safe', label: 'Upper Heap RAM (Safe)', desc: 'Safe upper-RAM scan with Undo & Auto-Rescue' },
@@ -545,7 +545,7 @@ const PROFILES = {
       { id: 'everything', label: 'Full VRAM', desc: 'Entire 1024x512 PS1 Video RAM', rect: { x: 0, y: 0, width: 1024, height: 512 } },
     ],
     ramTargets: [
-      { id: 'safe', label: '3D Scene Mesh', desc: 'Directly mutates House, Trees, Grass & Mountain vertices (100% crash-proof)' },
+      { id: 'safe', label: '3D Scene Mesh', desc: 'Bends the vertices of the house, trees, ground and mountains' },
     ],
     defaultRamTarget: 'safe',
     presets: [

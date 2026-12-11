@@ -1,0 +1,655 @@
+'use strict';
+window.Studio = (() => {
+  const {controls,topology,vary,clamp}=StudioCore;
+  const clone=structuredClone;
+  const game=()=>app.currentGame?.gameKey || 'ps1_bios';
+  const gameInfo=()=>({gameKey:game(),gameTitle:app.currentGame?.gameTitle || 'PS1'});
+  const needConnection=()=>{ if(!app.connected) throw Error('Start the 3D test scene or load a game first.'); };
+  const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const store=(key,v)=>{
+    try {localStorage.setItem('scph-rot.2.'+key,JSON.stringify(v));}
+    catch {notify('Browser preferences could not be saved.','warn');}
+  };
+  const read=(key,fallback)=>{
+    try {return JSON.parse(localStorage.getItem('scph-rot.2.'+key))??fallback;}
+    catch {return fallback;}
+  };
+  function el(tag,cls,text) {
+    const n=document.createElement(tag);
+    if(cls) n.className=cls;
+    if(text!=null) n.textContent=text;
+    return n;
+  }
+  const report=e=>notify(e.message || String(e),'err');
+  const run=f=>async e=>{
+    const b=e?.currentTarget;
+    if(b?.tagName==='BUTTON') b.disabled=true;
+    try {await f(e);} catch(err){report(err);}
+    finally {if(b?.tagName==='BUTTON') b.disabled=false;}
+  };
+  function button(text,fn,cls='') {
+    const b=el('button','btn btn-sm '+cls,text);
+    b.addEventListener('click',run(fn));
+    return b;
+  }
+  const click=(id,fn)=>$(id).addEventListener('click',run(fn));
+  const rangeIds=[...document.querySelectorAll('.studio input[type=range][id]')].map(n=>n.id)
+    .filter(id=>!['audioSeek','bandWidth','bandThresh','bandFreq','hwSpuSpeed','hwCdScratch','rectX','rectY','rectW','rectH'].includes(id));
+  const flags=['chkAutoOrbit','chkTr1LightPulse','chkDoaNeonLights','chkDoaArenaWave','chkGermsAcidFog','chkGermsGiantProps'];
+  const settings=['advRamStart','advRamEnd','waveZone','patchMode','patchSource','patchDest','ramArtSource'];
+  const profileBars={scene3d:'scene3dBar',tomb_raider_1:'tr1Bar',dead_or_alive:'doaBar',germs:'germsBar'};
+  const favorites=new Set(read('favorites',[]));
+  // A rack step can also move camera, geometry, FFT or other browser controls.
+  // Keep those values local and associate them with the same host undo entry.
+  const gestures=new Map();
+  function remember(s) {
+    const key=crypto.randomUUID();
+    gestures.set(key,s);
+    if(gestures.size>336) gestures.delete(gestures.keys().next().value);
+    return key;
+  }
+  function restoreGesture(key) {
+    if(!gestures.has(key)) return;
+    const s=gestures.get(key);
+    gestures.delete(key);
+    if(s.profile===app.profileId) setUI(s);
+  }
+  const defaults={undo:'U',reset:'R',warp:'B',expand:'F',png:'P',replay:'L',video:'V',record:'T',play:'Y',stop:'K'};
+  const names={undo:'Undo',reset:'Reset',warp:'Corrupt',expand:'Expand',png:'PNG',replay:'Replay clip',video:'Video',record:'Timeline rec',play:'Play timeline',stop:'Stop All'};
+  let keys={...defaults,...read('keys',{})};
+  let session='',workspace='studio',lastRack=null,lastLive=null,seed=0x1337beef,epoch=0;
+  let parent=null,children=[],chosen=-1,parentSource=null,busy=false;
+  function ranges() {
+    const out={};
+    const bar=profileBars[app.profileId];
+    if(bar) for(const n of $(bar).querySelectorAll('input[type=range]')) {
+      out[n.id]=[+n.min,+n.max,n.closest('.slider-group').querySelector('span').textContent];
+    }
+    return out;
+  }
+  function show(work,tab='main') {
+    workspace=work;
+    document.body.dataset.workspace=work;
+    const name=tab==='main'?work:tab;
+    for(const n of document.querySelectorAll('.side-workspace > section')) n.hidden=n.id!==name+'Workspace';
+    for(const b of document.querySelectorAll('button[data-workspace]')) b.setAttribute('aria-pressed',b.dataset.workspace===work);
+    for(const b of document.querySelectorAll('button[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===tab);
+    $('mainTool').textContent={studio:'Effects',performance:'Perform',lab:'Inspector'}[work];
+    if(document.querySelector('.studio').classList.contains('theater')) $('btnToggleTheater').click();
+    for(const d of document.querySelectorAll('.launcher-drawer')) d.classList.add('hidden');
+    if(name==='performance') {
+      PerformanceDeck.render();
+      if(app.connected) fetchRack().then(()=>PerformanceDeck.render()).catch(report);
+    }
+    if(name==='lab') window.LabStudio?.open?.();
+    if(name==='scenes'||name==='timeline') loadList(name==='scenes'?'scenes':'tracks').catch(report);
+    if(name==='timeline') Automation.draw();
+    if(name==='studio' && app.connected && app.circuitTabOpen) refreshCircuitStatus();
+    if(innerWidth<=900) document.querySelector('.side-workspace').scrollIntoView({block:'nearest'});
+  }
+  function decoratePreset(btn,p) {
+    const wrap=el('div','preset-tile');
+    const star=button('☆',()=>{
+      if(favorites.has(p.id)) favorites.delete(p.id); else favorites.add(p.id);
+      store('favorites',[...favorites]);sync();
+      notify(favorites.has(p.id)?'Pinned to Performance.':'Removed from favorites.');
+    },'pin-btn');
+    function sync() {
+      star.textContent=favorites.has(p.id)?'★':'☆';
+      star.title=(favorites.has(p.id)?'Unpin ':'Pin ')+p.name;
+      star.setAttribute('aria-label',star.title);
+      star.setAttribute('aria-pressed',favorites.has(p.id));
+    }
+    sync();
+    const hint=()=>{ $('presetHint').textContent=p.desc; };
+    btn.addEventListener('focus',hint);btn.addEventListener('pointerenter',hint);
+    wrap.append(btn,star);
+    return wrap;
+  }
+  function pinList() {
+    const source=app.profile?.presets || [];
+    const pins=source.filter(p=>favorites.has(p.id));
+    return pins.length?pins:source;
+  }
+  function renderKeys() {
+    $('shortcutGrid').replaceChildren();
+    for(const [action,label] of Object.entries(names)) {
+      const row=el('label','shortcut-row',label);
+      const entry=el('select');entry.setAttribute('aria-label',label+' shortcut');
+      for(const c of 'BCFGHIJKLMNOPRTUVY0123456789') entry.add(new Option(c,c));
+      entry.value=keys[action];
+      entry.onchange=()=>{
+        const other=Object.keys(keys).find(k=>keys[k]===entry.value);
+        if(other) keys[other]=keys[action];
+        keys[action]=entry.value;store('keys',keys);renderKeys();
+      };
+      row.append(entry);$('shortcutGrid').append(row);
+    }
+    for(const [action,id] of Object.entries({undo:'btnUndoGlitch',reset:'btnResetClean',warp:'btnWarpShapes',expand:'btnToggleTheater'})) {
+      const k=$(id).querySelector('.kbd');
+      if(k) k.textContent=keys[action];
+      $(id).title=names[action]+' ('+keys[action]+')';
+    }
+  }
+  function shortcut(e) {
+    if(e.shiftKey || e.isComposing || e.key.length!==1) return false;
+    const action=Object.keys(keys).find(k=>keys[k]===e.key.toUpperCase());
+    if(!action) return false;
+    e.preventDefault();
+    if(e.repeat) return true;
+    const buttons={undo:'btnUndoGlitch',reset:'btnResetClean',warp:'btnWarpShapes',expand:'btnToggleTheater',record:'trackRecord',play:'trackPlay',stop:'btnStopAll'};
+    if(buttons[action]) $(buttons[action]).click();
+    else run(()=>CaptureStudio[{png:'savePng',replay:'saveReplay',video:'toggleRecording'}[action]]())();
+    return true;
+  }
+  function onStatus(data) {
+    const next=(data.connected?game():'offline')+'|'+app.profileId;
+    if(next!==session || data.recovering || data.rescueCount>app.lastRescueCount) {
+      session=next;gestures.clear();++epoch;
+      Automation.stop();PerformanceDeck.clear();clearEvolution();
+      lastRack=null; lastLive=null;
+      if(data.connected && !data.recovering) fetchRack().then(()=>PerformanceDeck.render()).catch(report);
+      else PerformanceDeck.render();
+    }
+    if(Number.isFinite(data.seed)) seed=data.seed;
+    if(document.activeElement!==$('seedInput')) $('seedInput').value=seed;
+    if(!Automation.playing()) lastLive=data.lua?.live || null;
+    $('chkAutoRescue').checked=data.autoRescue;
+  }
+  function reflectRack(rack) {
+    if (!rack) return;
+    lastRack=clone(rack);
+    app.circuitModules=rack.modules||[];
+    app.circuitTr1Modes=rack.tr1Modes||[];
+    app.circuitDoaModes=rack.doaModes||[];
+    app.circuitGermsModes=rack.germsModes||[];
+    $('chkVideoLive').checked=!!rack.vramFxLoop?.enabled;
+    $('chkRamStream').checked=!!rack.ramFeedLoop?.enabled;
+    $('chkShapeLoop').checked=!!lastLive?.enabled || [rack.tr1Modes,rack.doaModes,rack.germsModes].some(l=>l?.length);
+    for(const p of app.profile?.presets||[]) {
+      const a=p.action;
+      const b=document.querySelector('#instantPresets [data-preset="'+p.id+'"]');
+      if(!b) continue;
+      const list=a.bends || [a];
+      b.classList.toggle('active', a.type.startsWith('circuit_gpu') ?
+        list.every(v=>rack.modules.some(m=>m.enabled!==false && m.kind==='gpu' && m.fx===v.fx))
+        : a.type==='ram_feed'? !!rack.ramFeedLoop?.enabled :
+          a.type==='vram_fx'?rack.vramFxLoop?.enabled && rack.vramFxLoop.mode===a.mode :
+          a.type==='ram_loop' && !!lastLive?.enabled);
+    }
+    renderCircuitRack();
+  }
+  async function fetchRack() {
+    const token=++epoch;
+    const data=await api('/api/rack');
+    if(token===epoch) {
+      seed=data.seed??seed;
+      reflectRack(data.rack);
+    }
+    return data.rack;
+  }
+
+
+  function snapshot() {
+    const collect=(ids,prop)=>Object.fromEntries(ids.map(id=>[id,$(id)[prop]]));
+    return {
+      rack:clone(lastRack || {modules:[]}),seed,profile:app.profileId,
+      values:Object.fromEntries(rangeIds.map(id=>[id,+$(id).value])),
+      flags:collect(flags,'checked'),settings:collect(settings,'value'),
+      cam:clone(app.cam),bands:clone(app.extAudio.bands),band:app.extAudio.selectedBand,
+      audio:app.extAudio.mode,trackName:app.extAudio.trackName,
+      target:clone(app.targetRect),kind:app.targetKind,
+      shape:app.shapeMode,shapeTarget:app.shapeTarget,fx:app.fxMode,
+      live:lastLive?.enabled?clone(lastLive):{enabled:false},imageFit:app.imgFit,
+    };
+  }
+  async function snap() {
+    needConnection();
+    const [data]=await Promise.all([api('/api/status'),fetchRack()]);
+    lastLive=data.lua?.live||null;
+    return snapshot();
+  }
+  function setUI(s) {
+    for(const id of rangeIds) if(s.values[id]!=null) $(id).value=s.values[id];
+    for(const id of flags) $(id).checked=!!s.flags[id];
+    for(const id of settings) if(s.settings[id]!=null) $(id).value=s.settings[id];
+    Object.assign(app.cam,s.cam);
+    for(const group of ['tr1','doa','germs']) {
+      for(const k of Object.keys(app[group])) {
+        const id=group+k[0].toUpperCase()+k.slice(1);
+        const check='chk'+id[0].toUpperCase()+id.slice(1);
+        if(s.values[id]!=null) app[group][k]=s.values[id];
+        if(s.flags[check]!=null) app[group][k]=+s.flags[check];
+      }
+    }
+    app.cam.vertJitter=+s.values.s3dJitter;app.cam.uvWarp=+s.values.s3dUv;
+    app.cam.colorTint=+s.values.s3dTint;app.cam.autoOrbit=+s.flags.chkAutoOrbit;
+    app.extAudio.bands=clone(s.bands);app.extAudio.selectedBand=s.band;
+    $('audioVol').dispatchEvent(new Event('input'));
+    syncFftBandControls();
+    app.shapeTarget=s.shapeTarget;setShapeChip(s.shape);setFxChip(s.fx);
+    app.imgFit=s.imageFit;
+    document.querySelectorAll('#imgFitPills .mini-pill').forEach(n=>n.classList.toggle('active',n.dataset.fit===s.imageFit));
+    document.querySelectorAll('#shapeTargetPills button').forEach(n=>n.classList.toggle('active',n.dataset.ramtarget===s.shapeTarget));
+    if(!same(app.targetRect,s.target) || app.targetKind!==s.kind) {
+      const r=s.target;
+      setTargetRect(r.x,r.y,r.width,r.height,s.kind,true);
+    }
+    syncSliderLabels();
+    sendCamToPs1();sendTr1SlidersToPs1();sendDoaSlidersToPs1();sendGermsSlidersToPs1();
+  }
+  async function apply(s,{history=true,force=false,reseed=false}={}) {
+    needConnection();
+    if(s.profile!==app.profileId) throw Error('The active game profile changed. Recall a matching scene first.');
+    ++epoch;
+    const rebuild=force || !lastRack || topology(lastRack)!==topology(s.rack);
+    const gestureOnly=!rebuild && same(lastRack,s.rack);
+    if(!gestureOnly || history) {
+      const data=await api(rebuild?'/api/rack':'/api/rack/controls',{
+        rack:s.rack,replace:true,history,gestureOnly,gesture:history?remember(snapshot()):undefined,
+        ...(rebuild && reseed?{seed:s.seed}:{})
+      });
+      reflectRack(data.rack || StudioCore.liveIds(s.rack,lastRack));
+    }
+    if(reseed && !rebuild) await api('/api/seed',{seed:s.seed});
+    if(reseed) seed=s.seed;
+    if(s.live?.enabled && (force || !same(lastLive,s.live))) {
+      await api('/api/ram/live',{...s.live,target:'custom',start:s.live.startAddr,end:s.live.endAddr});
+    } else if(lastLive?.enabled && !s.live?.enabled) await api('/api/ram/live',{enabled:false});
+    lastLive=clone(s.live);
+    $('chkShapeLoop').checked=!!lastLive?.enabled || [s.rack.tr1Modes,s.rack.doaModes,s.rack.germsModes].some(l=>l?.length);
+    setUI(s);
+    PerformanceDeck.sync();
+  }
+  function onAction(url,body,res) {
+    if(url==='/api/seed') seed=body.seed;
+    if(res.live) lastLive=res.live;
+    if(url==='/api/preset/run' && body.stack===false && !res.live) lastLive=null;
+    if(['/api/stop-all','/api/reset-clean','/api/rewind','/api/savestates/load'].includes(url)) lastLive=null;
+    if(url==='/api/rack' || url==='/api/rack/controls') {
+      if(res.rack) lastRack=clone(res.rack);
+      return;
+    }
+    if(Automation.playing()) return;
+    Automation.action(url,body,res);
+    if(/^\/api\/(circuit\/(.+\/add|mod\/(remove|update)|recipes\/apply|clear|hw)|preset\/run|stop-all|reset-clean|rewind|undo|ram\/live|vram\/(glitch|ram-feed)|savestates\/load)$/.test(url) && app.connected) {
+      fetchRack().then(()=>{PerformanceDeck.sync();Automation.sample();}).catch(report);
+    }
+  }
+  function trackInput(e) {
+    if(!lastRack || !e.target.matches('#circuitRackList input[type=range]')) return;
+    const d=e.target.dataset;
+    const m=lastRack.modules.find(m=>m.id===Number(d.rackId)) ||
+      lastRack.tr1Modes?.find(m=>m.mode===d.rackTr1) ||
+      lastRack.doaModes?.find(m=>m.mode===d.rackDoa) ||
+      lastRack.germsModes?.find(m=>m.mode===d.rackGerms);
+    if(m) m[d.param||'strength']=+e.target.value;
+  }
+  function match(data) {
+    needConnection();
+    if(game()!==data.gameKey) throw Error('Load '+data.gameTitle+' first.');
+  }
+  async function saveScene() {
+    if(Automation.playing()) throw Error('Stop timeline playback before saving a scene.');
+    const start=await snap();
+    const name=$('sceneName').value.trim() || 'Scene '+new Date().toLocaleTimeString();
+    const data={name,start,...gameInfo()};
+    if($('chkImageLive').checked && app.pinnedImage) {
+      const {pixels,name,...rect}=app.pinnedImage;
+      const bytes=new Uint8Array(pixels.buffer);
+      let raw='';
+      for(let i=0;i<bytes.length;i+=16384) raw+=String.fromCharCode(...bytes.subarray(i,i+16384));
+      data.overlay=btoa(raw);data.imageName=name;data.overlayRect=rect;
+    }
+    const {entry}=await api('/api/savestates/save',{name});
+    const result=await api('/api/studio/scenes',{...data,bookmark:entry.id});
+    $('sceneName').value='';
+    renderList('scenes',result.items);
+    notify('Saved scene “'+name+'” and its bookmark.');
+  }
+  async function recall(data) {
+    Automation.stop();
+    notify('Restoring '+data.name+'…','warn');
+    await api('/api/savestates/load',{id:data.bookmark});
+    $('chkImageLive').checked=false;
+    await pollStatus();match(data);
+    await apply(data.start,{force:true,reseed:true,history:false});
+    if(data.overlay) {
+      const bytes=Uint8Array.from(atob(data.overlay),c=>c.charCodeAt(0));
+      const rect=data.overlayRect || data.start.target;
+      if(bytes.length!==rect.width*rect.height*2) throw Error('The saved image has an invalid size.');
+      app.imgBuffer=new Uint16Array(bytes.buffer);app.imgName=data.imageName;
+      await pushImageToPs1(true,rect,true);
+      // Rebuild the editor from the saved PS1 texture so future edits
+      // cannot accidentally reapply the previous session's image.
+      const canvas=$('imagePreview');
+      canvas.width=rect.width;canvas.height=rect.height;
+      const ctx=canvas.getContext('2d'), frame=ctx.createImageData(canvas.width,canvas.height);
+      app.imgBuffer.forEach((word,i)=>{
+        frame.data[4*i]=(word&31)<<3;
+        frame.data[4*i+1]=((word>>5)&31)<<3;
+        frame.data[4*i+2]=((word>>10)&31)<<3;
+        frame.data[4*i+3]=255;
+      });
+      ctx.putImageData(frame,0,0);
+      app.imgSource=canvas.cloneNode();
+      app.imgSource.getContext('2d').drawImage(canvas,0,0);
+      $('chkImageLive').checked=true;
+    }
+    const needAudio=data.start.audio!=='off' && (data.start.audio!==app.extAudio.mode || data.start.trackName!==app.extAudio.trackName);
+    notify('Restored '+data.name+(needAudio?' · Reconnect the original audio source in Patchbay.':''),needAudio?'warn':'ok');
+  }
+  async function loadList(type) {renderList(type,(await api('/api/studio/'+type)).items);}
+  function renderList(type,items) {
+    const scene=type==='scenes',target=$(type+'List');
+    target.replaceChildren();
+    if(!items.length) target.append(el('p','studio-note',scene?'Your saved scenes will appear here.':'Your saved timelines will appear here.'));
+    for(const entry of items) {
+      const row=el('div','library-line');
+      if(scene) {
+        const img=el('img','scene-thumb');
+        img.src='/api/savestates/thumb/'+entry.bookmark+'.png'; img.alt='';
+        img.onerror=()=>img.replaceWith(Previews.preset({id:'fallback',name:'Preview'}));
+        row.append(img);
+      }
+      const info=el('div','lib-text');
+      info.append(el('strong',null,entry.name),el('small',null,entry.gameTitle));
+      const actions=el('div','studio-row');
+      const url='/api/studio/'+type+'/'+entry.id;
+      const get=async()=>(await api(url)).data;
+      if(scene) {
+        actions.append(button('Recall',async()=>recall(await get()),'btn-outline-teal'));
+        for(const letter of ['A','B']) {
+          const b=button('→ '+letter,async()=>{
+            const s=await get();match(s);PerformanceDeck.capture(letter,s.start);
+            notify(entry.name+' assigned to morph '+letter+'.');
+          });
+          b.title='Use the effects and sliders for morph '+letter+' without loading gameplay';
+          actions.append(b);
+        }
+      } else {
+        info.append(el('small',null,(entry.duration/1000).toFixed(1)+' s · '+entry.count+' events'));
+        actions.append(button('Load',async()=>Automation.load(await get())));
+      }
+      const del=button('×',async()=>{
+        if(!confirm('Remove “'+entry.name+'” from this library?'+(scene?' The original bookmark will remain.':''))) return;
+        renderList(type,(await api(url,null,'DELETE')).items);
+      },'btn-ghost');
+      del.title='Remove '+entry.name;
+      actions.append(del);info.append(actions);row.append(info);target.append(row);
+    }
+  }
+
+
+  const Automation=(()=>{
+    let recording=false,playing=false,take=null,startAt=0,timer,previous=null,position=0,generation=0;
+    const elapsed=()=>clamp(Math.round(performance.now()-startAt),0,600000);
+    const clock=ms=>(ms/1000).toFixed(2)+' s';
+    function draw() {
+      $('trackRecord').textContent=recording?'■ Finish':'● Record';
+      $('trackPlay').textContent=playing?'■ Stop':'▶ Play';
+      $('timelineLight').className=recording?'armed':playing?'playing':'';
+      $('trackStats').textContent=(recording?'Recording':playing?'Playing':'Ready')+' · '+clock(position)+' / '+clock(take?.duration||0)+' · '+(take?.events.length||0)+' events';
+      $('trackSave').disabled=recording||playing||!take;
+      const canvas=$('trackView'),ctx=canvas.getContext('2d');
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle='#242f49';
+      for(let i=0;i<32;i++) ctx.fillRect(20*i,0,1,128);
+      if(!take) return;
+      const scale=638/Math.max(1,take.duration);
+      for(const ev of take.events) {
+        const x=Math.floor(ev.t*scale);
+        ctx.fillStyle=ev.type!=='state'?'#ffbe2e':ev.data.rack?'#c395ff':'#2ad6ca';
+        ctx.fillRect(x,ev.type!=='state'?90:ev.data.rack?48:6,3,32);
+      }
+      ctx.fillStyle='#fff';ctx.fillRect(position*scale,0,2,128);
+    }
+    function push(type,data) {
+      if(!recording) return;
+      if(take.events.length>=17999) { stop();notify('Timeline reached its event limit. Save this take.','warn');return; }
+      take.events.push({type,t:elapsed(),data:clone(data)});
+    }
+    function sample() {
+      if(!recording) return;
+      const now=snapshot(),delta=StudioCore.diff(previous,now);
+      if(delta!==undefined) push('state',delta);
+      previous=now;
+    }
+    function action(url,body,res) {
+      if(!recording) return;
+      if(url==='/api/ram/blast') push('blast',body);
+      if(url==='/api/vram/glitch' && body.continuous===undefined) push('pulse',body);
+      if(url==='/api/vram/ram-feed' && body.continuous===undefined) push('paint',body);
+      if(url==='/api/preset/run' && !res.liveKind) push('preset',{presetId:body.presetId,stack:body.stack});
+      if(url==='/api/seed') push('seed',{seed:body.seed});
+    }
+    function stop() {
+      if(recording) {
+        recording=false;
+        take.duration=Math.max(elapsed(),1);
+        position=take.duration;
+      }
+      generation++;playing=false;clearInterval(timer);draw();
+    }
+    async function record() {
+      if(recording) {sample();stop();return;}
+      if(playing) stop();
+      const start=await snap();
+      take={...gameInfo(),start,duration:1,events:[]};
+      previous=start;position=0;recording=true;startAt=performance.now();
+      $('trackName').value='';
+      timer=setInterval(()=>{
+        sample();
+        position=take.duration=Math.max(1,elapsed());
+        if(position>=600000) stop();
+        else draw();
+      },40);
+      draw();notify('Recording controls. Switch panels and perform, then press '+keys.record+' to finish.');
+    }
+    async function play() {
+      if(playing) {stop();return;}
+      if(recording) {sample();stop();}
+      if(!take) throw Error('Record or load a timeline first.');
+      match(take);
+      const token=++generation;
+      playing=true;position=0;draw();
+      const valid=()=>token===generation && playing;
+      const actions={blast:'/api/ram/blast',pulse:'/api/vram/glitch',paint:'/api/vram/ram-feed',preset:'/api/preset/run',seed:'/api/seed'};
+      try {
+        do {
+          let state=clone(take.start);
+          await apply(state,{force:true,reseed:true,history:position===0});
+          if(!valid()) return;
+          let index=0;
+          startAt=performance.now();
+          while(valid()) {
+            position=Math.min(elapsed(),take.duration);
+            let changed=false,resetSeed=false;
+            while(index<take.events.length && take.events[index].t<=position && valid()) {
+              const e=take.events[index++];
+              if(e.type==='state') {
+                state=StudioCore.applyDelta(state,e.data);
+                resetSeed ||= !!e.data.seed;
+                changed=true;
+              } else {
+                if(changed) await apply(state,{history:false,reseed:resetSeed});
+                if(!valid()) return;
+                changed=resetSeed=false;
+                await api(actions[e.type],e.data);
+              }
+            }
+            if(changed && valid()) await apply(state,{history:false,reseed:resetSeed});
+            draw();
+            if(position>=take.duration) break;
+            await new Promise(resolve=>requestAnimationFrame(resolve));
+          }
+        } while(valid() && $('loopTake').checked);
+      } finally {
+        if(valid()) {stop();if(app.connected) await fetchRack();}
+      }
+    }
+    async function save() {
+      if(!take || recording || playing) return;
+      const r=await api('/api/studio/tracks',{...take,name:$('trackName').value});
+      renderList('tracks',r.items);notify('Saved '+r.entry.name+'.');
+    }
+    function load(data) {
+      stop();position=0;take=data;$('trackName').value=data.name;
+      draw();notify('Loaded '+data.name+' · press Play to perform it.');
+    }
+    function init() {
+      $('timelineWorkspace').innerHTML=`
+        <div class="panel-heading"><h2>Glitch Timeline</h2><label class="rescue-pill"><input id="loopTake" type="checkbox"> Loop</label></div>
+        <p class="studio-note">Record up to 10 minutes of moves, rack edits and effect triggers. Switch workspaces while recording. Playback starts from the current game position.</p>
+        <div class="studio-row"><button class="btn btn-danger-outline" id="trackRecord">● Record</button><button class="btn btn-teal" id="trackPlay">▶ Play</button><output id="trackStats"></output></div>
+        <canvas width="640" height="128" id="trackView" aria-label="Timeline events"></canvas>
+        <div class="studio-row track-labels"><span>Sliders & camera</span><span>Rack</span><span>Triggers</span></div>
+        <div class="studio-row"><input id="trackName" maxlength="64" type="text" placeholder="Name this take" aria-label="Take name"><button class="btn" id="trackSave">Save take</button></div>
+        <h3>Saved timelines</h3><div id="tracksList"></div>`;
+      click('trackRecord',record);
+      // Playback is long-lived. Keep its transport available as a stop button.
+      $('trackPlay').addEventListener('click',()=>play().catch(report));
+      click('trackSave',save);draw();
+      for(const id of ['btnStopAll','btnResetClean','btnUndoGlitch','btnRewind','btnRestart','btnLaunch3D']) {
+        $(id).addEventListener('click',()=>{if(playing || id==='btnLaunch3D') stop();},true);
+      }
+    }
+    return {init,draw,stop,action,sample,load,playing:()=>playing};
+  })();
+
+
+  const getSeed=id=>{
+    const n=$(id).valueAsNumber;
+    if(!Number.isInteger(n)||n<0||n>4294967295) throw Error('Enter a seed from 0 to 4294967295.');
+    return n;
+  };
+  function clearEvolution() {
+    parent=parentSource=null;children=[];chosen=-1;
+    $('offspring').replaceChildren();$('lockFields').replaceChildren();
+    $('mutate').disabled=$('restoreParent').disabled=$('nextGen').disabled=true;
+    $('parentInfo').textContent='Capture the current settings to begin.';
+  }
+  function setParent(s) {
+    const params=controls(s,ranges());
+    if(!params.length) throw Error('Stack an effect in Circuit Lab or enable a live texture effect first.');
+    parent=s;
+    parentSource=el('canvas'); parentSource.width=256;parentSource.height=160;
+    parentSource.getContext('2d').drawImage(screenCanvas,0,0,256,160);
+    const before=new Set([...$('lockFields').querySelectorAll('input:checked')].map(n=>n.value));
+    $('lockFields').replaceChildren();
+    for(const param of params) {
+      const label=el('label','lock-field');
+      const box=el('input');box.type='checkbox';box.value=param.path.join('.');
+      box.checked=before.has(box.value);
+      label.append(box,document.createTextNode(param.label));$('lockFields').append(label);
+    }
+    $('mutate').disabled=$('restoreParent').disabled=false;
+    $('parentInfo').textContent=params.length+' parameters · adjustments apply on selection.';
+    generate();
+  }
+  function generate() {
+    const opts=controls(parent,ranges()).filter((p,i)=>!$('lockFields').children[i].firstChild.checked);
+    if(!opts.length) throw Error('Unlock at least one control to generate variations.');
+    children=vary(parent,opts,getSeed('variationSeed'),+$('variationAmount').value);
+    chosen=-1;$('nextGen').disabled=true;
+    const area=$('offspring');area.replaceChildren();
+    children.forEach((s,i)=>{
+      const b=button('',async()=>{
+        if(busy) return;
+        busy=true;
+        try {
+          await apply(s,{reseed:true});
+          chosen=i;$('nextGen').disabled=false;
+          for(const tile of area.children) tile.setAttribute('aria-pressed',tile===b);
+          setTimeout(()=>{
+            if(chosen===i && b.isConnected && screenCanvas.classList.contains('loaded')) {
+              b.querySelector('canvas').getContext('2d').drawImage(screenCanvas,0,0,128,80);
+              b.querySelector('span').textContent='Live '+(i+1);
+            }
+          },200);
+          notify('Variation '+(i+1)+' active · seed '+s.seed+'.');
+        } finally {busy=false;}
+      },'variation');
+      b.title=opts.map(p=>p.label+' '+p.path.reduce((o,k)=>o[k],s)).join('\n');
+      b.append(Previews.study('variation',s.seed,+$('variationAmount').value/100,parentSource),el('span',null,'Try '+(i+1)));
+      area.append(b);
+    });
+  }
+  function initEvolution() {
+    $('evolveWorkspace').innerHTML=`
+      <div class="panel-heading"><h2>Glitch Evolution</h2><button id="freezeParent" class="btn btn-teal">Capture parent</button></div>
+      <p class="studio-note">Keep the settings you like, then audition nine variations on the live game. Thumbnails are illustrative until you try a variation.</p>
+      <div class="studio-row"><label for="variationAmount">Mutation</label><input id="variationAmount" type="range" min="1" max="100" value="32"><output id="amountLabel">32%</output></div>
+      <div class="studio-row"><label for="variationSeed">Seed</label><input type="number" min="0" max="4294967295" id="variationSeed" value="1994"><button class="btn btn-sm" id="randomSeed">Shuffle</button><button class="btn btn-sm btn-outline-teal" id="mutate">Generate 9</button></div>
+      <details><summary>Lock parameters</summary><div id="lockFields"></div></details>
+      <p class="studio-note" id="parentInfo"></p>
+      <div id="offspring"></div>
+      <div class="studio-row"><button class="btn btn-sm" id="restoreParent">Restore parent</button><button class="btn btn-sm" id="nextGen">Evolve selected</button><button class="btn btn-sm" id="toScenes">Scenes →</button></div>
+      <h3>Emulator randomness</h3>
+      <div class="studio-row"><label for="seedInput">Effect seed</label><input id="seedInput" type="number" min="0" max="4294967295"><button class="btn btn-sm" id="setSeed">Set seed</button></div>
+      <p class="studio-note">Reset the random sequence in the host and Lua. Gameplay and frame timing also affect the result.</p>`;
+    clearEvolution();
+    $('variationAmount').oninput=()=>{$('amountLabel').textContent=$('variationAmount').value+'%';};
+    click('freezeParent',async()=>setParent(await snap()));
+    click('restoreParent',()=>apply(parent,{reseed:true}));
+    click('mutate',generate);
+    click('nextGen',()=>{
+      if(chosen<0) throw Error('Try a variation first.');
+      $('variationSeed').value=children[chosen].seed;
+      setParent(children[chosen]);
+    });
+    click('randomSeed',()=>{$('variationSeed').value=freshSeed();if(parent) generate();});
+    click('setSeed',async()=>{
+      needConnection();await api('/api/seed',{seed:getSeed('seedInput')});notify('Effect seed set to '+seed+'.');
+    });
+    click('toScenes',()=>show(workspace,'scenes'));
+  }
+
+
+  function start() {
+    Previews.paint();
+    for(const b of document.querySelectorAll('button[data-workspace]')) b.onclick=()=>show(b.dataset.workspace);
+    for(const b of document.querySelectorAll('button[data-tool]')) b.onclick=()=>show(workspace,b.dataset.tool);
+    $('startDemo').onclick=()=>$('btnLaunch3D').click();
+    $('startLibrary').onclick=()=>$('btnOpenLauncher').click();
+    $('togglePresets').onclick=()=>{
+      const hidden=$('instantPresets').hidden=!$('instantPresets').hidden;
+      $('presetHint').hidden=hidden;
+      $('togglePresets').textContent=hidden?'+':'−';
+      $('togglePresets').setAttribute('aria-expanded',!hidden);
+      $('togglePresets').setAttribute('aria-label',(hidden?'Expand':'Collapse')+' instant effects');
+    };
+    document.querySelectorAll('.deck-card .tab').forEach(b=>b.addEventListener('click',()=>{
+      if(b.dataset.tab==='circuit') $('studioWorkspace').scrollTop=$('instantPresets').closest('.card').offsetHeight+10;
+    }));
+    $('scenesWorkspace').innerHTML=`
+      <h2>Scenes</h2>
+      <p class="studio-note">Save a game bookmark with your current rack, sliders, camera, FFT bands, texture target and effect seed. Local songs and microphones need to be reconnected.</p>
+      <div class="studio-row"><input type="text" id="sceneName" maxlength="64" placeholder="Name this scene" aria-label="Scene name"><button class="btn btn-teal" id="saveScene">Save scene</button></div>
+      <h3>Scene library</h3>
+      <p class="studio-note">Recall loads gameplay. Send settings to A or B to morph in Performance without jumping back.</p>
+      <div id="scenesList"></div>`;
+    click('saveScene',saveScene);
+    $('sceneName').onkeydown=e=>{if(e.key==='Enter') $('saveScene').click();};
+    click('resetKeys',()=>{keys={...defaults};store('keys',keys);renderKeys();});
+    renderKeys();initEvolution();Automation.init();
+    document.addEventListener('input',trackInput);
+    let beforeSlider;
+    function rememberStart(e) {
+      if (app.connected && e.target.matches('.scene3d-bar input') && !e.repeat) beforeSlider=snapshot();
+    }
+    document.addEventListener('pointerdown',rememberStart,true);
+    document.addEventListener('keydown',rememberStart,true);
+    document.addEventListener('change',e=>{
+      if (!beforeSlider || !app.connected || !e.target.matches('.scene3d-bar input')) return;
+      api('/api/rack/controls',{history:true,gestureOnly:true,gesture:remember(beforeSlider)}).catch(report);
+      beforeSlider=null;
+    });
+    window.CaptureStudio.init();window.LabStudio.init();window.PerformanceDeck.init();
+    init();
+  }
+  return {start,decoratePreset,shortcut,pinList,onStatus,onAction,reflectRack,fetchRack,snap,snapshot,ranges,apply,show,restoreGesture};
+
+})();
+Studio.start();

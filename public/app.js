@@ -158,6 +158,7 @@ async function api(url, body = null, method = null) {
   const res = await fetch(url, opts);
   const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
   if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
+  if (opts.method !== 'GET') window.Studio?.onAction(url, body, data);
   return data;
 }
 
@@ -221,6 +222,7 @@ function renderRawPs1Frame(arrayBuf) {
     $('screenPlaceholder').classList.add('hidden');
   }
   app.wsFrames++;
+  window.CaptureStudio?.onFrame?.();
 }
 
 function connectVideoWebSocket() {
@@ -546,13 +548,15 @@ const TARGET_LABELS = {
 function applyProfileToUI(profile) {
   if (!profile) return;
   const sig = JSON.stringify({
+    game: app.currentGame?.gameKey,
     id: profile.id,
     badge: profile.badge,
     vt: (profile.vramTargets || []).map((t) => [t.id, t.label, t.rect, t.secondary]),
     rt: (profile.ramTargets || []).map((r) => [r.id, r.label]),
     pr: (profile.presets || []).map((p) => p.id),
   });
-  const profileChanged = profile.id !== app.profileId;
+  const profileChanged = profile.id !== app.profileId || app.profileGame !== app.currentGame?.gameKey;
+  app.profileGame=app.currentGame?.gameKey;
   app.profile = profile;
   if (sig === app.profileSig) return;
   app.profileSig = sig;
@@ -586,7 +590,7 @@ function applyProfileToUI(profile) {
   const ramPillsEl = $('shapeTargetPills');
   ramPillsEl.innerHTML = '';
   const ramTargets = profile.ramTargets || [];
-  if (profileChanged || !ramTargets.some((r) => r.id === app.shapeTarget)) {
+  if (profileChanged || (app.shapeTarget !== 'custom' && !ramTargets.some((r) => r.id === app.shapeTarget))) {
     app.shapeTarget = profile.defaultRamTarget || (ramTargets[0] ? ramTargets[0].id : 'safe');
   }
   for (const rt of ramTargets) {
@@ -623,17 +627,18 @@ function applyProfileToUI(profile) {
     const ds = document.createElement('span');
     ds.className = 'preset-desc';
     ds.textContent = p.desc;
+    btn.appendChild(Previews.preset(p));
     btn.appendChild(nm);
     btn.appendChild(ds);
     btn.addEventListener('click', () => runInstantPreset(p.id));
-    presetsEl.appendChild(btn);
+    presetsEl.appendChild(Studio.decoratePreset(btn, p));
   }
 
   // Select default target when switching games/profiles, or refresh rect coords if same target updated!
   if (profileChanged && profile.defaultTarget && app.smartRegions[profile.defaultTarget]) {
     selectNamedTarget(profile.defaultTarget);
     if (profile.id === 'tomb_raider_1') {
-      notify('Tomb Raider Profile loaded — exact VRAM pages, real CLUT palettes & crash-proof 3D presets ready!');
+      notify('Tomb Raider profile loaded with VRAM pages, CLUT palettes and 3D presets.');
     } else if (profile.id === 'dead_or_alive') {
       notify('Dead or Alive Profile loaded — exact 512x480 VRAM pages, fighter/skeleton 3D sliders & arena presets ready!');
     }
@@ -645,7 +650,7 @@ function applyProfileToUI(profile) {
   }
 }
 
-function setTargetRect(x, y, w, h, kind = null) {
+function setTargetRect(x, y, w, h, kind = null, silent = false) {
   const cx = Math.max(0, Math.min(VRAM_W - 1, Math.round(x)));
   const cy = Math.max(0, Math.min(VRAM_H - 1, Math.round(y)));
   const cw = Math.max(1, Math.min(VRAM_W - cx, Math.round(w)));
@@ -669,6 +674,7 @@ function setTargetRect(x, y, w, h, kind = null) {
   $('activeTargetBadge').textContent = `Targeting: ${TARGET_LABELS[app.targetKind] || 'Custom'}`;
   drawVramOverlay();
 
+  if (silent) return;
   if (app.imgSource) renderImagePreview();
   if ($('chkImageLive').checked) pushImageLiveDebounced();
   if ($('chkVideoLive').checked) syncVideoFxLive();
@@ -783,9 +789,12 @@ let draggingVram = false;
 let dragStart = { x: 0, y: 0 };
 function pointerToVram(e) {
   const r = vramOverlay.getBoundingClientRect();
+  const scale = Math.min(r.width / VRAM_W, r.height / VRAM_H);
+  const left = r.left + (r.width - VRAM_W * scale) / 2;
+  const top = r.top + (r.height - VRAM_H * scale) / 2;
   return {
-    x: Math.max(0, Math.min(VRAM_W - 1, Math.floor(((e.clientX - r.left) / r.width) * VRAM_W))),
-    y: Math.max(0, Math.min(VRAM_H - 1, Math.floor(((e.clientY - r.top) / r.height) * VRAM_H))),
+    x: Math.max(0, Math.min(VRAM_W - 1, Math.floor((e.clientX - left) / scale))),
+    y: Math.max(0, Math.min(VRAM_H - 1, Math.floor((e.clientY - top) / scale))),
   };
 }
 vramOverlay.addEventListener('mousedown', (e) => {
@@ -829,8 +838,7 @@ const syncVideoFxLive = debounce(async () => {
 
 function getShapePayload() {
   const s = Number($('shapeStrength').value);
-  // Retail PS1 games stay much more playable with gentler byte counts (3..180 bytes) while our crash-proof 3D Scene handles heavier vertex warps
-  const maxBytes = app.scene3dActive ? 180 : 180;
+  const maxBytes = 180;
   const minBytes = app.scene3dActive ? 6 : 3;
   const intensity = Math.max(minBytes, Math.round(Math.pow(s / 100, 1.85) * maxBytes));
   const step = Math.max(2, Math.round((s / 100) * (app.scene3dActive ? 70 : 38)));
@@ -844,8 +852,9 @@ function getShapePayload() {
     skipZero: true,
   };
   if (app.shapeTarget === 'custom') {
-    payload.start = parseInt($('advRamStart').value, 16) || 0x0A0000;
-    payload.end = parseInt($('advRamEnd').value, 16) || 0x1EFFFF;
+    payload.start = parseInt($('advRamStart').value, 16);
+    payload.end = parseInt($('advRamEnd').value, 16);
+    if (!Number.isFinite(payload.start) || !Number.isFinite(payload.end) || payload.start < 0 || payload.end > 0x1fffff || payload.start >= payload.end) throw Error('Invalid RAM range');
   }
   return payload;
 }
@@ -855,11 +864,11 @@ async function warpShapesOnce() {
     const r = await api('/api/ram/blast', getShapePayload());
     if (r.surgical3d) {
       const eng = r.engineName || '3D Engine';
-      notify(`Applied crash-proof 3D warp across ${r.affected || r.mutated} ${eng} vertices/meshes! Press R to reset clean.`);
+      notify(`Warped ${r.affected || r.mutated} ${eng} vertices/meshes. Use Reset to Clean to restore.`);
     } else {
       notify(app.scene3dActive
-        ? `Warped ${r.mutated} live 3D scene vertices! Press Z to undo or R to reset clean.`
-        : `Warped ${r.mutated} active PS1 memory bytes! Press Z to undo or R to reset clean.`);
+        ? `Warped ${r.mutated} live 3D scene vertices! Use Undo or Reset to Clean.`
+        : `Warped ${r.mutated} active PS1 memory bytes! Use Undo or Reset to Clean.`);
     }
     pollStatus();
   } catch (e) { notify(`Shape warp failed: ${e.message}`, 'err'); }
@@ -872,7 +881,7 @@ const syncShapeLoop = debounce(async () => {
     const everyN = app.scene3dActive ? 4 : 6;
     const strobeFrames = app.scene3dActive ? 120 : 90;
     await api('/api/ram/live', { ...getShapePayload(), enabled: on, everyN, strobeFrames });
-    notify(on ? '60 FPS Auto-Warp Loop running! (Auto-Rescue & Undo Z ready)' : 'Auto-Warp Loop stopped.');
+    notify(on ? '60 FPS Auto-Warp Loop running! (Auto-Rescue & Undo ready)' : 'Auto-Warp Loop stopped.');
   } catch (e) { notify(e.message, 'err'); }
 }, 80);
 
@@ -1002,16 +1011,24 @@ function renderImagePreview() {
   app.imgBuffer = u16;
 }
 
-async function pushImageToPs1(keepLive) {
-  if (!app.connected) return;
+async function pushImageToPs1(keepLive, rect = app.targetRect, propagate = false) {
+  if (!app.connected) {
+    if (propagate) throw Error('The emulator disconnected while restoring the image.');
+    return;
+  }
   if (!app.imgBuffer) renderImagePreview();
-  const { x, y, width, height } = app.targetRect;
+  const { x, y, width, height } = rect;
+  const pixels = app.imgBuffer, name = app.imgName;
   const url = `/api/vram/inject?x=${x}&y=${y}&width=${width}&height=${height}&pin=${keepLive ? 1 : 0}&name=LiveImage`;
   try {
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: app.imgBuffer.buffer });
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pixels.buffer });
     const data = await res.json();
     if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  } catch (e) { notify(`Image update failed: ${e.message}`, 'err'); }
+    app.pinnedImage = keepLive ? {x, y, width, height, pixels, name} : null;
+  } catch (e) {
+    if (propagate) throw e;
+    notify(`Image update failed: ${e.message}`, 'err');
+  }
 }
 
 const pushImageLiveDebounced = debounce(() => {
@@ -1063,19 +1080,28 @@ async function runInstantPreset(presetId) {
 
   try {
     const r = await api('/api/preset/run', { presetId, stack });
-    if (r.targetId && app.smartRegions[r.targetId]) {
-      selectNamedTarget(r.targetId);
+    const rect = r.rect || app.smartRegions[r.targetId];
+    if (r.targetId && rect) {
+      // The host already started this preset. A normal target change would
+      // immediately replace it with the previously selected video effect.
+      setTargetRect(rect.x, rect.y, rect.width, rect.height, r.targetId, true);
     }
-    if (r.liveKind === 'vram_fx') $('chkVideoLive').checked = true;
+    if (r.liveKind === 'vram_fx') {
+      $('chkVideoLive').checked = true;
+      setFxChip(r.preset.action.mode || 'bitshift');
+      $('fxIntensity').value = r.preset.action.amount ?? 80;
+      $('fxColor').value = r.preset.action.shift ?? 2;
+      syncSliderLabels();
+    }
     if (r.liveKind === 'ram_loop' || r.liveKind === 'tr1_loop' || r.liveKind === 'doa_loop' || r.liveKind === 'germs_loop') $('chkShapeLoop').checked = true;
     if (r.liveKind === 'ram_feed') $('chkRamStream').checked = true;
     if (r.liveKind === 'circuit_gpu' || r.liveKind === 'doa_loop' || r.liveKind === 'tr1_loop' || r.liveKind === 'germs_loop') refreshCircuitStatus();
 
     const p = r.preset || {};
-    notify(`${stack ? 'Stacked: ' : ''}${p.name || 'Preset'} — ${p.desc || 'Press Z to undo or R to reset clean.'}`);
+    notify(`${stack ? 'Stacked: ' : ''}${p.name || 'Preset'} — ${p.desc || 'Use Undo or Reset to Clean.'}`);
     pollStatus();
   } catch (e) {
-    if (!stack) document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => b.classList.remove('active'));
+    Studio.fetchRack().catch(() => {});
     notify(e.message, 'err');
   }
 }
@@ -1851,7 +1877,10 @@ function renderCircuitRack() {
     if (dataAttrs.doaMode) input.dataset.rackDoa = dataAttrs.doaMode;
     if (dataAttrs.germsMode) input.dataset.rackGerms = dataAttrs.germsMode;
 
-    input.addEventListener('pointerdown', () => { app.rackDragging = true; });
+    let previousValue = Number(input.value);
+    const startDrag = () => { previousValue = Number(input.value); app.rackDragging = true; };
+    input.addEventListener('pointerdown', startDrag);
+    input.addEventListener('keydown', () => { if (!app.rackDragging) startDrag(); });
     const endDrag = () => { app.rackDragging = false; };
     input.addEventListener('pointerup', endDrag);
     input.addEventListener('pointercancel', endDrag);
@@ -1863,7 +1892,8 @@ function renderCircuitRack() {
     });
     input.addEventListener('change', () => {
       app.rackDragging = false;
-      onChange(Number(input.value));
+      onChange(Number(input.value), previousValue);
+      previousValue = Number(input.value);
     });
 
     item.appendChild(head);
@@ -1936,8 +1966,8 @@ function renderCircuitRack() {
         m.strength = val;
         if (app.ws && app.ws.readyState === WebSocket.OPEN) app.ws.send(`MOD ${m.id} ${val} -1`);
       },
-      onChange: (val) => {
-        api('/api/circuit/mod/update', { id: m.id, action: 'set', strength: val }).catch(() => {});
+      onChange: (val, previousValue) => {
+        api('/api/circuit/mod/update', { id: m.id, action: 'set', strength: val, previousValue }).catch(() => {});
       },
     }));
 
@@ -1953,8 +1983,8 @@ function renderCircuitRack() {
           m.speed = val;
           if (app.ws && app.ws.readyState === WebSocket.OPEN) app.ws.send(`MOD ${m.id} -1 ${val}`);
         },
-        onChange: (val) => {
-          api('/api/circuit/mod/update', { id: m.id, action: 'set', speed: val }).catch(() => {});
+        onChange: (val, previousValue) => {
+          api('/api/circuit/mod/update', { id: m.id, action: 'set', speed: val, previousValue }).catch(() => {});
         },
       }));
     }
@@ -1996,8 +2026,8 @@ function renderCircuitRack() {
         tm.strength = val;
         if (app.ws && app.ws.readyState === WebSocket.OPEN) app.ws.send(`TR1M ${tm.mode} ${val}`);
       },
-      onChange: (val) => {
-        api('/api/circuit/mod/update', { tr1Mode: tm.mode, strength: val }).catch(() => {});
+      onChange: (val, previousValue) => {
+        api('/api/circuit/mod/update', { tr1Mode: tm.mode, strength: val, previousValue }).catch(() => {});
       },
     }));
     row.appendChild(sliders);
@@ -2037,8 +2067,8 @@ function renderCircuitRack() {
         dm.strength = val;
         if (app.ws && app.ws.readyState === WebSocket.OPEN) app.ws.send(`DOAM ${dm.mode} ${val}`);
       },
-      onChange: (val) => {
-        api('/api/circuit/mod/update', { doaMode: dm.mode, strength: val }).catch(() => {});
+      onChange: (val, previousValue) => {
+        api('/api/circuit/mod/update', { doaMode: dm.mode, strength: val, previousValue }).catch(() => {});
       },
     }));
     row.appendChild(sliders);
@@ -2078,8 +2108,8 @@ function renderCircuitRack() {
         gm.strength = val;
         if (app.ws && app.ws.readyState === WebSocket.OPEN) app.ws.send(`GERMM ${gm.mode} ${val}`);
       },
-      onChange: (val) => {
-        api('/api/circuit/mod/update', { germsMode: gm.mode, strength: val }).catch(() => {});
+      onChange: (val, previousValue) => {
+        api('/api/circuit/mod/update', { germsMode: gm.mode, strength: val, previousValue }).catch(() => {});
       },
     }));
     row.appendChild(sliders);
@@ -2099,7 +2129,9 @@ function renderCircuitRecipes() {
   for (const rcp of items) {
     const row = document.createElement('div');
     row.className = 'rack-row';
-    const count = (rcp.modules ? rcp.modules.length : 0) + (rcp.tr1Modes ? rcp.tr1Modes.length : 0) + (rcp.doaModes ? rcp.doaModes.length : 0) + (rcp.germsModes ? rcp.germsModes.length : 0);
+    const count = (rcp.modules ? rcp.modules.length : 0) + (rcp.tr1Modes ? rcp.tr1Modes.length : 0) + (rcp.doaModes ? rcp.doaModes.length : 0) + (rcp.germsModes ? rcp.germsModes.length : 0)
+      + Number(!!rcp.vramFxLoop?.enabled) + Number(!!rcp.ramFeedLoop?.enabled)
+      + Number(Object.entries({cdScratchRate:0,ditherMode:1,bnwMdec:false,spuInterp:2,spuSpeed:100,spuMono:false}).some(([k,v]) => rcp.hwMods?.[k]!=null && rcp.hwMods[k]!==v));
 
     const info = document.createElement('div');
     info.className = 'rack-row-info';
@@ -2115,17 +2147,20 @@ function renderCircuitRecipes() {
     const btns = document.createElement('div');
     btns.className = 'row-gap';
 
-    const btnApply = document.createElement('button');
-    btnApply.className = 'btn btn-teal btn-sm';
-    btnApply.textContent = 'Stack';
-    btnApply.title = 'Stack this saved Glitch Recipe onto the live PS1';
-    btnApply.addEventListener('click', async () => {
-      try {
-        const res = await api('/api/circuit/recipes/apply', { id: rcp.id, replace: false });
-        notify(`Applied Recipe "${rcp.name}" (${res.appliedCount} modules stacked)!`);
-        refreshCircuitStatus();
-      } catch (e) { notify(e.message, 'err'); }
-    });
+    for (const replace of [false,true]) {
+      const button = document.createElement('button');
+      button.className = 'btn btn-sm' + (replace ? '' : ' btn-teal');
+      button.textContent = replace ? 'Replace' : 'Stack';
+      button.addEventListener('click', async () => {
+        try {
+          const res = await api('/api/circuit/recipes/apply', { id: rcp.id, replace });
+          Studio.reflectRack(res.rack);
+          notify(`Applied "${rcp.name}" · ${res.appliedCount} effects`);
+          await refreshCircuitStatus();
+        } catch (e) { notify(e.message, 'err'); }
+      });
+      btns.appendChild(button);
+    }
 
     const btnDel = document.createElement('button');
     btnDel.className = 'rack-mini-btn';
@@ -2136,7 +2171,6 @@ function renderCircuitRecipes() {
       refreshCircuitStatus();
     });
 
-    btns.appendChild(btnApply);
     btns.appendChild(btnDel);
     row.appendChild(info);
     row.appendChild(btns);
@@ -2645,6 +2679,8 @@ async function pollStatus() {
     app.defaultBios = data.defaultBios || '';
     if (data.gameIdentity) app.currentGame = data.gameIdentity;
     if (data.profile) applyProfileToUI(data.profile);
+    window.LabStudio?.onStatus?.(data);
+    window.Studio?.onStatus(data);
 
     const ssBadge = $('savestateCountBadge');
     const ssCnt = Number(data.savestateCount || 0);
@@ -2682,7 +2718,7 @@ async function pollStatus() {
         ? 'PS1 3D Scene Running · Drag Screen or WASD to Explore'
         : (running ? 'PS1 Connected & Running' : 'PS1 Connected (Paused)');
       if (data.hasDiskCheckpoint) {
-        badge.textContent = 'Crash-Proof Checkpoint Saved';
+        badge.textContent = 'Checkpoint on disk';
         badge.className = 'status-hint protected';
       } else if (data.hasCheckpoint) {
         badge.textContent = 'Clean Checkpoint Saved';
@@ -2727,8 +2763,8 @@ async function pollStatus() {
     } else {
       dot.className = 'status-dot';
       lbl.textContent = data.canRebirth
-        ? 'PS1 Disconnected — Click Undo [Z] or Reset [R] to Auto-Restore!'
-        : 'PS1 Not Running — Click "3D Test Scene" or "Load Game / BIOS"';
+        ? 'Disconnected · Undo or Reset to restore'
+        : 'Emulator offline';
       badge.textContent = data.hasDiskCheckpoint ? 'Disk Backup Ready' : 'Auto-Checkpoint Ready';
       badge.className = data.hasDiskCheckpoint ? 'status-hint protected' : 'status-hint';
       $('screenPlaceholder').classList.remove('hidden');
@@ -2809,7 +2845,7 @@ function init() {
     $('btnToggleTheater').textContent = expanded ? 'Show Controls' : 'Expand';
   });
   $('btnFullscreen').addEventListener('click', () => {
-    const stage = $('screenStage');
+    const stage = $(app.viewMode === 'vram' ? 'vramStage' : 'screenStage');
     if (document.fullscreenElement) document.exitFullscreen();
     else if (stage.requestFullscreen) stage.requestFullscreen();
   });
@@ -3068,7 +3104,7 @@ function init() {
   $('btnRestart').addEventListener('click', () => api('/api/flow', { function: 'reset', type: 'soft' }).then(() => notify('PS1 restarted.', 'warn')));
   $('chkAutoRescue').addEventListener('change', () => api('/api/settings', { autoRescue: $('chkAutoRescue').checked }));
   $('btnSaveCheckpoint').addEventListener('click', () => api('/api/checkpoint/save', {}).then((r) => {
-    notify(r.diskSaved ? 'Crash-proof checkpoint saved (instant memory + disk backup)!' : 'Clean checkpoint saved!');
+    notify(r.diskSaved ? 'Checkpoint saved in memory and on disk.' : 'Checkpoint saved in memory.');
     pollStatus();
   }).catch((e) => notify(e.message, 'err')));
 
@@ -3076,15 +3112,28 @@ function init() {
     try {
       notify('Stepping back before your last glitch...', 'warn');
       const r = await api('/api/undo', {});
+      if (r.method === 'rack') {
+        await refreshCircuitStatus();
+        Studio.reflectRack(r.rack);
+        Studio.restoreGesture(r.gesture);
+        notify(r.pixelsRestored ? 'Restored the previous texture pixels.' : 'Undid the last rack edit. Gameplay continues.');
+        pollStatus();
+        return;
+      }
       $('chkShapeLoop').checked = false;
       $('chkVideoLive').checked = false;
       $('chkRamStream').checked = false;
       resetTr1SlidersUI(false);
       resetDoaSlidersUI(false);
+      resetGermsSlidersUI(false);
       document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => b.classList.remove('active'));
       if (r.rebirthed) {
         notify(r.reason || 'PCSX-Redux had crashed — automatically relaunched & restored your game!', 'warn');
       } else if (r.method === 'undo_memory') {
+        if (r.rack) {
+          await refreshCircuitStatus();
+          Studio.reflectRack(r.rack);
+        }
         notify(`Undid last glitch! (${r.undoDepth || 0} undo step${(r.undoDepth || 0) === 1 ? '' : 's'} left)`);
       } else {
         notify('Restored your last saved clean state!', 'warn');
@@ -3102,6 +3151,7 @@ function init() {
       $('chkRamStream').checked = false;
       resetTr1SlidersUI(false);
       resetDoaSlidersUI(false);
+      resetGermsSlidersUI(false);
       document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => b.classList.remove('active'));
       notify(r.rebirthed ? (r.reason || 'Automatically relaunched & restored your game!') : 'Rewound to a clean healthy moment!', 'warn');
       pollStatus();
@@ -3119,6 +3169,7 @@ function init() {
       app.cam.vertJitter = 0; app.cam.uvWarp = 0; app.cam.colorTint = 0;
       resetTr1SlidersUI(false);
       resetDoaSlidersUI(false);
+      resetGermsSlidersUI(false);
       syncSliderLabels();
       document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => b.classList.remove('active'));
       notify(r.rebirthed ? (r.reason || 'Automatically relaunched & restored your clean checkpoint!') : 'Reset to clean checkpoint!', 'warn');
@@ -3130,12 +3181,19 @@ function init() {
   $('btnStopAll').addEventListener('click', async () => {
     try {
       await api('/api/stop-all', {});
+      if (app.scene3dActive) {
+        $('s3dJitter').value = 0; $('s3dUv').value = 0; $('s3dTint').value = 0;
+        Object.assign(app.cam, {vertJitter:0, uvWarp:0, colorTint:0});
+        sendCamToPs1();
+        syncSliderLabels();
+      }
       $('chkVideoLive').checked = false;
       $('chkShapeLoop').checked = false;
       $('chkImageLive').checked = false;
       $('chkRamStream').checked = false;
       resetTr1SlidersUI(false);
       resetDoaSlidersUI(false);
+      resetGermsSlidersUI(false);
       document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => b.classList.remove('active'));
       notify('All live effects stopped.');
       pollStatus();
@@ -3230,7 +3288,7 @@ function init() {
         end: parseInt($('waveEndHex').value, 16) || 0x1EFFFF,
         bake,
       });
-      if (r.baked) notify(`Baked permanent warp across ${r.count} targets in ${r.zone}! (Z = Undo)`);
+      if (r.baked) notify(`Wrote a warp to ${r.count} targets in ${r.zone}. Use Undo to restore.`);
       else notify(`Stacked ${r.label}!`);
       refreshCircuitStatus();
       pollStatus();
@@ -3609,7 +3667,10 @@ function init() {
   // Keyboard shortcuts + 60 FPS WASD 3D camera + optional Keyboard-to-PS1 Play Mode
   const KB_PLAY_CODES = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyX', 'KeyD', 'KeyZ', 'KeyS', 'KeyQ', 'KeyE', 'KeyA', 'KeyW', 'Enter', 'Backspace']);
   window.addEventListener('keydown', (e) => {
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+    if (e.defaultPrevented || document.querySelector('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey ||
+        e.target.isContentEditable || e.target.matches('textarea,select,input:not([type=range]):not([type=checkbox])')) return;
+    if (Studio.shortcut(e)) return;
+    if (e.target.matches('input[type=range]') && e.code.startsWith('Arrow')) return;
     if (app.scene3dActive && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
       e.preventDefault();
       app.keysDown.add(e.code);
@@ -3620,10 +3681,6 @@ function init() {
       app.keysDown.add(e.code);
       return;
     }
-    if (e.key === 'r' || e.key === 'R') $('btnResetClean').click();
-    else if (e.key === 'z' || e.key === 'Z') $('btnUndoGlitch').click();
-    else if (e.key === 'b' || e.key === 'B') $('btnWarpShapes').click();
-    else if (e.key === 'f' || e.key === 'F') $('btnToggleTheater').click();
   });
   window.addEventListener('keyup', (e) => { app.keysDown.delete(e.code); });
   window.addEventListener('blur', () => { app.keysDown.clear(); sendPadMaskToPs1(0); });
@@ -3633,4 +3690,4 @@ function init() {
   setInterval(pullVram, 250);
 }
 
-init();
+// studio.js starts the app once all workspace modules have loaded.

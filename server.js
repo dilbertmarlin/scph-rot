@@ -15,6 +15,7 @@ const os = require('os');
 const zlib = require('zlib');
 const { spawn, execFileSync } = require('child_process');
 const { PROFILES, resolveProfile, buildDynamicVramTargets } = require('./profiles');
+const { readJsonStore, writeJsonStore, createRackController, countRack } = require('./rack');
 
 const PORT = Number(process.env.PORT || 3333);
 const STREAM_PORT = Number(process.env.STREAM_PORT || 3334);
@@ -47,18 +48,13 @@ function loadConfig() {
     gamesDir: '',
     bios: fs.existsSync(DEFAULT_BIOS) ? DEFAULT_BIOS : '',
   };
-  try {
-    if (fs.existsSync(CONFIG_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-      return { ...defaults, ...parsed };
-    }
-  } catch {}
-  return defaults;
+  return { ...defaults, ...readJsonStore(CONFIG_FILE, {}) };
 }
 
 function saveConfig(patch) {
-  const next = { ...loadConfig(), ...patch };
-  try { fs.writeFileSync(CONFIG_FILE, JSON.stringify(next, null, 2)); } catch {}
+  const current = loadConfig();
+  const next = { ...current, ...patch };
+  if (Object.keys(patch).some(key => next[key] !== current[key])) writeJsonStore(CONFIG_FILE, next);
   return next;
 }
 
@@ -833,6 +829,7 @@ async function undoLastGlitch({ isAutoRescue = false, reason = '' } = {}) {
     return await rebirthEmulator(1, reason || 'PCSX-Redux stopped responding');
   }
 
+  if (isAutoRescue) rackController.clear();
   await stopAllEffects();
   engine.userPaused = false;
   const wd = engine.watchdog;
@@ -844,6 +841,7 @@ async function undoLastGlitch({ isAutoRescue = false, reason = '' } = {}) {
   let method = 'none';
   let undoDepth = 0;
   let restoredFrame = 0;
+  let undoStamp = 0;
 
   try {
     const r = await pcsxLua('undo_pop', {});
@@ -852,6 +850,7 @@ async function undoLastGlitch({ isAutoRescue = false, reason = '' } = {}) {
       method = 'undo_memory';
       undoDepth = r.data.undoDepth || 0;
       restoredFrame = r.data.restoredFrame || 0;
+      undoStamp = r.data.undoStamp || 0;
     }
   } catch {}
 
@@ -884,7 +883,16 @@ async function undoLastGlitch({ isAutoRescue = false, reason = '' } = {}) {
     wd.ramTouched = undoDepth > 0;
     wd.consecutiveRescues = 0;
   }
-  return { ok: true, method, undoDepth, restoredFrame };
+  let rack;
+  if (!isAutoRescue && method === 'undo_memory' && undoStamp) {
+    try {
+      rack = await rackController.resumeMemory(undoStamp);
+    } catch (error) {
+      rackController.clear();
+      throw new Error('Restored memory. Could not resume the previous rack. ' + error.message);
+    }
+  } else rackController.clear();
+  return { ok: true, method, undoDepth: undoDepth + rackController.depth, restoredFrame, rack };
 }
 
 async function rewindGameplay({ isAutoRescue = false, reason = '' } = {}) {
@@ -894,6 +902,7 @@ async function rewindGameplay({ isAutoRescue = false, reason = '' } = {}) {
     return await rebirthEmulator(1, reason || 'PCSX-Redux stopped responding');
   }
 
+  rackController.clear();
   await stopAllEffects();
   engine.userPaused = false;
   const wd = engine.watchdog;
@@ -928,6 +937,7 @@ async function resetToClean(slot = 0) {
     return await rebirthEmulator(slot, 'PCSX-Redux stopped responding');
   }
 
+  rackController.clear();
   await stopAllEffects();
   engine.userPaused = false;
   engine.watchdog.stalledTicks = 0;
@@ -1030,19 +1040,11 @@ async function detectSmartRamRanges() {
 // PER-GAME NAMED SAVE STATES / SCENE BOOKMARKS (PERSISTED TO DISK + THUMBS)
 // =========================================================================
 function loadSavestateCatalog() {
-  try {
-    if (fs.existsSync(SAVESTATES_CATALOG)) {
-      const parsed = JSON.parse(fs.readFileSync(SAVESTATES_CATALOG, 'utf8'));
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {}
-  return [];
+  return readJsonStore(SAVESTATES_CATALOG, []);
 }
 
 function saveSavestateCatalog(list) {
-  try {
-    fs.writeFileSync(SAVESTATES_CATALOG, JSON.stringify(list, null, 2));
-  } catch {}
+  writeJsonStore(SAVESTATES_CATALOG, list);
 }
 
 function getCurrentGameIdentity() {
@@ -1189,6 +1191,7 @@ function matchLocalIsoForEntry(entry) {
 }
 
 async function loadNamedSavestate(id) {
+  rackController.clear();
   const catalog = loadSavestateCatalog();
   const entry = catalog.find((s) => s.id === id);
   if (!entry) throw new Error('Save state bookmark not found');
@@ -1635,6 +1638,7 @@ async function warpToTr1Level(warp) {
 }
 
 async function executeChapterWarp(warpId) {
+  rackController.clear();
   if (warpState.active) throw new Error(`Already warping to ${warpState.label}...`);
   await refreshGameProfileAndVram(false);
   const profile = engine.activeProfile || PROFILES.generic;
@@ -1676,34 +1680,22 @@ function deleteNamedSavestate(id) {
 // PSX CIRCUIT LAB: CUSTOM GLITCH RECIPES STORAGE (recipes.json)
 // =========================================================================
 function loadRecipes() {
-  try {
-    if (fs.existsSync(RECIPES_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(RECIPES_FILE, 'utf8'));
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {}
-  return [];
+  return readJsonStore(RECIPES_FILE, []);
 }
 
 function saveRecipes(list) {
-  try { fs.writeFileSync(RECIPES_FILE, JSON.stringify(list, null, 2)); } catch {}
+  writeJsonStore(RECIPES_FILE, list);
 }
 
 // =========================================================================
 // CROSS-GAME ORGAN SAMPLER (HARVEST & GRAFT REAL PS1 TEXTURES & PALETTES!)
 // =========================================================================
 function loadOrganCatalog() {
-  try {
-    if (fs.existsSync(ORGANS_CATALOG)) {
-      const parsed = JSON.parse(fs.readFileSync(ORGANS_CATALOG, 'utf8'));
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {}
-  return [];
+  return readJsonStore(ORGANS_CATALOG, []);
 }
 
 function saveOrganCatalog(list) {
-  try { fs.writeFileSync(ORGANS_CATALOG, JSON.stringify(list, null, 2)); } catch {}
+  writeJsonStore(ORGANS_CATALOG, list);
 }
 
 function resampleVram16(srcBuf, sw, sh, dstW, dstH, mode, existingDst) {
@@ -1909,6 +1901,23 @@ function extractVramRect(fullVram, x, y, width, height) {
   return out;
 }
 
+// Save only the targeted rectangle(s) for a one-shot write. Streaming
+// effects take a rack step when toggled and never allocate per-frame undo.
+async function singleVramEdit(body, ramFeed = false, before = null) {
+  const {x,y,width,height} = clampRect(body.x,body.y,body.width,body.height);
+  const secondary = !ramFeed && findMatchingSecondaryRect(x,y,width,height)?.secondary;
+  const edit = before || await rackController.capture();
+  const vram = await getRawVram();
+  const saved = [{x,y,width,height},secondary].filter(Boolean).map(r => ({
+    ...r, data:extractVramRect(vram,r.x,r.y,r.width,r.height)
+  }));
+  const result = await (ramFeed ? runRamToVramOnce(body) : runVramGlitchOnce(body));
+  rackController.record({...edit, restorePixels: async () => {
+    for (const r of saved) await postVramRect(r.x,r.y,r.width,r.height,r.data);
+  }});
+  return result;
+}
+
 // Fast in-memory pixel FX (uses live 60 FPS screen buffer directly when targeting screen — ZERO HTTP GET delay!)
 async function runVramGlitchOnce(opts) {
   const rect = clampRect(opts.x, opts.y, opts.width, opts.height);
@@ -1971,7 +1980,7 @@ async function runVramGlitchOnce(opts) {
     const s = shift === 0 ? 1 : shift;
     const prob = amount / 100;
     for (let i = 0; i < pxCount; i++) {
-      if (prob < 1 && Math.random() > prob) continue;
+      if (prob < 1 && rackController.random.next() > prob) continue;
       const off = i * 2;
       let p = dst.readUInt16LE(off);
       if (p === 0) continue; // preserve transparent keying on trees!
@@ -1983,7 +1992,7 @@ async function runVramGlitchOnce(opts) {
     const maxShift = Math.max(1, Math.round((amount / 100) * (width * 0.32)));
     for (let row = 0; row < height; row++) {
       const wave = Math.round(Math.sin((row + tick * 4) * 0.16) * maxShift * 0.6);
-      const jitter = Math.random() < (amount / 140) ? Math.round((Math.random() * 2 - 1) * maxShift) : 0;
+      const jitter = rackController.random.next() < (amount / 140) ? Math.round((rackController.random.next() * 2 - 1) * maxShift) : 0;
       const dx = ((wave + jitter) % width + width) % width;
       const rowOff = row * width * 2;
       for (let col = 0; col < width; col++) {
@@ -1997,8 +2006,8 @@ async function runVramGlitchOnce(opts) {
   } else if (mode === 'clut_scramble') {
     const swaps = Math.max(16, Math.round((pxCount * amount) / 300));
     for (let i = 0; i < swaps; i++) {
-      const a = Math.floor(Math.random() * pxCount) * 2;
-      const b = Math.floor(Math.random() * pxCount) * 2;
+      const a = Math.floor(rackController.random.next() * pxCount) * 2;
+      const b = Math.floor(rackController.random.next() * pxCount) * 2;
       const pa = dst.readUInt16LE(a);
       const pb = dst.readUInt16LE(b);
       dst.writeUInt16LE((pb ^ xorMask) & 0xFFFF, a);
@@ -2030,9 +2039,9 @@ async function runVramGlitchOnce(opts) {
     const hits = Math.max(32, Math.round((pxCount * amount) / 100));
     const mask = xorMask || 0x5A5A;
     for (let i = 0; i < hits; i++) {
-      const off = Math.floor(Math.random() * pxCount) * 2;
+      const off = Math.floor(rackController.random.next() * pxCount) * 2;
       const p = dst.readUInt16LE(off);
-      dst.writeUInt16LE((p ^ mask ^ Math.floor(Math.random() * 0xFFFF)) & 0xFFFF, off);
+      dst.writeUInt16LE((p ^ mask ^ Math.floor(rackController.random.next() * 0xFFFF)) & 0xFFFF, off);
     }
   }
 
@@ -2085,7 +2094,7 @@ async function runRamToVramOnce(opts) {
     let p = ramBuf.readUInt16LE(byteIdx);
     if (bitShift !== 0) p = ((p << bitShift) | (p >>> (16 - bitShift))) & 0xFFFF;
     if (xorMask !== 0) p ^= xorMask;
-    if (corruptPct > 0 && Math.random() * 100 < corruptPct) p ^= Math.floor(Math.random() * 0xFFFF);
+    if (corruptPct > 0 && rackController.random.next() * 100 < corruptPct) p ^= Math.floor(rackController.random.next() * 0xFFFF);
     out.writeUInt16LE(p & 0xFFFF, i * 2);
   }
   await postVramRect(x, y, width, height, out);
@@ -2519,6 +2528,7 @@ setInterval(async () => {
 // =========================================================================
 function readBody(req, maxBytes = 16 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
+    if (req.destroyed) return reject(new Error('Request closed'));
     const chunks = [];
     let total = 0;
     req.on('data', (chunk) => {
@@ -2527,13 +2537,18 @@ function readBody(req, maxBytes = 16 * 1024 * 1024) {
       chunks.push(chunk);
     });
     req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('aborted', () => reject(new Error('Request aborted')));
     req.on('error', reject);
   });
 }
 
 async function readJson(req) {
-  const buf = await readBody(req, 2 * 1024 * 1024);
-  return buf.length ? JSON.parse(buf.toString('utf8')) : {};
+  if (!req.jsonData) {
+    const buf = await readBody(req, req.url.startsWith('/api/studio/') ? 64 * 1024 * 1024 : 2 * 1024 * 1024);
+    req.jsonData = buf.length ? JSON.parse(buf.toString('utf8')) : {};
+    if (!req.jsonData || typeof req.jsonData !== 'object') throw new Error('Expected a JSON object');
+  }
+  return req.jsonData;
 }
 
 function sendJson(res, obj, status = 200) {
@@ -2588,12 +2603,17 @@ function killExistingPCSX() {
 
 function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
   if (!fs.existsSync(PCSX_EXE)) throw new Error(`PCSX-Redux not found at ${PCSX_EXE}`);
-  // Guarantee only ONE PCSX-Redux instance runs at a time (pcsx-redux.exe spawns pcsx-redux.main)
-  killExistingPCSX();
-
   const args = ['-webserver', '-webserver-port', String(PCSX_PORT), '-dofile', LUA_SCRIPT, '-run'];
   const chosenBios = bios !== undefined ? String(bios).trim() : engine.lastLaunchConfig.bios;
-  if (chosenBios && chosenBios !== 'OPENBIOS') {
+  if (chosenBios === 'OPENBIOS') {
+    // PCSX can keep its own BIOS path outside the emulator folder.
+    const base = getPcsxReduxStatesRoot();
+    let configured = '';
+    try { configured = JSON.parse(fs.readFileSync(path.join(base,'pcsx.json'),'utf8')).emulator?.Bios || ''; } catch {}
+    const found = [path.join(EMULATOR_DIR,'openbios.bin'), path.join(base,'openbios.bin'), configured]
+      .find(p => typeof p === 'string' && path.basename(p).toLowerCase() === 'openbios.bin' && fs.existsSync(p));
+    if (found) args.push('-bios',found);
+  } else if (chosenBios) {
     if (!fs.existsSync(chosenBios)) throw new Error(`BIOS not found: ${chosenBios}`);
     args.push('-bios', chosenBios);
   }
@@ -2608,9 +2628,13 @@ function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
     args.push('-loadexe', chosenExe);
   }
 
+  // Check the replacement files before interrupting the current session.
+  if (chosenBios && chosenExe !== SCENE3D_EXE) saveConfig({ bios: chosenBios });
+  killExistingPCSX();
   engine.lastLaunchConfig = { bios: chosenBios, iso: chosenIso, exe: chosenExe };
-  if (chosenBios) saveConfig({ bios: chosenBios });
   engine.launchedSession = true;
+  rackController.clear();
+  rackController.random.reset(0x1337BEEF);
   engine.userPaused = false;
   engine.vramFxLoop.enabled = false;
   engine.ramFeedLoop.enabled = false;
@@ -2647,12 +2671,81 @@ function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
   return { pid: child.pid, args };
 }
 
-const server = http.createServer(async (req, res) => {
-  const parsed = new URL(req.url, `http://127.0.0.1:${PORT}`);
-  const pathname = parsed.pathname;
-  const query = parsed.searchParams;
+const rackController = createRackController({
+  engine, pcsxLua, ensureCheckpoint, syncCircuitVramMirror, getCurrentGameIdentity,
+  restoreCircuitVramBackups,
+  prepareRam: async () => { await maybeSaveDiskUndo(); markPreBlastState(); },
+  hasDump: source => fs.existsSync(path.join(DUMPS_DIR, path.basename(source))),
+});
+const analyze = require('./analyze')({
+  getRawRam, getRawVram, getCurrentGameIdentity, engine, readJsonStore, writeJsonStore, readJson, sendJson,
+});
 
+// Serialize rack operations so quick taps and automation cannot interleave a
+// capture, replacement and undo. Keep status, video and unrelated reads live.
+const rackRoutes = /^\/api\/(?:rack(?:\/controls)?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|savestates\/load|emulator\/launch(?:-3d)?)$/;
+const trackEdits = /^\/api\/(?:circuit\/(?:(?:gpu|wave|spu|vram|cable)\/add|hw|mod\/(?:update|remove)|clear)|(?:tr1|doa|germs)\/loop|vram\/(?:glitch|ram-feed))$/;
+
+function beforeFaderGesture(before, body) {
+  // Direct WebSocket edits precede the final HTTP request, so the current
+  // snapshot can already contain the slider's final value.
+  let target = before.rack.modules.find(m => m.id === body.id);
+  for (const field of ['tr1Mode', 'doaMode', 'germsMode']) {
+    if (body[field]) target = before.rack[field + 's'].find(m => m.mode === body[field]);
+  }
+  if (!target || !(body.action === 'set' || target.mode && !target.kind)) return true;
+  const key = body.strength != null ? 'strength' : 'speed';
+  if (Number.isFinite(body.previousValue)) target[key] = body.previousValue;
+  return target[key] !== body[key];
+}
+
+async function handleRackRequest(req, res, pathname, query) {
+  const body = req.method === 'POST' ? await readJson(req) : {};
+  if (pathname === '/api/rack') {
+    if (req.method === 'GET') return sendJson(res, { ok: true, ...await rackController.capture() });
+    if (req.method === 'POST') return sendJson(res, await rackController.apply(body));
+  }
+  if (pathname === '/api/seed') return sendJson(res, { ok: true, seed: await rackController.seed(body.seed) });
+  if (pathname === '/api/rack/controls') {
+    const before = body.history ? await rackController.capture() : null;
+    const result = body.gestureOnly && before ? { ok: true } : await rackController.controls(body.rack);
+    if (before) rackController.record({ ...before, gesture: typeof body.gesture === 'string' ? body.gesture.slice(0,64) : undefined });
+    return sendJson(res, result);
+  }
+  const surgicalLoop = pathname === '/api/ram/live' && /^(tr1|doa|germs)_/.test(body.target);
+  const memoryEdit = body.bake || body.dest === 'ram_crosswire' ||
+    (/\/(?:blast|glitch|graft-ram)$/.test(pathname) && !pathname.startsWith('/api/vram/')) ||
+    (pathname === '/api/ram/live' && body.enabled && !surgicalLoop);
+  const track = body.history !== false && (surgicalLoop || (trackEdits.test(pathname) &&
+    (!pathname.startsWith('/api/vram/') || body.continuous !== undefined)));
+  const before = track || memoryEdit ? await rackController.capture() : null;
+  const changed = before && (pathname !== '/api/circuit/mod/update' || beforeFaderGesture(before, body));
+  return handleRequest(req, res, pathname, query, (response, data, status = 200) => {
+    if (data?.ok && status < 400) {
+      if (memoryEdit) rackController.recordMemory(before, data.undoStamp);
+      else if (changed) rackController.record(before);
+    }
+    sendJson(response, data, status);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
   try {
+    const { pathname, searchParams: query } = new URL(req.url, `http://127.0.0.1:${PORT}`);
+    if ((req.method === 'POST' && rackRoutes.test(pathname)) || (req.method === 'GET' && pathname === '/api/rack')) {
+      return await rackController.serial(() => handleRackRequest(req, res, pathname, query));
+    }
+    await handleRequest(req, res, pathname, query, sendJson);
+  } catch (err) {
+    const status = err.status || (err instanceof SyntaxError ? 400 : 500);
+    if (!res.headersSent) sendJson(res, { ok: false, error: err.message || String(err) }, status);
+  }
+});
+
+async function handleRequest(req, res, pathname, query, sendJson) {
+    if (pathname.startsWith('/api/lab/')) return await analyze(req, res, pathname, query);
+    if (pathname.startsWith('/api/studio/')) return await require('./studio-store').handle({ req, res, pathname, query, readJson, sendJson, root: ROOT_DIR });
+
     if (pathname === '/api/status' && req.method === 'GET') {
       let connected = false;
       let flow = null;
@@ -2696,7 +2789,9 @@ const server = http.createServer(async (req, res) => {
         hasDiskCheckpoint: engine.hasDiskCheckpoint,
         hasDiskUndo: engine.hasDiskUndo,
         recovering: engine.recovering,
-        undoDepth: lua ? (lua.undoDepth || 0) : 0,
+        undoDepth: lua ? (lua.undoDepth || 0) + rackController.depth : 0,
+        rackUndoDepth: lua ? rackController.depth : 0,
+        seed: rackController.random.seed,
         rewindDepth: lua ? (lua.rewindDepth || 0) : 0,
         rescueCount: engine.watchdog.rescueCount,
         lastRescueReason: engine.watchdog.lastRescueReason,
@@ -2793,6 +2888,7 @@ const server = http.createServer(async (req, res) => {
       else if (fn === 'resume' || fn === 'reset') {
         engine.userPaused = false;
         if (fn === 'reset') {
+          rackController.clear();
           engine.watchdog.ramTouched = false;
           engine.watchdog.stalledTicks = 0;
         }
@@ -2815,6 +2911,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/undo' && req.method === 'POST') {
+      if (rackController.depth && !engine.recovering && await isPcsxResponsive(800)) {
+        return sendJson(res, await rackController.undo());
+      }
       return sendJson(res, await undoLastGlitch({ isAutoRescue: false }));
     }
 
@@ -2833,6 +2932,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/stop-all' && req.method === 'POST') {
+      rackController.clear();
       await stopAllEffects();
       return sendJson(res, { ok: true });
     }
@@ -3073,6 +3173,8 @@ const server = http.createServer(async (req, res) => {
         strength: body.strength ?? 65,
         speed: body.speed ?? 35,
         spread: body.spread ?? 100,
+        skipLowTx: body.skipLowTx ? 1 : 0,
+        skipHud: body.skipHud ? 1 : 0,
         label: body.label || '',
       });
       await refreshCircuitVramMirrorFromLua();
@@ -3188,15 +3290,15 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/circuit/mod/update' && req.method === 'POST') {
       const body = await readJson(req);
       if (body.tr1Mode) {
-        const r = await pcsxLua('tr1_loop', { enabled: 1, stack: 1, mode: body.tr1Mode, strength: body.strength ?? 55 });
+        const r = await pcsxLua('tr1_loop', { enabled: 1, stack: 1, mode: body.tr1Mode, strength: body.strength ?? 55, speed: body.speed });
         return sendJson(res, r.data, r.ok ? 200 : r.status);
       }
       if (body.doaMode) {
-        const r = await pcsxLua('doa_loop', { enabled: 1, stack: 1, mode: body.doaMode, strength: body.strength ?? 60 });
+        const r = await pcsxLua('doa_loop', { enabled: 1, stack: 1, mode: body.doaMode, strength: body.strength ?? 60, speed: body.speed });
         return sendJson(res, r.data, r.ok ? 200 : r.status);
       }
       if (body.germsMode) {
-        const r = await pcsxLua('germs_loop', { enabled: 1, stack: 1, mode: body.germsMode, strength: body.strength ?? 60 });
+        const r = await pcsxLua('germs_loop', { enabled: 1, stack: 1, mode: body.germsMode, strength: body.strength ?? 60, speed: body.speed });
         return sendJson(res, r.data, r.ok ? 200 : r.status);
       }
       const r = await pcsxLua('circuit_mod_update', {
@@ -3240,89 +3342,26 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/circuit/recipes/save' && req.method === 'POST') {
       const body = await readJson(req);
-      const st = await pcsxLua('circuit_status', {}, 'GET');
-      if (!st.ok || !st.data || !st.data.ok) {
-        return sendJson(res, { ok: false, error: 'PS1 bridge not connected' }, 400);
-      }
-      const mods = (st.data.modules || []).filter((m) => m.enabled);
-      const tr1Modes = st.data.tr1Modes || [];
-      const doaModes = st.data.doaModes || [];
-      const germsModes = st.data.germsModes || [];
-      const hwMods = st.data.hwMods || { cdScratchRate: 0, ditherMode: 1, bnwMdec: false };
-      if (mods.length === 0 && tr1Modes.length === 0 && doaModes.length === 0 && germsModes.length === 0 && !hwMods.cdScratchRate && !hwMods.bnwMdec) {
-        return sendJson(res, { ok: false, error: 'Add at least one active Circuit Lab effect to save a Recipe!' }, 400);
-      }
-      const { gameKey, gameTitle } = getCurrentGameIdentity();
+      const { rack, seed } = await rackController.capture();
+      const count = countRack(rack);
+      if (!count) return sendJson(res, { ok: false, error: 'Add at least one effect to save a Recipe.' }, 400);
       const entry = {
-        id: `rcp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name: String(body.name || '').trim().slice(0, 60) || `Signal Chain (${mods.length + tr1Modes.length + doaModes.length + germsModes.length} fx)`,
-        gameKey,
-        gameTitle,
-        modules: mods,
-        tr1Modes,
-        doaModes,
-        germsModes,
-        hwMods,
-        createdAt: new Date().toISOString(),
+        id: 'rcp_' + crypto.randomUUID(),
+        version: 2,
+        name: String(body.name || '').trim().slice(0, 60) || 'Signal Chain (' + count + ' fx)',
+        ...getCurrentGameIdentity(), ...rack, seed, createdAt: new Date().toISOString(),
       };
-      const list = loadRecipes();
-      list.unshift(entry);
+      const list = [entry, ...loadRecipes()];
       saveRecipes(list);
       return sendJson(res, { ok: true, entry, recipes: list });
     }
 
     if (pathname === '/api/circuit/recipes/apply' && req.method === 'POST') {
       const body = await readJson(req);
-      const list = loadRecipes();
-      const entry = list.find((x) => x.id === body.id);
+      const entry = loadRecipes().find(item => item.id === body.id);
       if (!entry) return sendJson(res, { ok: false, error: 'Recipe not found' }, 404);
-      await ensureCheckpoint();
-      if (body.replace) {
-        await pcsxLua('circuit_clear', { restore: 1 }).catch(() => {});
-      }
-      let added = 0;
-      for (const m of (entry.modules || [])) {
-        if (m.kind === 'gpu') {
-          await pcsxLua('circuit_gpu_add', { fx: m.fx, strength: m.strength ?? 65, speed: m.speed ?? 35, spread: m.spread ?? 100 });
-          added++;
-        } else if (m.kind === 'wave') {
-          await pcsxLua('circuit_wave_add', { zone: m.zone, waveform: m.waveform, depth: m.strength ?? 55, speed: m.speed ?? 35, spread: m.count ?? 24 });
-          added++;
-        } else if (m.kind === 'cable') {
-          await pcsxLua('circuit_cable_add', { source: m.source, dest: m.dest, gain: m.strength ?? 75, mode: m.mode || 'mix' });
-          added++;
-        } else if (m.kind === 'vram') {
-          await pcsxLua('circuit_vram_add', { fx: m.fx, target: m.target || 'auto', strength: m.strength ?? 65, speed: m.speed ?? 40 });
-          added++;
-        } else if (m.kind === 'spu') {
-          await pcsxLua('circuit_spu_add', { fx: m.fx, strength: m.strength ?? 70, speed: m.speed ?? 40 });
-          added++;
-        }
-      }
-      for (const tm of (entry.tr1Modes || [])) {
-        await pcsxLua('tr1_loop', { enabled: 1, stack: 1, mode: tm.mode, strength: tm.strength ?? 55 }).catch(() => {});
-        added++;
-      }
-      for (const dm of (entry.doaModes || [])) {
-        await pcsxLua('doa_loop', { enabled: 1, stack: 1, mode: dm.mode, strength: dm.strength ?? 60 }).catch(() => {});
-        added++;
-      }
-      for (const gm of (entry.germsModes || [])) {
-        await pcsxLua('germs_loop', { enabled: 1, stack: 1, mode: gm.mode, strength: gm.strength ?? 60 }).catch(() => {});
-        added++;
-      }
-      if (entry.hwMods) {
-        await pcsxLua('circuit_hw_set', {
-          cd_scratch: entry.hwMods.cdScratchRate ?? 0,
-          dither: entry.hwMods.ditherMode ?? 1,
-          bnw_mdec: entry.hwMods.bnwMdec ? 1 : 0,
-          spu_interp: entry.hwMods.spuInterp ?? 2,
-          spu_speed: entry.hwMods.spuSpeed ?? 100,
-          spu_mono: entry.hwMods.spuMono ? 1 : 0,
-        }).catch(() => {});
-      }
-      await refreshCircuitVramMirrorFromLua();
-      return sendJson(res, { ok: true, entry: { id: entry.id, name: entry.name }, appliedCount: added });
+      const result = await rackController.apply({ rack: entry, seed: entry.seed, replace: body.replace === true });
+      return sendJson(res, { ...result, entry: { id: entry.id, name: entry.name } });
     }
 
     const rcpDelMatch = pathname.match(/^\/api\/circuit\/recipes\/([a-zA-Z0-9_-]+)$/);
@@ -3340,9 +3379,30 @@ const server = http.createServer(async (req, res) => {
       const preset = (profile.presets || []).find((p) => p.id === body.presetId);
       if (!preset) return sendJson(res, { ok: false, error: 'Preset not found for active game profile' }, 404);
 
-      await ensureCheckpoint();
-      if (!stack) await stopAllEffects();
       const act = preset.action;
+      if (act.type === 'circuit_gpu' || act.type === 'circuit_gpu_combo') {
+        const modules = (act.bends || [act]).map(b => ({
+          kind: 'gpu', fx: b.fx, strength: b.strength, speed: b.speed, spread: b.spread,
+          skipHud: b.skipHud, skipLowTx: b.skipLowTx,
+          label: act.bends ? preset.name + ': ' + b.fx : preset.name,
+        }));
+        const result = await rackController.apply({ rack: { modules }, replace: !stack });
+        if (!stack) {
+          await pcsxLua('ram_live', { enabled: 0 });
+          await pcsxLua('ram_freeze_clear', { restore: 0 });
+          engine.pinnedLayers = [];
+        }
+        return sendJson(res, { ...result, preset, stacked: stack, liveKind: 'circuit_gpu' });
+      }
+      await ensureCheckpoint();
+      const before = await rackController.capture();
+      const applied = (result, liveKind, live) => {
+        if (!result.ok || !result.data.ok) return sendJson(res, result.data, 400);
+        if (liveKind && liveKind !== 'ram_loop') rackController.record(before);
+        else rackController.recordMemory(before, result.data.undoStamp);
+        return sendJson(res, { ok: true, preset, stacked: stack, liveKind, live, result: result.data });
+      };
+      if (!stack) await stopAllEffects();
       const findTargetRect = (tid) => {
         const t = (engine.vramTargets || []).find((x) => x.id === tid) || (engine.vramTargets || [])[0];
         return t ? t.rect : { x: 0, y: 0, width: 320, height: 240 };
@@ -3350,63 +3410,27 @@ const server = http.createServer(async (req, res) => {
 
       if (act.type === 'tr1_glitch') {
         const r = await pcsxLua('tr1_glitch', { mode: act.mode, strength: act.strength ?? 60, stack: stack ? 1 : 0 });
-        if (!r.ok || !r.data.ok) return sendJson(res, r.data, 400);
-        return sendJson(res, { ok: true, preset, stacked: stack, result: r.data });
+        return applied(r);
       }
       if (act.type === 'tr1_loop') {
         const r = await pcsxLua('tr1_loop', { enabled: 1, mode: act.mode, strength: act.strength ?? 60, speed: act.speed ?? 1.2, stack: stack ? 1 : 0 });
-        if (!r.ok || !r.data.ok) return sendJson(res, r.data, 400);
-        return sendJson(res, { ok: true, preset, stacked: stack, liveKind: 'tr1_loop', result: r.data });
+        return applied(r, 'tr1_loop');
       }
       if (act.type === 'doa_glitch') {
         const r = await pcsxLua('doa_glitch', { mode: act.mode, strength: act.strength ?? 60, stack: stack ? 1 : 0 });
-        if (!r.ok || !r.data.ok) return sendJson(res, r.data, 400);
-        return sendJson(res, { ok: true, preset, stacked: stack, result: r.data });
+        return applied(r);
       }
       if (act.type === 'doa_loop') {
         const r = await pcsxLua('doa_loop', { enabled: 1, mode: act.mode, strength: act.strength ?? 60, speed: act.speed ?? 1.3, stack: stack ? 1 : 0 });
-        if (!r.ok || !r.data.ok) return sendJson(res, r.data, 400);
-        return sendJson(res, { ok: true, preset, stacked: stack, liveKind: 'doa_loop', result: r.data });
+        return applied(r, 'doa_loop');
       }
       if (act.type === 'germs_glitch') {
         const r = await pcsxLua('germs_glitch', { mode: act.mode, strength: act.strength ?? 62, stack: stack ? 1 : 0 });
-        if (!r.ok || !r.data.ok) return sendJson(res, r.data, 400);
-        return sendJson(res, { ok: true, preset, stacked: stack, result: r.data });
+        return applied(r);
       }
       if (act.type === 'germs_loop') {
         const r = await pcsxLua('germs_loop', { enabled: 1, mode: act.mode, strength: act.strength ?? 60, speed: act.speed ?? 1.2, stack: stack ? 1 : 0 });
-        if (!r.ok || !r.data.ok) return sendJson(res, r.data, 400);
-        return sendJson(res, { ok: true, preset, stacked: stack, liveKind: 'germs_loop', result: r.data });
-      }
-      if (act.type === 'circuit_gpu') {
-        const r = await pcsxLua('circuit_gpu_add', {
-          fx: act.fx || 'tpage_hijack',
-          strength: act.strength ?? 80,
-          speed: act.speed ?? 24,
-          spread: act.spread ?? 100,
-          skipLowTx: act.skipLowTx ? 1 : 0,
-          skipHud: act.skipHud ? 1 : 0,
-          label: preset.name || '',
-        });
-        if (!r.ok || !r.data.ok) return sendJson(res, r.data, 400);
-        return sendJson(res, { ok: true, preset, stacked: stack, liveKind: 'circuit_gpu', result: r.data });
-      }
-      if (act.type === 'circuit_gpu_combo' && Array.isArray(act.bends)) {
-        const results = [];
-        for (const b of act.bends) {
-          const r = await pcsxLua('circuit_gpu_add', {
-            fx: b.fx,
-            strength: b.strength ?? 80,
-            speed: b.speed ?? 20,
-            spread: b.spread ?? 100,
-            skipLowTx: b.skipLowTx ? 1 : 0,
-            skipHud: b.skipHud ? 1 : 0,
-            label: `${preset.name || 'GPU'}: ${b.fx}`,
-          });
-          if (r.ok && r.data && r.data.ok) results.push(r.data);
-        }
-        if (results.length === 0) return sendJson(res, { ok: false, error: 'Failed to add GPU hardware combo' }, 400);
-        return sendJson(res, { ok: true, preset, stacked: stack, liveKind: 'circuit_gpu', results });
+        return applied(r, 'germs_loop');
       }
       if (act.type === 'vram_fx') {
         const rect = findTargetRect(act.target);
@@ -3423,13 +3447,15 @@ const server = http.createServer(async (req, res) => {
           blockSize: 16,
         };
         if (act.continuous) {
+          rackController.record(before);
           Object.assign(engine.vramFxLoop, { enabled: true, ...fxOpts });
           return sendJson(res, { ok: true, preset, targetId: act.target, liveKind: 'vram_fx', rect });
         }
-        const r = await runVramGlitchOnce(fxOpts);
+        const r = await singleVramEdit(fxOpts, false, before);
         return sendJson(res, { ok: true, preset, targetId: act.target, rect, result: r });
       }
       if (act.type === 'ram_feed') {
+        rackController.record(before);
         const rect = findTargetRect(act.target);
         Object.assign(engine.ramFeedLoop, {
           enabled: true,
@@ -3457,13 +3483,16 @@ const server = http.createServer(async (req, res) => {
             enabled: 1, every_n: 6, start: chosen.start, end: chosen.end,
             intensity, mode: act.mode || 'add', step, align: 2, skip_zero: 1, strobe_frames: 90,
           });
-          return sendJson(res, { ok: true, preset, liveKind: 'ram_loop', result: r.data });
+          return applied(r, 'ram_loop', {
+            enabled: true, everyN: 6, startAddr: chosen.start, endAddr: chosen.end,
+            intensity, mode: act.mode || 'add', step, strobeFrames: 90, align: 2, skipZero: true,
+          });
         }
         const r = await pcsxLua('ram_blast', {
           start: chosen.start, end: chosen.end,
           intensity, mode: act.mode || 'add', step, align: 2, skip_zero: 1, save_undo: 1,
         });
-        return sendJson(res, { ok: true, preset, result: r.data });
+        return applied(r);
       }
       return sendJson(res, { ok: false, error: 'Unsupported preset action' }, 400);
     }
@@ -3607,7 +3636,14 @@ const server = http.createServer(async (req, res) => {
         skip_zero: body.skipZero !== false ? 1 : 0,
         strobe_frames: body.strobeFrames,
       });
-      return sendJson(res, r.data, r.ok ? 200 : r.status);
+      // Include resolved addresses so automation can record short gestures
+      // before the next status poll, even for a named RAM target.
+      const live = body.enabled ? {
+        enabled: true, everyN: body.everyN, startAddr: start, endAddr: end,
+        intensity: body.intensity, mode: body.mode, step: body.step,
+        strobeFrames: body.strobeFrames, align: body.align ?? 2, skipZero: body.skipZero !== false,
+      } : { enabled: false };
+      return sendJson(res, { ...r.data, live }, r.ok ? 200 : r.status);
     }
 
     if (pathname === '/api/ram/freeze-clear' && req.method === 'POST') {
@@ -3629,7 +3665,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, { ok: false, error: 'Image buffer size mismatch' }, 400);
       }
       await postVramRect(rect.x, rect.y, rect.width, rect.height, buf);
-      const sec = findMatchingSecondaryRect(rect.x, rect.y, rect.width, rect.height);
+      const sec = query.get('mirror') === '0' ? null : findMatchingSecondaryRect(rect.x, rect.y, rect.width, rect.height);
       if (sec && sec.secondary && sec.secondary.width === rect.width && sec.secondary.height === rect.height) {
         await postVramRect(sec.secondary.x, sec.secondary.y, sec.secondary.width, sec.secondary.height, buf).catch(() => {});
       }
@@ -3684,7 +3720,7 @@ const server = http.createServer(async (req, res) => {
         });
         return sendJson(res, { ok: true, loop: engine.vramFxLoop });
       }
-      return sendJson(res, { ok: true, ...(await runVramGlitchOnce(body)) });
+      return sendJson(res, { ok: true, ...(await singleVramEdit(body)) });
     }
 
     if (pathname === '/api/vram/ram-feed' && req.method === 'POST') {
@@ -3708,7 +3744,7 @@ const server = http.createServer(async (req, res) => {
         });
         return sendJson(res, { ok: true, loop: engine.ramFeedLoop });
       }
-      return sendJson(res, { ok: true, ...(await runRamToVramOnce(body)) });
+      return sendJson(res, { ok: true, ...(await singleVramEdit(body, true)) });
     }
 
     if (pathname === '/api/dumps' && req.method === 'GET') {
@@ -3738,7 +3774,6 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/dumps/graft-ram' && req.method === 'POST') {
       await ensureCheckpoint();
       await maybeSaveDiskUndo();
-      await pcsxLua('undo_push', {}).catch(() => {});
       const body = await readJson(req);
       const buf = loadDumpBuffer(body.source || '');
       if (!buf) return sendJson(res, { ok: false, error: 'RAM dump not found' }, 404);
@@ -3746,9 +3781,10 @@ const server = http.createServer(async (req, res) => {
       const dstOffset = body.dstOffset !== undefined ? Number(body.dstOffset) : smart.safe.start;
       const srcOffset = clamp(Math.floor(Number(body.srcOffset) || 0x040000), 0, buf.length - 1);
       const size = clamp(Math.floor(Number(body.size) || 4096), 64, Math.min(buf.length - srcOffset, 0x200000 - dstOffset));
+      const undo = await pcsxLua('undo_push', {});
       markPreBlastState();
       await postRamSlice(dstOffset, Buffer.from(buf.subarray(srcOffset, srcOffset + size)));
-      return sendJson(res, { ok: true, srcOffset, dstOffset, size });
+      return sendJson(res, { ok: true, srcOffset, dstOffset, size, undoStamp: undo.data.undoStamp });
     }
 
     // Static files
@@ -3763,10 +3799,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     sendJson(res, { ok: false, error: 'Not found' }, 404);
-  } catch (err) {
-    sendJson(res, { ok: false, error: err.message || String(err) }, 500);
-  }
-});
+}
 
 // Native RFC 6455 WebSocket upgrade at /ws/video
 server.on('upgrade', (req, socket) => {
