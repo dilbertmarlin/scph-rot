@@ -77,3 +77,10 @@ A precompiled PS1 executable (`homebrew/scene3d.exe`) is included so you can run
 | `public/` | Browser Studio UI (`index.html`, `app.js`, `style.css`) |
 | `homebrew/` | Native PS1 MIPS R3000A 3D test scene (`src/main.c`, textures, `build.ps1`, prebuilt `scene3d.exe`) |
 | `scripts/Picker.cs` | Native Win32 folder & BIOS file picker source |
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
+

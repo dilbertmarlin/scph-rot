@@ -1,6 +1,7 @@
 {
   "name": "scph-rot",
   "version": "1.0.0",
+  "license": "MIT",
   "description": "SCPH-ROT — 60 FPS real-time PlayStation 1 circuit-bending, 3D geometry warping, VRAM/RAM/SPU glitch studio for PCSX-Redux",
   "main": "server.js",
   "scripts": {
