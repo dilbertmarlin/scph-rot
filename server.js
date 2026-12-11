@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const zlib = require('zlib');
 const { spawn, execFileSync } = require('child_process');
 const { PROFILES, resolveProfile, buildDynamicVramTargets } = require('./profiles');
 
@@ -1095,21 +1096,131 @@ async function createNamedSavestate(name) {
   return { entry, savestates: catalog };
 }
 
+function getPcsxReduxStatesRoot() {
+  if (process.platform === 'win32') {
+    const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+    return path.join(appData, 'pcsx-redux');
+  }
+  if (process.platform === 'darwin') {
+    return path.join(os.homedir(), 'Library', 'Application Support', 'pcsx-redux');
+  }
+  return path.join(os.homedir(), '.config', 'pcsx-redux');
+}
+
+function normalizeSerialDir(gameKey) {
+  return String(gameKey || '').replace(/[^a-zA-Z0-9]/g, '');
+}
+
+function findSstateFile(stateName, gameKey) {
+  const root = getPcsxReduxStatesRoot();
+  if (!fs.existsSync(root)) return null;
+  const filename = `${path.basename(String(stateName || ''))}.sstate`;
+  const targetDir = normalizeSerialDir(gameKey).toLowerCase();
+
+  // Check matching serial subdirectory first (case-insensitive)
+  try {
+    const entries = fs.readdirSync(root, { withFileTypes: true });
+    for (const d of entries) {
+      if (d.isDirectory() && targetDir && d.name.toLowerCase() === targetDir) {
+        const p = path.join(root, d.name, filename);
+        if (fs.existsSync(p)) return { filePath: p, serialDir: d.name };
+      }
+    }
+    // Fallback: search every subdirectory + root
+    const direct = path.join(root, filename);
+    if (fs.existsSync(direct)) return { filePath: direct, serialDir: '' };
+    for (const d of entries) {
+      if (d.isDirectory()) {
+        const p = path.join(root, d.name, filename);
+        if (fs.existsSync(p)) return { filePath: p, serialDir: d.name };
+      }
+    }
+  } catch {}
+  return null;
+}
+
+function getTargetSstatePath(stateName, gameKey, preferredSerialDir) {
+  const root = getPcsxReduxStatesRoot();
+  fs.mkdirSync(root, { recursive: true });
+  const filename = `${path.basename(String(stateName || ''))}.sstate`;
+  const rawDir = preferredSerialDir || normalizeSerialDir(gameKey);
+  if (!rawDir || rawDir.toLowerCase() === 'scene3d' || rawDir.toLowerCase() === 'ps1bios') {
+    return path.join(root, filename);
+  }
+  // Reuse existing directory casing on disk if present (e.g., slus00152 vs SLUS00152)
+  let dirName = rawDir;
+  try {
+    const existing = fs.readdirSync(root, { withFileTypes: true }).find(
+      (d) => d.isDirectory() && d.name.toLowerCase() === rawDir.toLowerCase()
+    );
+    if (existing) dirName = existing.name;
+  } catch {}
+  const sub = path.join(root, dirName);
+  fs.mkdirSync(sub, { recursive: true });
+  return path.join(sub, filename);
+}
+
+function matchLocalIsoForEntry(entry) {
+  // 1. If the currently running game matches by serial or profileId, use its ISO directly!
+  const curId = getCurrentGameIdentity();
+  const curProfileId = engine.activeProfile ? engine.activeProfile.id : '';
+  if (engine.lastLaunchConfig.iso && fs.existsSync(engine.lastLaunchConfig.iso)) {
+    const sameSerial = entry.gameKey && curId.gameKey && entry.gameKey.toUpperCase() === curId.gameKey.toUpperCase();
+    const sameProf = entry.profileId && entry.profileId !== 'generic' && entry.profileId === curProfileId;
+    if (sameSerial || sameProf) return engine.lastLaunchConfig.iso;
+  }
+  // 2. Scan the user's configured games folder to auto-link their own copy of the disc!
+  const cfg = loadConfig();
+  if (!cfg.gamesDir || !fs.existsSync(cfg.gamesDir)) return '';
+  const games = scanGamesFolder(cfg.gamesDir);
+  const wantProf = entry.profileId || '';
+  if (wantProf && wantProf !== 'generic' && wantProf !== 'scene3d') {
+    for (const g of games) {
+      const p = resolveProfile({ scene3dActive: false, discSerial: '', isoPath: g.path });
+      if (p && p.id === wantProf) return g.path;
+    }
+  }
+  const cleanTitle = String(entry.gameTitle || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  if (cleanTitle.length >= 4) {
+    const match = games.find((g) => g.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').includes(cleanTitle));
+    if (match) return match.path;
+  }
+  return '';
+}
+
 async function loadNamedSavestate(id) {
   const catalog = loadSavestateCatalog();
   const entry = catalog.find((s) => s.id === id);
   if (!entry) throw new Error('Save state bookmark not found');
 
   const responsive = await isPcsxResponsive(700);
-  const sameGame = responsive
-    && (engine.lastLaunchConfig.iso || '') === (entry.iso || '')
+  const curId = getCurrentGameIdentity();
+  const curProf = engine.activeProfile ? engine.activeProfile.id : '';
+  const entryHasIso = Boolean(entry.iso && fs.existsSync(entry.iso));
+  const sameExactPath = (engine.lastLaunchConfig.iso || '') === (entry.iso || '')
     && (engine.lastLaunchConfig.exe || '') === (entry.exe || '');
+  const sameGameById = Boolean(
+    (!entryHasIso || !entry.iso)
+    && (
+      (entry.gameKey && curId.gameKey && entry.gameKey.toUpperCase() === curId.gameKey.toUpperCase())
+      || (entry.profileId && entry.profileId !== 'generic' && entry.profileId === curProf)
+    )
+  );
+  const sameGame = responsive && (sameExactPath || sameGameById);
 
   let relaunched = false;
   if (!sameGame) {
-    if (entry.iso && !fs.existsSync(entry.iso)) throw new Error(`Game file moved/missing: ${entry.iso}`);
+    let targetIso = entryHasIso ? entry.iso : matchLocalIsoForEntry(entry);
+    if (!targetIso && !entry.exe) {
+      throw new Error(`Please load your copy of "${entry.gameTitle || entry.gameKey}" first (or set your PS1 Games Folder in Load Game / BIOS) so this portable save state can load onto it.`);
+    }
     if (entry.exe && !fs.existsSync(entry.exe)) throw new Error(`PS-EXE missing: ${entry.exe}`);
-    launchPCSX({ bios: entry.bios || engine.lastLaunchConfig.bios, iso: entry.iso, exe: entry.exe });
+    // Remember auto-matched local disc path for future clicks
+    if (targetIso && targetIso !== entry.iso) {
+      entry.iso = targetIso;
+      saveSavestateCatalog(catalog);
+    }
+    launchPCSX({ bios: (entry.bios && fs.existsSync(entry.bios)) ? entry.bios : (loadConfig().bios || engine.lastLaunchConfig.bios), iso: targetIso, exe: entry.exe });
     const online = await waitForPcsxOnline(10000);
     if (!online) throw new Error('PCSX-Redux did not boot in time to load this save state');
     await new Promise((r) => setTimeout(r, 450));
@@ -1131,6 +1242,425 @@ async function loadNamedSavestate(id) {
   await saveFullCheckpoint(0).catch(() => {});
   await refreshGameProfileAndVram(true).catch(() => {});
   return { ok: true, entry, relaunched };
+}
+
+function exportSavestatePack({ scope = 'current', profileId = '', gameKey = '' } = {}) {
+  const catalog = loadSavestateCatalog();
+  const curId = getCurrentGameIdentity();
+  const activeProfId = profileId || (engine.activeProfile ? engine.activeProfile.id : '');
+  const activeGameKey = gameKey || curId.gameKey || '';
+
+  let selected = catalog;
+  if (scope === 'current') {
+    selected = catalog.filter((s) =>
+      (activeGameKey && s.gameKey && s.gameKey.toUpperCase() === activeGameKey.toUpperCase())
+      || (activeProfId && activeProfId !== 'generic' && s.profileId === activeProfId)
+    );
+  }
+  if (selected.length === 0) {
+    throw new Error('No save states found to export for this selection.');
+  }
+
+  const packedEntries = [];
+  for (const s of selected) {
+    const found = findSstateFile(s.stateName, s.gameKey);
+    if (!found) continue;
+    const stateBuf = fs.readFileSync(found.filePath);
+    const thumbPath = path.join(SAVESTATES_DIR, `${path.basename(s.id)}.png`);
+    const thumbBuf = (s.hasThumb && fs.existsSync(thumbPath)) ? fs.readFileSync(thumbPath) : null;
+    // Portable entry: ZERO local machine paths (iso/exe/bios completely scrubbed!)
+    packedEntries.push({
+      name: s.name,
+      description: s.description || '',
+      gameKey: s.gameKey || '',
+      gameTitle: s.gameTitle || '',
+      profileId: s.profileId || 'generic',
+      serialDir: found.serialDir || normalizeSerialDir(s.gameKey),
+      createdAt: s.createdAt || new Date().toISOString(),
+      stateB64: stateBuf.toString('base64'),
+      thumbB64: thumbBuf ? thumbBuf.toString('base64') : null,
+    });
+  }
+  if (packedEntries.length === 0) {
+    throw new Error('Could not locate any PCSX-Redux .sstate files on disk for the selected bookmarks.');
+  }
+
+  const packObj = {
+    format: 'scph-rot-savestate-pack',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    count: packedEntries.length,
+    entries: packedEntries,
+  };
+  const gz = zlib.gzipSync(Buffer.from(JSON.stringify(packObj), 'utf8'), { level: 6 });
+  const slug = (scope === 'all' ? 'all-games' : (activeProfId && activeProfId !== 'generic' ? activeProfId : normalizeSerialDir(activeGameKey) || 'pack'))
+    .toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+  const filename = `scph-rot-${slug}-${packedEntries.length}states.scphrot-pack`;
+  return { buffer: gz, filename, count: packedEntries.length };
+}
+
+function importSavestatePack(rawBuf) {
+  if (!rawBuf || rawBuf.length < 16) throw new Error('Empty or invalid save-state pack file');
+  let jsonText;
+  if (rawBuf[0] === 0x1f && rawBuf[1] === 0x8b) {
+    jsonText = zlib.gunzipSync(rawBuf).toString('utf8');
+  } else {
+    jsonText = rawBuf.toString('utf8');
+  }
+  let pack;
+  try { pack = JSON.parse(jsonText); } catch { throw new Error('Pack file is not valid JSON or gzipped .scphrot-pack'); }
+  if (!pack || pack.format !== 'scph-rot-savestate-pack' || !Array.isArray(pack.entries)) {
+    throw new Error('Unrecognized file format (expected SCPH-ROT .scphrot-pack)');
+  }
+
+  const catalog = loadSavestateCatalog();
+  let imported = 0;
+  let skipped = 0;
+  let autoLinked = 0;
+
+  // Iterate in reverse so catalog.unshift preserves pack order!
+  for (let i = pack.entries.length - 1; i >= 0; i--) {
+    const item = pack.entries[i];
+    if (!item || !item.name || !item.stateB64) { skipped++; continue; }
+
+    // Deduplicate by exact name + gameKey
+    const dup = catalog.find(
+      (c) => c.name === item.name && (c.gameKey || '').toUpperCase() === (item.gameKey || '').toUpperCase()
+    );
+    if (dup) { skipped++; continue; }
+
+    const id = `ss_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const stateName = `psxgs_${id}`;
+    const stateBuf = Buffer.from(item.stateB64, 'base64');
+    if (stateBuf.length < 1024) { skipped++; continue; }
+
+    const targetSstate = getTargetSstatePath(stateName, item.gameKey, item.serialDir);
+    fs.writeFileSync(targetSstate, stateBuf);
+
+    let hasThumb = false;
+    if (item.thumbB64) {
+      try {
+        const thumbBuf = Buffer.from(item.thumbB64, 'base64');
+        if (thumbBuf.length > 64) {
+          fs.writeFileSync(path.join(SAVESTATES_DIR, `${id}.png`), thumbBuf);
+          hasThumb = true;
+        }
+      } catch {}
+    }
+
+    const matchedIso = matchLocalIsoForEntry(item);
+    if (matchedIso) autoLinked++;
+
+    catalog.unshift({
+      id,
+      name: String(item.name).slice(0, 80),
+      description: String(item.description || '').slice(0, 180),
+      stateName,
+      gameKey: String(item.gameKey || ''),
+      gameTitle: String(item.gameTitle || item.gameKey || 'Imported PS1 Game'),
+      profileId: String(item.profileId || 'generic'),
+      iso: matchedIso,
+      exe: '',
+      bios: '',
+      hasThumb,
+      imported: true,
+      createdAt: item.createdAt || new Date().toISOString(),
+    });
+    imported++;
+  }
+
+  saveSavestateCatalog(catalog);
+  return { ok: true, imported, skipped, autoLinked, total: catalog.length, savestates: catalog };
+}
+
+// =========================================================================
+// BUILT-IN OPEN-SOURCE CHAPTER / LEVEL WARPER (GERMS & TOMB RAIDER 1)
+// Zero copyrighted assets — drives each game's own native scene/level loader!
+// =========================================================================
+const warpState = {
+  active: false,
+  warpId: '',
+  label: '',
+  detail: '',
+  error: '',
+};
+
+const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function tapPsxPad(bit, holdMs = 140, gapMs = 260) {
+  await pcsxLua('pad_set', { mask: (1 << bit) }, 'GET').catch(() => {});
+  await waitMs(holdMs);
+  await pcsxLua('pad_set', { mask: 0 }, 'GET').catch(() => {});
+  if (gapMs > 0) await waitMs(gapMs);
+}
+
+function findAsciiPtrInRam(ram, startOff, endOff, asciiStr) {
+  const needle = Buffer.from(asciiStr + '\0', 'ascii');
+  const idx = ram.indexOf(needle, startOff);
+  if (idx >= startOff && idx < endOff) return (0x80000000 | idx) >>> 0;
+  return 0;
+}
+
+function evalGermsScreenOuterLum(vram) {
+  if (!vram || vram.length < VRAM_BYTES) return { outerLum: 0, edges: 0 };
+  function evalBuf(yOff) {
+    let outerLum = 0, outerN = 0, edges = 0;
+    for (let y = 16; y < 224; y += 6) {
+      let prev = -1;
+      for (let x = 16; x < 304; x += 6) {
+        const p = vram.readUInt16LE(((yOff + y) * 1024 + x) * 2);
+        const lum = ((p & 31) * 24 + ((p >> 5) & 31) * 48 + ((p >> 10) & 31) * 8) / 10;
+        if (x < 115 || x > 205 || y < 80 || y > 160) { outerLum += lum; outerN++; }
+        if (prev >= 0 && Math.abs(lum - prev) > 14) edges++;
+        prev = lum;
+      }
+    }
+    return { outerLum: Math.round(outerLum / Math.max(1, outerN)), edges };
+  }
+  const a = evalBuf(0), b = evalBuf(240);
+  return a.outerLum >= b.outerLum ? a : b;
+}
+
+async function warpToGermsChapter(warp) {
+  warpState.detail = `Preparing Germs state for ${warp.name}...`;
+  await stopAllEffects();
+  await pcsxLua('germs_sliders', { reset: 1 }).catch(() => {});
+  await waitMs(220);
+
+  const ram = await getRawRam();
+  if (!ram || ram.length < 0x1F0000) throw new Error('Could not read PS1 RAM from PCSX-Redux');
+
+  // 1. Write authentic GameVars (0x1E0368: Day/Hour/Min + Building invasion states 9..27)
+  const gv = Buffer.from(ram.subarray(0x1E0368, 0x1E0368 + 0xB4));
+  const setVar = (idx, val) => gv.writeUInt16LE(val & 0xFFFF, idx * 2);
+  setVar(61, Math.max(0, (warp.day || 1) - 1));
+  setVar(62, warp.hour ?? 12);
+  setVar(63, warp.min ?? 15);
+  if (warp.mutant) {
+    for (let v = 9; v <= 27; v++) setVar(v, 2000);
+    setVar(6, 1);
+  } else {
+    setVar(6, 0);
+    setVar(10, 100);
+    if (warp.vars) {
+      for (const [k, v] of Object.entries(warp.vars)) setVar(Number(k), v);
+    }
+  }
+  await postRamSlice(0x1E0368, gv);
+
+  // 2. Write authentic PlayerStatus (0x1E0710: energy, level, stats, weapons, mutant HUD)
+  const ps = Buffer.from(ram.subarray(0x1E0710, 0x1E0710 + 0x58));
+  const lv = warp.mutant ? 100 : (warp.level || 10);
+  const stat = warp.mutant ? 100 : Math.min(99, Math.max(1, Math.round(lv * 1.4)));
+  ps.writeInt16LE(warp.mutant ? 255 : 201, 0x00);
+  ps.writeInt16LE(lv, 0x02);
+  ps.writeUInt16LE(stat, 0x0C);
+  ps.writeUInt16LE(stat, 0x0E);
+  ps.writeUInt16LE(stat, 0x10);
+  ps.writeUInt16LE(stat, 0x12);
+  for (let w = 0; w < 5; w++) ps.writeUInt16LE(stat, 0x14 + w * 4);
+  ps.writeUInt16LE(stat, 0x28);
+  ps.writeInt16LE(warp.mutant ? 1 : 0, 0x2C);
+  ps.writeInt16LE(2, 0x36);
+  ps.writeInt16LE(0, 0x38);
+  for (let l = 0; l < 5; l++) ps.writeInt16LE(0, 0x3A + l * 2);
+  ps.writeInt16LE(1, 0x46); // limb_redraw
+  ps.writeInt16LE(1, 0x48); // weapon_redraw
+  await postRamSlice(0x1E0710, ps);
+
+  // 3. Write authentic chapter weapons into Inventory (0x1E0770)
+  if (Array.isArray(warp.weapons) && warp.weapons.length > 0) {
+    const inv = Buffer.from(ram.subarray(0x1E0770, 0x1E0770 + 0x10));
+    inv.writeInt16LE(warp.weapons.length, 0x00);
+    inv.writeInt16LE(0, 0x02);
+    inv.writeInt16LE(warp.weapons[0] ?? 0, 0x04);
+    inv.writeInt16LE(warp.weapons[1] ?? -1, 0x06);
+    await postRamSlice(0x1E0770, inv);
+  }
+
+  // 4. Trigger native SceneRequest / BuildingRequest at 0x1E0340!
+  const curLoop = ram.readInt16LE(0x1E0340);
+  const reqBuf = Buffer.alloc(0x24, 0);
+  reqBuf.writeInt16LE(curLoop, 0x00);
+
+  if (warp.type === 'office') {
+    const ofcPtr = findAsciiPtrInRam(ram, 0x170000, 0x174000, '\\S\\OFC.S;1');
+    if (!ofcPtr) throw new Error('Could not locate \\S\\OFC.S;1 string in Germs RAM (make sure you are past the title screen!)');
+    reqBuf.writeInt16LE(0, 0x02);       // next_loop = 0 (office)
+    reqBuf.writeInt16LE(0, 0x04);       // scene_index = 0
+    reqBuf.writeInt16LE(0, 0x06);       // variant = 0
+    reqBuf.writeInt16LE(0, 0x08);       // quit = 0
+    reqBuf.writeInt16LE(1, 0x0A);       // change = 1
+    reqBuf.writeUInt32LE(ofcPtr, 0x0C); // path
+    reqBuf.writeInt16LE(1, 0x10);       // loop_param = 1
+    reqBuf.writeInt16LE(0, 0x12);       // yaw = 0
+    reqBuf.writeInt16LE(1, 0x14);       // c = 1
+    reqBuf.writeInt16LE(0, 0x16);       // d = 0 (playable office!)
+  } else if (warp.type === 'town') {
+    const twnPtr = findAsciiPtrInRam(ram, 0x170000, 0x174000, '\\S\\TWN.S;1');
+    if (!twnPtr) throw new Error('Could not locate \\S\\TWN.S;1 string in Germs RAM (make sure you are past the title screen!)');
+    reqBuf.writeInt16LE(2, 0x02);                     // next_loop = 2 (town)
+    reqBuf.writeInt16LE(1, 0x04);                     // scene_index = 1
+    reqBuf.writeInt16LE(0, 0x06);                     // variant = 0
+    reqBuf.writeInt16LE(0, 0x08);                     // quit = 0
+    reqBuf.writeInt16LE(1, 0x0A);                     // change = 1
+    reqBuf.writeUInt32LE(twnPtr, 0x0C);               // path
+    reqBuf.writeInt16LE(1, 0x10);                     // loop_param = 1
+    reqBuf.writeInt16LE(warp.yaw ?? 180, 0x12);       // yaw
+    reqBuf.writeInt32LE(warp.tx ?? 23300, 0x14);      // pos_x (233m Downtown Indenco)
+    reqBuf.writeInt32LE(-170, 0x18);                  // pos_y
+    reqBuf.writeInt32LE(warp.tz ?? -5000, 0x1C);      // pos_z (-50m)
+  } else {
+    reqBuf.writeInt16LE(1, 0x02);                     // next_loop = 1 (building)
+    reqBuf.writeInt16LE(warp.sceneIndex, 0x04);
+    reqBuf.writeInt16LE(warp.variant ?? 1, 0x06);
+    reqBuf.writeInt16LE(0, 0x08);
+    reqBuf.writeInt16LE(1, 0x0A);                     // change = 1
+    reqBuf.writeUInt32LE(0, 0x0C);
+    reqBuf.writeInt16LE(warp.buildingKind || 0, 0x10);
+    reqBuf.writeInt16LE(warp.buildingRoom || 0, 0x12);
+    reqBuf.writeInt16LE((warp.variant ?? 1) === 1 ? 1 : 0, 0x14);
+    reqBuf.writeInt16LE(0x41, 0x16);                  // 'A'
+    reqBuf.writeInt16LE(warp.mapEntry || 0, 0x18);
+    reqBuf.writeInt16LE(warp.yaw || 0, 0x1A);
+    reqBuf.writeInt16LE(1, 0x1C);
+    reqBuf.write(String(warp.code || 'PSN'), 0x20, 3, 'ascii');
+  }
+
+  warpState.detail = `Streaming ${warp.name} from disc...`;
+  await postRamSlice(0x1E0340, reqBuf);
+
+  // 5. Wait for Germs CD streaming + fade-in to finish cleanly (up to 24s)
+  let visibleStreak = 0;
+  for (let i = 0; i < 60; i++) {
+    await waitMs(400);
+    const vram = await getRawVram().catch(() => null);
+    const st = evalGermsScreenOuterLum(vram);
+    if (i >= 5 && st.outerLum >= 7 && st.edges >= 95) {
+      visibleStreak++;
+      if (visibleStreak >= 3) break;
+    } else {
+      visibleStreak = 0;
+    }
+  }
+  await waitMs(250);
+  await saveFullCheckpoint(0).catch(() => {});
+  await refreshGameProfileAndVram(true).catch(() => {});
+  return { ok: true, warp };
+}
+
+async function warpToTr1Level(warp) {
+  warpState.detail = `Preparing Tomb Raider warp to ${warp.name}...`;
+  await stopAllEffects();
+  await pcsxLua('tr1_sliders', { reset: 1 }).catch(() => {});
+  await waitMs(220);
+
+  // Special case: Level 0 (Lara's Home) — soft-reset to Title Ring & pick Polaroid
+  if (warp.num === 0) {
+    warpState.detail = "Booting to Title Ring for Lara's Home (Croft Manor)...";
+    await pcsxHttp('/api/v1/execution-flow?function=reset&type=soft', 'POST', null, 3000).catch(() => {});
+    await waitMs(5200);
+    for (let i = 0; i < 5; i++) {
+      await tapPsxPad(3, 140, 650);  // Start
+      await tapPsxPad(14, 140, 650); // Cross
+    }
+    await tapPsxPad(7, 160, 950);  // Left to Polaroid
+    await tapPsxPad(14, 160, 1200); // Cross to load Lara's Home
+    const start = Date.now();
+    while (Date.now() - start < 20000) {
+      await waitMs(550);
+      const ram = await getRawRam().catch(() => null);
+      const cur = (ram && ram.length > 0x87670) ? ram.readInt32LE(0x87668) : -1;
+      const tr = await pcsxLua('tr1_status', {}, 'GET').catch(() => ({ data: {} }));
+      if (cur === 0 && tr.data && tr.data.loaded && tr.data.roomCount >= 4) {
+        await waitMs(900);
+        await saveFullCheckpoint(0).catch(() => {});
+        await refreshGameProfileAndVram(true).catch(() => {});
+        return { ok: true, warp };
+      }
+    }
+    throw new Error("Could not auto-enter Lara's Home from Title Ring — try entering a level first.");
+  }
+
+  // Ensure Tomb Raider is in a live level first (if on Title Ring, press Cross -> Cross to enter Caves briefly)
+  const trCheck = await pcsxLua('tr1_status', {}, 'GET').catch(() => ({ data: {} }));
+  if (!trCheck.data || !trCheck.data.loaded) {
+    warpState.detail = 'Entering gameplay from Title Ring first...';
+    await tapPsxPad(14, 150, 800);
+    await tapPsxPad(14, 150, 900);
+    for (let i = 0; i < 20; i++) {
+      await waitMs(500);
+      const chk = await pcsxLua('tr1_status', {}, 'GET').catch(() => ({ data: {} }));
+      if (chk.data && chk.data.loaded && chk.data.roomCount >= 4) break;
+    }
+  }
+
+  // Trigger Tomb Raider 1's native level_complete loader: CurrentLevel = target - 1, level_complete = 1!
+  warpState.detail = `Triggering Tomb Raider level loader for ${warp.name}...`;
+  const buf = Buffer.alloc(12);
+  buf.writeInt32LE(warp.num - 1, 0);
+  buf.writeInt32LE(warp.num - 1, 4);
+  buf.writeInt32LE(1, 8);
+  await postRamSlice(0x87668, buf);
+
+  // Skip Stats screen -> Memory Card prompt ("Exit without saving") -> load target level!
+  await waitMs(1550);
+  await tapPsxPad(14, 150, 850); // Cross past Stats
+  await tapPsxPad(6, 150, 350);  // Down to "Exit without saving"
+  await tapPsxPad(14, 150, 650); // Cross to start CD load!
+
+  warpState.detail = `Streaming ${warp.name} from disc...`;
+  const start = Date.now();
+  let lastSkipAt = Date.now();
+  while (Date.now() - start < 26000) {
+    await waitMs(550);
+    const ram = await getRawRam().catch(() => null);
+    const cur = (ram && ram.length > 0x87670) ? ram.readInt32LE(0x87668) : -1;
+    const tr = await pcsxLua('tr1_status', {}, 'GET').catch(() => ({ data: {} }));
+    const gpu = await detectSmartVramRegions().catch(() => null);
+    const polys = (gpu && gpu.gpuInfo && gpu.gpuInfo.totalPolys) || 0;
+    if (cur === warp.num && tr.data && tr.data.loaded && tr.data.roomCount >= 4 && polys >= 120) {
+      await waitMs(1100);
+      await saveFullCheckpoint(0).catch(() => {});
+      await refreshGameProfileAndVram(true).catch(() => {});
+      return { ok: true, warp, rooms: tr.data.roomCount, meshes: tr.data.meshCount, polys };
+    }
+    if (cur !== warp.num && (Date.now() - lastSkipAt) > 2600) {
+      lastSkipAt = Date.now();
+      await tapPsxPad(3, 120, 240);  // Start (skip FMV/cutscene)
+      await tapPsxPad(14, 120, 240); // Cross
+    }
+  }
+  throw new Error(`Timed out waiting for ${warp.name} to finish loading — make sure Tomb Raider 1 is in gameplay (not paused).`);
+}
+
+async function executeChapterWarp(warpId) {
+  if (warpState.active) throw new Error(`Already warping to ${warpState.label}...`);
+  await refreshGameProfileAndVram(false);
+  const profile = engine.activeProfile || PROFILES.generic;
+  const warp = (profile.warps || []).find((w) => w.id === warpId);
+  if (!warp) throw new Error(`Warp "${warpId}" is not available for the active game (${profile.name}).`);
+
+  warpState.active = true;
+  warpState.warpId = warp.id;
+  warpState.label = warp.name;
+  warpState.detail = `Warping to ${warp.name}...`;
+  warpState.error = '';
+
+  try {
+    if (profile.id === 'germs') {
+      return await warpToGermsChapter(warp);
+    }
+    if (profile.id === 'tomb_raider_1') {
+      return await warpToTr1Level(warp);
+    }
+    throw new Error(`Built-in chapter warper is not configured for ${profile.name} yet.`);
+  } catch (e) {
+    warpState.error = e.message;
+    throw e;
+  } finally {
+    warpState.active = false;
+  }
 }
 
 function deleteNamedSavestate(id) {
@@ -1337,6 +1867,7 @@ function getProfilePayload() {
     vramTargets: engine.vramTargets || [],
     ramTargets: p.ramTargets || [],
     presets: p.presets || [],
+    warps: (p.warps || []).map(({ id, num, area, name, desc }) => ({ id, num, area, name, desc })),
   };
 }
 
@@ -2317,7 +2848,16 @@ const server = http.createServer(async (req, res) => {
     // ---- PER-GAME NAMED SAVE STATES / SCENE BOOKMARKS ----
     if (pathname === '/api/savestates' && req.method === 'GET') {
       const catalog = loadSavestateCatalog();
-      return sendJson(res, { ok: true, currentGame: getCurrentGameIdentity(), savestates: catalog });
+      const prof = engine.activeProfile || PROFILES.generic;
+      return sendJson(res, {
+        ok: true,
+        currentGame: getCurrentGameIdentity(),
+        profileId: prof.id,
+        profileName: prof.name,
+        warps: (prof.warps || []).map(({ id, num, area, name, desc }) => ({ id, num, area, name, desc })),
+        warpState,
+        savestates: catalog,
+      });
     }
 
     if (pathname === '/api/savestates/save' && req.method === 'POST') {
@@ -2328,6 +2868,36 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/savestates/load' && req.method === 'POST') {
       const body = await readJson(req);
       return sendJson(res, await loadNamedSavestate(body.id));
+    }
+
+    if (pathname === '/api/savestates/export' && req.method === 'GET') {
+      const scope = query.get('scope') || 'current';
+      const profileId = query.get('profileId') || '';
+      const gameKey = query.get('gameKey') || '';
+      const pack = exportSavestatePack({ scope, profileId, gameKey });
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Disposition': `attachment; filename="${pack.filename}"`,
+        'Content-Length': pack.buffer.length,
+        'Cache-Control': 'no-store',
+        'X-Pack-Count': String(pack.count),
+      });
+      return res.end(pack.buffer);
+    }
+
+    if (pathname === '/api/savestates/import' && req.method === 'POST') {
+      const rawBuf = await readBody(req, 64 * 1024 * 1024);
+      return sendJson(res, importSavestatePack(rawBuf));
+    }
+
+    // ---- BUILT-IN OPEN-SOURCE CHAPTER / LEVEL WARPER ----
+    if (pathname === '/api/warp/status' && req.method === 'GET') {
+      return sendJson(res, { ok: true, ...warpState });
+    }
+
+    if (pathname === '/api/warp/jump' && req.method === 'POST') {
+      const body = await readJson(req);
+      return sendJson(res, await executeChapterWarp(body.warpId));
     }
 
     const ssThumbMatch = pathname.match(/^\/api\/savestates\/thumb\/([a-zA-Z0-9_-]+)\.png$/);

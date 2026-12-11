@@ -101,29 +101,51 @@
     <div class="launcher-inner">
       <div class="launcher-head">
         <div>
-          <strong>Save States &amp; Scene Bookmarks</strong>
-          <p class="sub">Save unlimited named spots in any part of a game (with live screenshots) and teleport straight back in 1 click—even after closing the emulator.</p>
-        </div>
-        <button class="btn btn-sm" id="btnCloseSavestates">Close</button>
-      </div>
-
-      <div class="library-toolbar">
-        <div class="row-gap" style="flex: 1.8;">
-          <input type="text" id="inputSavestateName" placeholder="Name this spot (e.g. Level 1: Caves, Lara's Home, Boss Room)..." />
-          <button class="btn btn-teal" id="btnSaveBookmark">Save Current Spot</button>
+          <strong>Save States &amp; Chapter Warp</strong>
+          <p class="sub">Jump straight to any chapter or level on your own disc (no save files needed), or save, export &amp; import portable save-state packs.</p>
         </div>
         <div class="row-gap">
-          <div class="segmented" id="ssFilterSwitch">
-            <button class="seg active" data-filter="current">This Game</button>
-            <button class="seg" data-filter="all">All Games</button>
+          <div class="segmented" id="ssDrawerTabSwitch">
+            <button class="seg active" data-sstab="bookmarks">My Save States</button>
+            <button class="seg" data-sstab="warps">Chapter Warp <span class="tab-badge hidden" id="warpCountBadge">0</span></button>
           </div>
-          <span class="lib-count" id="ssCountLabel">0 saved</span>
+          <button class="btn btn-sm" id="btnCloseSavestates">Close</button>
         </div>
       </div>
 
-      <div class="savestate-grid" id="savestateList">
-        <div class="game-list-empty">
-          No save states saved yet. Enter any part of a game and click <strong>Save Current Spot</strong> above!
+      <!-- TAB 1: MY SAVE STATES + PORTABLE PACK EXPORT/IMPORT -->
+      <div id="ssBookmarksPanel">
+        <div class="library-toolbar">
+          <div class="row-gap" style="flex: 1.6;">
+            <input type="text" id="inputSavestateName" placeholder="Name this spot (e.g. Level 1: Caves, Boss Room, Night Town)..." />
+            <button class="btn btn-teal" id="btnSaveBookmark">Save Current Spot</button>
+          </div>
+          <div class="row-gap">
+            <div class="segmented" id="ssFilterSwitch">
+              <button class="seg active" data-filter="current">This Game</button>
+              <button class="seg" data-filter="all">All Games</button>
+            </div>
+            <button class="btn btn-sm" id="btnExportPack" title="Export portable .scphrot-pack (local PC paths stripped so anyone can import it onto their own disc)">Export Pack</button>
+            <button class="btn btn-sm" id="btnImportPack" title="Import a portable .scphrot-pack save-state bundle (auto-matches your own discs)">Import Pack</button>
+            <input type="file" id="inputImportPack" accept=".scphrot-pack,.json,.gz" class="hidden" />
+            <span class="lib-count" id="ssCountLabel">0 saved</span>
+          </div>
+        </div>
+
+        <div class="savestate-grid" id="savestateList">
+          <div class="game-list-empty">
+            No save states saved yet. Enter any part of a game and click <strong>Save Current Spot</strong> above!
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: BUILT-IN OPEN-SOURCE CHAPTER / LEVEL WARPER -->
+      <div id="ssWarpsPanel" class="hidden">
+        <div class="warp-banner hidden" id="warpStatusBanner"></div>
+        <div class="warp-grid" id="warpList">
+          <div class="game-list-empty">
+            Launch <strong>Germs: Nerawareta Machi</strong> or <strong>Tomb Raider (PS1)</strong> to unlock built-in 1-click Chapter &amp; Level Warps!
+          </div>
         </div>
       </div>
     </div>

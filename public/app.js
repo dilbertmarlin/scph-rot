@@ -80,6 +80,9 @@ const app = {
   currentGame: null,
   savestates: [],
   ssFilter: 'current',
+  ssDrawerTab: 'bookmarks',
+  warps: [],
+  warping: false,
   imgFit: 'stretch',
   imgSource: null,
   imgBuffer: null,
@@ -2142,15 +2145,181 @@ function renderCircuitRecipes() {
 }
 
 // =========================================================================
-// PER-GAME NAMED SAVE STATES / SCENE BOOKMARKS
+// PER-GAME NAMED SAVE STATES, BUILT-IN CHAPTER WARPER & PORTABLE PACKS
 // =========================================================================
-async function fetchSavestates() {
+function setSavestateDrawerTab(tab) {
+  app.ssDrawerTab = (tab === 'warps') ? 'warps' : 'bookmarks';
+  document.querySelectorAll('#ssDrawerTabSwitch .seg').forEach((b) => {
+    b.classList.toggle('active', b.dataset.sstab === app.ssDrawerTab);
+  });
+  if ($('ssBookmarksPanel')) $('ssBookmarksPanel').classList.toggle('hidden', app.ssDrawerTab !== 'bookmarks');
+  if ($('ssWarpsPanel')) $('ssWarpsPanel').classList.toggle('hidden', app.ssDrawerTab !== 'warps');
+}
+
+async function fetchSavestates(autoPickTab = false) {
   try {
     const r = await api('/api/savestates');
     app.savestates = r.savestates || [];
+    app.warps = r.warps || [];
     if (r.currentGame) app.currentGame = r.currentGame;
     renderSavestates();
+    renderWarps();
+    if (autoPickTab && app.warps.length > 0) {
+      const curKey = app.currentGame ? app.currentGame.gameKey : '';
+      const hasForCur = curKey && app.savestates.some((s) => s.gameKey === curKey);
+      if (!hasForCur) setSavestateDrawerTab('warps');
+    }
   } catch {}
+}
+
+function renderWarps() {
+  const el = $('warpList');
+  if (!el) return;
+  const warps = app.warps || [];
+  const badge = $('warpCountBadge');
+  if (badge) {
+    badge.textContent = String(warps.length);
+    badge.classList.toggle('hidden', warps.length === 0);
+  }
+  if (warps.length === 0) {
+    el.innerHTML = `<div class="game-list-empty">Built-in 1-click Chapter &amp; Level Warps are available when running <strong>Germs: Nerawareta Machi</strong> (12 chapters) or <strong>Tomb Raider (PS1)</strong> (16 levels). Load either disc to unlock!</div>`;
+    return;
+  }
+  el.innerHTML = '';
+  for (const w of warps) {
+    const card = document.createElement('div');
+    card.className = 'warp-card';
+
+    const head = document.createElement('div');
+    head.className = 'warp-card-head';
+    const nameEl = document.createElement('div');
+    nameEl.className = 'warp-name';
+    nameEl.textContent = w.name;
+    const areaEl = document.createElement('span');
+    areaEl.className = 'warp-area';
+    areaEl.textContent = w.area || 'Warp';
+    head.appendChild(nameEl);
+    head.appendChild(areaEl);
+
+    const descEl = document.createElement('div');
+    descEl.className = 'warp-desc';
+    descEl.textContent = w.desc || '';
+
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-teal btn-sm full';
+    btn.textContent = app.warping ? 'Warping...' : 'Warp Here';
+    btn.disabled = Boolean(app.warping);
+    btn.addEventListener('click', () => triggerChapterWarp(w));
+
+    card.appendChild(head);
+    card.appendChild(descEl);
+    card.appendChild(btn);
+    el.appendChild(card);
+  }
+}
+
+async function triggerChapterWarp(w) {
+  if (!app.connected) { notify('Launch your disc first before warping!', 'warn'); return; }
+  if (app.warping) return;
+  app.warping = true;
+  renderWarps();
+  const banner = $('warpStatusBanner');
+  if (banner) {
+    banner.textContent = `Warping to ${w.name}... (streaming directly from your disc)`;
+    banner.classList.remove('hidden');
+  }
+  notify(`Warping to "${w.name}"...`, 'warn');
+
+  const pollTimer = setInterval(async () => {
+    try {
+      const st = await api('/api/warp/status');
+      if (st && st.detail && banner) banner.textContent = st.detail;
+    } catch {}
+  }, 550);
+
+  try {
+    const r = await api('/api/warp/jump', { warpId: w.id });
+    clearInterval(pollTimer);
+    if (!r || !r.ok) throw new Error((r && r.error) || 'Chapter warp failed');
+    $('chkVideoLive').checked = false;
+    $('chkShapeLoop').checked = false;
+    $('chkImageLive').checked = false;
+    $('chkRamStream').checked = false;
+    resetTr1SlidersUI(false);
+    resetDoaSlidersUI(false);
+    resetGermsSlidersUI(false);
+    document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => b.classList.remove('active'));
+    $('savestatesDrawer').classList.add('hidden');
+    notify(`Warped straight to "${w.name}"! (Checkpoint updated)`);
+    await pollStatus();
+    autoDetectRegions(true);
+  } catch (e) {
+    clearInterval(pollTimer);
+    notify(`Chapter warp failed: ${e.message}`, 'err');
+  } finally {
+    app.warping = false;
+    if (banner) banner.classList.add('hidden');
+    renderWarps();
+  }
+}
+
+async function exportSavestatePackUI() {
+  try {
+    const scope = app.ssFilter === 'all' ? 'all' : 'current';
+    const curKey = app.currentGame ? app.currentGame.gameKey : '';
+    const qs = new URLSearchParams({
+      scope,
+      profileId: app.profileId || '',
+      gameKey: curKey || '',
+    });
+    notify('Packing portable .scphrot-pack (local PC paths stripped)...', 'warn');
+    const resp = await fetch(`/api/savestates/export?${qs.toString()}`);
+    if (!resp.ok) {
+      let msg = `Export failed (HTTP ${resp.status})`;
+      try { const j = await resp.json(); if (j.error) msg = j.error; } catch {}
+      throw new Error(msg);
+    }
+    const blob = await resp.blob();
+    const disp = resp.headers.get('Content-Disposition') || '';
+    const m = disp.match(/filename="([^"]+)"/);
+    const filename = m ? m[1] : 'scph-rot-savestates.scphrot-pack';
+    const count = resp.headers.get('X-Pack-Count') || '?';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    notify(`Exported ${count} portable save states to ${filename}!`);
+  } catch (e) {
+    notify(`Export failed: ${e.message}`, 'err');
+  }
+}
+
+async function importSavestatePackUI(file) {
+  if (!file) return;
+  try {
+    notify(`Importing ${file.name}...`, 'warn');
+    const buf = await file.arrayBuffer();
+    const resp = await fetch('/api/savestates/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: buf,
+    });
+    const r = await resp.json();
+    if (!resp.ok || !r.ok) throw new Error(r.error || `Import failed (HTTP ${resp.status})`);
+    app.savestates = r.savestates || [];
+    renderSavestates();
+    const extra = r.autoLinked > 0 ? ` (${r.autoLinked} auto-linked to your local discs!)` : '';
+    const skipNote = r.skipped > 0 ? `, ${r.skipped} duplicate(s) skipped` : '';
+    notify(`Imported ${r.imported} save state(s)${skipNote}${extra}`);
+  } catch (e) {
+    notify(`Import failed: ${e.message}`, 'err');
+  } finally {
+    if ($('inputImportPack')) $('inputImportPack').value = '';
+  }
 }
 
 function renderSavestates() {
@@ -2670,9 +2839,22 @@ function init() {
     $('launcherDrawer').classList.add('hidden');
     $('settingsDrawer').classList.add('hidden');
     $('savestatesDrawer').classList.toggle('hidden');
-    if (!$('savestatesDrawer').classList.contains('hidden')) fetchSavestates();
+    if (!$('savestatesDrawer').classList.contains('hidden')) fetchSavestates(true);
   });
   $('btnCloseSavestates').addEventListener('click', () => $('savestatesDrawer').classList.add('hidden'));
+  document.querySelectorAll('#ssDrawerTabSwitch .seg').forEach((btn) => {
+    btn.addEventListener('click', () => setSavestateDrawerTab(btn.dataset.sstab));
+  });
+  if ($('btnExportPack')) {
+    $('btnExportPack').addEventListener('click', () => exportSavestatePackUI());
+  }
+  if ($('btnImportPack') && $('inputImportPack')) {
+    $('btnImportPack').addEventListener('click', () => $('inputImportPack').click());
+    $('inputImportPack').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) importSavestatePackUI(file);
+    });
+  }
   $('btnSaveBookmark').addEventListener('click', async () => {
     if (!app.connected) { notify('Launch a PS1 game first before saving a state!', 'warn'); return; }
     const name = $('inputSavestateName').value.trim();
