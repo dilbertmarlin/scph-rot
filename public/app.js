@@ -2673,12 +2673,22 @@ async function scanGamesLibrary(dir, silent = false) {
 // =========================================================================
 // STATUS POLLING & 3D SCENE AUTO-SYNC
 // =========================================================================
+function updatePlayback({ connected, canRebirth: canRewind, flow }) {
+  $('playback').hidden = !connected && !canRewind;
+  for (const id of ['btnPlayPause', 'btnRestart', 'btnSaveCheckpoint']) {
+    $(id).hidden = !connected;
+  }
+  $('playLabel').hidden = !!flow?.running;
+  $('pauseLabel').hidden = !flow?.running;
+}
+
 async function pollStatus() {
   try {
     const data = await api('/api/status');
     const wasConnected = app.connected;
     const was3D = app.scene3dActive;
     app.connected = Boolean(data.connected);
+    updatePlayback(data);
     app.scene3dActive = Boolean(data.scene3d && data.scene3d.active);
     app.defaultBios = data.defaultBios || '';
     if (data.gameIdentity) app.currentGame = data.gameIdentity;
@@ -2718,9 +2728,9 @@ async function pollStatus() {
     } else if (app.connected) {
       const running = data.flow && data.flow.running;
       dot.className = 'status-dot online';
-      lbl.textContent = app.scene3dActive
+      lbl.textContent = !running ? 'PS1 Connected (Paused)' : app.scene3dActive
         ? 'PS1 3D Scene Running · Drag Screen or WASD to Explore'
-        : (running ? 'PS1 Connected & Running' : 'PS1 Connected (Paused)');
+        : 'PS1 Connected & Running';
       if (data.hasDiskCheckpoint) {
         badge.textContent = 'Checkpoint on disk';
         badge.className = 'status-hint protected';
@@ -2811,6 +2821,7 @@ async function pollStatus() {
     }
   } catch {
     app.connected = false;
+    updatePlayback({ connected: false });
     $('connDot').className = 'status-dot';
     $('connLabel').textContent = 'Controller Server Offline';
   }
@@ -2860,6 +2871,7 @@ function init() {
   $('btnLaunch3D').addEventListener('click', async () => {
     try {
       await api('/api/emulator/launch-3d', {});
+      $('launcherDrawer').close();
       notify('Booting 60 FPS Photographic 3D PS1 Scene in PCSX-Redux...');
       setTimeout(() => { pollStatus(); autoDetectRegions(true); }, 2200);
     } catch (e) { notify(e.message, 'err'); }
@@ -3097,8 +3109,16 @@ function init() {
   }
 
   // Transport & Safety
-  $('btnResume').addEventListener('click', () => api('/api/flow', { function: 'resume' }).then(() => notify('PS1 running.')));
-  $('btnPause').addEventListener('click', () => api('/api/flow', { function: 'pause' }).then(() => notify('PS1 paused.')));
+  $('btnPlayPause').addEventListener('click', async () => {
+    const pause = !$('pauseLabel').hidden;
+    try {
+      $('btnPlayPause').disabled = true;
+      await api('/api/flow', { function: pause ? 'pause' : 'resume' });
+      notify(pause ? 'PS1 paused.' : 'PS1 running.');
+      await pollStatus();
+    } catch (e) { notify(e.message, 'err'); }
+    finally { $('btnPlayPause').disabled = false; }
+  });
   $('btnRestart').addEventListener('click', () => api('/api/flow', { function: 'reset', type: 'soft' }).then(() => notify('PS1 restarted.', 'warn')));
   $('chkAutoRescue').addEventListener('change', () => api('/api/settings', { autoRescue: $('chkAutoRescue').checked }));
   $('btnSaveCheckpoint').addEventListener('click', () => api('/api/checkpoint/save', {}).then((r) => {
@@ -3668,6 +3688,7 @@ function init() {
     if (e.defaultPrevented || document.querySelector('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey ||
         e.target.isContentEditable || e.target.matches('textarea,select,input:not([type=range]):not([type=checkbox])')) return;
     if (Studio.shortcut(e)) return;
+    if (e.key === 'Enter' && e.target.matches('button:focus-visible')) return;
     if (e.target.matches('input[type=range]') && e.code.startsWith('Arrow')) return;
     if (app.scene3dActive && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
       e.preventDefault();

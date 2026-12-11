@@ -380,12 +380,20 @@ input:focus, select:focus { border-color: var(--teal); }
   --dock-min: 370px;
   --dock-max: min(60vw, 100vw - 450px);
   grid-template-columns: minmax(0, 1fr) 6px clamp(var(--dock-min), var(--custom-dock, var(--dock)), var(--dock-max));
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "monitor splitter workspace"
+    "session splitter effects";
   padding: 4px;
   overflow: hidden;
 }
-.studio.theater { grid-template-columns: 1fr; }
+.studio.theater {
+  grid-template-columns: minmax(0, 1fr) var(--dock);
+  grid-template-areas: "monitor monitor" "session effects";
+}
 body[data-workspace=lab] .studio { --dock-min: 440px; }
 #dockSplitter {
+  grid-area: splitter;
   cursor: col-resize;
   touch-action: none;
   background: var(--face);
@@ -412,6 +420,7 @@ body[data-workspace=lab] .studio { --dock-min: 440px; }
   line-height: 1.25;
 }
 .monitor-col {
+  grid-area: monitor;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -420,7 +429,7 @@ body[data-workspace=lab] .studio { --dock-min: 440px; }
 }
 .monitor-card {
   flex: 1;
-  min-height: 275px;
+  min-height: max-content;
   display: flex;
   flex-direction: column;
   padding: 3px;
@@ -428,8 +437,15 @@ body[data-workspace=lab] .studio { --dock-min: 440px; }
 }
 .segmented { display: inline-flex; }
 .seg { font-size: 11px; padding: 3px 9px; }
-.monitor-header .row-gap { gap: 2px; }
-#viewSwitch .seg { background: transparent; color: white; box-shadow: none; }
+.monitor-header .row-gap { gap: 4px; }
+.monitor-header .window-key { width: 27px; height: 24px; }
+#viewSwitch .seg {
+  font: 12px/18px var(--sans);
+  padding-block: 5px;
+  background: transparent;
+  color: white;
+  box-shadow: none;
+}
 #viewSwitch .seg.active { color: var(--ink); box-shadow: var(--sunken); background: var(--face); }
 #viewSwitch .seg:hover:not(.active) { box-shadow: var(--bevel); }
 .monitor-status {
@@ -450,7 +466,7 @@ body[data-workspace=lab] .studio { --dock-min: 440px; }
 .screen-stage {
   position: relative;
   flex: 1;
-  min-height: 0;
+  min-height: 200px;
   width: 100%;
   background: #040508;
   display: flex;
@@ -468,6 +484,8 @@ body[data-workspace=lab] .studio { --dock-min: 440px; }
 }
 
 #screenCanvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -541,7 +559,7 @@ body[data-workspace=lab] .studio { --dock-min: 440px; }
 .vram-stage {
   position: relative;
   flex: 1;
-  min-height: 0;
+  min-height: 200px;
   width: 100%;
   background: #06070b;
   cursor: crosshair;
@@ -1307,7 +1325,15 @@ body[data-workspace=lab] .studio { --dock-min: 440px; }
 
 @media (max-width: 960px) {
   body { height: auto; overflow: auto; }
-  .studio { grid-template-columns: 1fr; height: auto; overflow: visible; gap: 4px; }
+  .studio.theater { grid-template-columns: minmax(0, 1fr); grid-template-areas: "monitor" "session" "effects"; }
+  .studio {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "monitor" "session" "effects" "workspace";
+    height: auto;
+    overflow: visible;
+    gap: 4px;
+  }
   #dockSplitter { display: none; }
   .vram-stage { aspect-ratio: 2 / 1; }
   .controls-col { height: auto; overflow: visible; }

@@ -125,7 +125,7 @@ window.Studio = (() => {
       };
       row.append(entry);$('shortcutGrid').append(row);
     }
-    for(const [action,id] of Object.entries({undo:'btnUndoGlitch',reset:'btnResetClean',warp:'btnWarpShapes',expand:'btnToggleTheater'})) {
+    for(const [action,id] of Object.entries({undo:'btnUndoGlitch',reset:'btnResetClean',stop:'btnStopAll',warp:'btnWarpShapes',expand:'btnToggleTheater'})) {
       const k=$(id).querySelector('.kbd');
       if(k) k.textContent=keys[action];
       $(id).title=names[action]+' ('+keys[action]+')';
@@ -668,14 +668,15 @@ window.Studio = (() => {
       $('infoTitle').textContent=about?'About SCPH-ROT':'Quick Reference';
       $('quickContent').hidden=about;
       $('aboutContent').hidden=!about;
+      $('openAbout').textContent=about?'Quick Reference':'About SCPH-ROT...';
       $('keyReference').replaceChildren();
       for(const [action,label] of Object.entries(names)) {
         $('keyReference').append(el('kbd','',keys[action]),el('span','',label));
       }
-      $('programInfo').showModal();
+      if(!$('programInfo').open) $('programInfo').showModal();
     }
     $('openHelp').onclick=()=>showInfo(false);
-    $('openAbout').onclick=()=>showInfo(true);
+    $('openAbout').onclick=()=>showInfo($('aboutContent').hidden);
     document.addEventListener('keydown',titleKey);
     const hint=$('presetHint'), defaultHint=hint.textContent;
     const restoreHint=()=>{ hint.textContent=defaultHint; };

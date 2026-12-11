@@ -57,7 +57,14 @@ window.CaptureStudio = (() => {
       : available.toFixed(1) + ' / ' + seconds + ' s · ' + resolution);
     byId('capWebm').disabled = byId('capGif').disabled = byId('capQuickReplay').disabled = !ready;
     byId('capPng').disabled = byId('capQuickPng').disabled = !hasFrame();
-    byId('capQuickReplay').textContent = 'Save ' + seconds + 's';
+    // Keep capture settings accessible on standby and beside the live shortcuts during play.
+    const tools = byId('captureTools');
+    const hideTools = !hasFrame() && !recording && !bufferedSeconds;
+    if (tools.hidden !== hideTools) {
+      tools.hidden = hideTools;
+      (hideTools ? byId('sessionFiles') : tools).append(byId('capOpen'));
+    }
+    byId('capQuickReplay').textContent = 'Save last ' + seconds + 's';
     byId('capQuickReplay').title = 'Save the latest ' + seconds + ' seconds as a silent WebM. ' +
       (error || available.toFixed(1) + ' seconds buffered.');
     byId('capCancel').hidden = !exporting;
@@ -130,6 +137,7 @@ window.CaptureStudio = (() => {
   // frame copies, and don't fill a replay with long pauses from disconnects.
   function onFrame() {
     if (!source) return;
+    if (byId('captureTools').hidden) refresh();
     if (recording && !recording.stopping) {
       const { context, canvas } = recording;
       context.drawImage(source, 0, 0, canvas.width, canvas.height);
@@ -249,11 +257,10 @@ window.CaptureStudio = (() => {
     if (dialog) return;
     source = byId('screenCanvas');
     byId('captureTools').innerHTML = `
-      <button id="capOpen" aria-haspopup="dialog" aria-controls="captureDialog" title="Replay, GIF and video controls"><i class="pix p12" aria-hidden="true"></i>Capture...</button>
-      <button id="capQuickPng" title="Download the current PS1 frame at native resolution"><i class="pix p13" aria-hidden="true"></i>PNG</button>
+      <button id="capQuickPng" title="Save the current PS1 frame as a PNG"><i class="pix p13" aria-hidden="true"></i>Screenshot</button>
       <button id="capStop" title="Stop recording and save video" hidden>
-        <i class="pix p11" aria-hidden="true"></i><span id="capStopTime">00:00</span></button>
-      <button id="capQuickReplay">Save 15s</button>`;
+        <i class="pix p11" aria-hidden="true"></i>Stop <span id="capStopTime">00:00</span></button>
+      <button id="capQuickReplay"></button>`;
     dialog = document.createElement('dialog');
     dialog.id = 'captureDialog';
     dialog.setAttribute('aria-labelledby', 'capTitle');

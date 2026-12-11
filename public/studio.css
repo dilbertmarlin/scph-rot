@@ -1,4 +1,4 @@
-/* Menu, toolbars and caption buttons use a shared 16-pixel icon strip. */
+/* Studio controls and caption buttons use a shared 16-pixel icon strip. */
 :root {
   --dock: clamp(380px, 32vw, 495px);
   --face: #bbc6d8;
@@ -46,122 +46,130 @@ body[data-workspace=performance] .monitor-col :is(.scene3d-bar, .target-bar, .ad
 .p22 { background-position: -352px 0; }
 .p23 { background-position: -368px 0; }
 #capQuickReplay::before { content: ""; }
-.topbar, .transport, .status-strip {
-  color: var(--ink);
-  background: var(--face);
+/* Raised command buttons beside the monitor and effects they control. */
+.action-group, .mode-switch {
   display: flex;
-  flex-wrap: wrap;
+  gap: 4px;
   align-items: center;
-  flex: none;
-  font-size: 11px;
 }
-.topbar {
-  gap: 0 4px;
-  padding: 2px 4px;
-  border-top: 1px solid var(--light);
-  border-bottom: 1px solid var(--shadow);
-}
-.topbar button, .transport button {
-  color: inherit;
-  font: 11px/16px var(--sans);
-  border: 0;
-  background: transparent;
-  white-space: nowrap;
-  padding: 3px 7px;
-}
-.topbar button:focus-visible, .transport button:focus-visible, .window-key:focus-visible {
-  outline: 1px dotted currentColor;
-  outline-offset: -3px;
-}
-#menuBar, .mode-switch, .transport-group { display: flex; align-items: center; }
-#menuBar > button { padding: 2px 8px; }
-#menuBar > button:is(:hover,:focus-visible,[aria-expanded=true]),
-#menuBar [role=menu] button:is(:focus,:hover):enabled {
-  color: white;
-  background: var(--selected);
-  outline: none;
-}
-#menuBar [role=menu] {
-  position: fixed;
-  z-index: 100;
-  background: var(--face);
-  box-shadow: var(--raise), 2px 2px #0005;
-  padding: 3px;
-  min-width: 184px;
-  max-width: 100vw;
-  max-height: calc(100dvh - 30px);
-  overflow: auto;
-}
-#menuBar [role=menu] button {
-  display: grid;
-  width: 100%;
-  grid-template-columns: 22px 1fr auto;
-  align-items: center;
-  text-align: left;
-  padding: 2px 12px 2px 4px;
-}
-#menuBar [role=menu] span { grid-column: 2; }
-#menuBar [role=menu] button[aria-checked=true]::before {
-  content: "";
-  border: solid currentColor;
-  border-width: 0 0 2px 2px;
-  width: 8px;
-  height: 4px;
-  margin-left: 3px;
-  transform: translateY(-1px) rotate(-45deg);
-}
-#menuBar hr {
-  margin: 3px 2px;
-  border: none;
-  border-top: 1px solid var(--shadow);
-  border-bottom: 1px solid var(--light);
-}
-#menuBar kbd { margin-left: 30px; font: inherit; }
-.mode-switch { margin-left: auto; }
-.mode-switch button, .transport button, .transport-group label {
+.action-group { flex-wrap: wrap; }
+.action-group button, .mode-switch button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 6px;
+  border: 0;
+  background: var(--face);
+  color: var(--ink);
+  box-shadow: var(--raise);
+  min-height: 32px;
+  padding: 6px 11px;
+  font: 12px/16px var(--sans);
+  white-space: nowrap;
 }
-.mode-switch button:hover, .transport button:enabled:hover { box-shadow: inset 1px 1px var(--light), inset -1px -1px var(--shadow); }
-.mode-switch button[aria-pressed=true], .mode-switch button:active, .transport button:enabled:active,
-body:has(#launcherDrawer[open]) #btnOpenLauncher,
-body:has(#savestatesDrawer[open]) #btnOpenSavestates,
-body:has(#settingsDrawer[open]) #btnOpenSettings {
-  background: repeating-conic-gradient(#e3e8f5 0 25%, #c5cede 0 50%) 0 0/2px 2px;
+:is(.action-group,.mode-switch) button:enabled:hover { background: #d4deef; }
+:is(.action-group,.mode-switch) button:enabled:active {
   box-shadow: var(--sunken);
+  background: #a8b8cf;
 }
-.mode-switch button[aria-pressed=true] { font-weight: bold; }
-.mode-switch button { min-width: 96px; }
-.transport {
-  padding: 3px 4px;
-  border-top: 1px solid var(--light);
-  border-bottom: 1px solid #505b71;
-  box-shadow: inset 0 -1px #a3afc5;
+:is(.action-group,.mode-switch) button:focus-visible, .window-key:focus-visible {
+  outline: 1px dotted currentColor;
+  outline-offset: -4px;
 }
-.transport-group { flex-wrap: wrap; padding: 0 4px; gap: 1px; }
-.transport-group + .transport-group { border-left: 1px solid var(--light); box-shadow: -1px 0 var(--shadow); }
-.transport-group label { margin-inline: 5px; cursor: pointer; }
-.transport button { padding: 4px 6px; }
-.transport button:disabled, #menuBar button:disabled {
-  color: #697588;
-  opacity: 1;
-  text-shadow: 1px 1px var(--light);
+.action-group button:disabled .pix, .action-group button:disabled::before { filter: grayscale(1); }
+.mode-switch { margin-bottom: 4px; }
+.mode-switch button {
+  flex: 1;
+  padding-inline: 4px;
+  font-weight: bold;
 }
-.transport button:disabled .pix, .transport button:disabled::before,
-#menuBar button:disabled .pix { filter: grayscale(1); opacity: .52; }
+.mode-switch button[aria-pressed=true],
+.mode-switch button[aria-pressed=true]:enabled:hover {
+  color: white;
+  background: var(--blue-bar);
+  box-shadow: var(--inset);
+}
+.session-actions, .effect-actions, .monitor-playback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+  padding: 6px;
+  background: #34476a;
+  box-shadow: var(--bevel);
+}
+.session-actions { grid-area: session; }
+.utilities, #captureTools { margin-left: auto; }
+.monitor-playback { flex: none; justify-content: space-between; }
+.monitor-playback:has(#playback[hidden] + #captureTools[hidden]) { display: none; }
+.monitor-playback button {
+  min-height: 30px;
+  color: var(--text);
+  background: var(--key);
+  box-shadow: var(--bevel);
+}
+.monitor-playback button:enabled:hover { background: #5a7198; }
+.monitor-playback button:enabled:active { background: var(--pressed); box-shadow: var(--inset); }
+#btnPlayPause { min-width: 78px; }
+#btnPlayPause span { display: inline-flex; gap: 6px; align-items: center; }
+#capStop { background: #88314b; }
 #padDot:not(.connected) { display: none; }
-.transport .undo-count {
-  font: inherit;
-  background: none;
-  color: inherit;
-  box-shadow: none;
-  padding: 0;
-  min-width: 0;
+.help-icon {
+  display: inline-grid;
+  width: 15px;
+  height: 15px;
+  place-items: center;
+  background: #20459d;
+  box-shadow: var(--raise);
+  font: bold 12px/15px Tahoma, sans-serif;
+  color: white;
 }
-.transport .undo-count::before { content: "("; }
-.transport .undo-count::after { content: ")"; }
+.undo-count::before { content: "("; }
+.undo-count::after { content: ")"; }
+
+/* On standby the game choices are already part of the title screen. */
+.monitor-col:has(#screenStage:not(.hidden) #screenPlaceholder:not(.hidden)) + .session-actions #btnOpenLauncher {
+  display: none;
+}
+.monitor-col, .session-actions { container-type: inline-size; }
+@container (max-width: 650px) {
+  .action-group button { gap: 4px; padding-inline: 7px; }
+  #btnPlayPause { min-width: 66px; }
+}
+@container (max-width: 555px) {
+  .monitor-playback .action-group { flex: 1 1 100%; }
+  .monitor-playback button { flex: auto; }
+}
+@container (max-width: 520px) {
+  #sessionFiles:has(#btnSaveCheckpoint:not([hidden])),
+  #sessionFiles:has(#btnSaveCheckpoint:not([hidden])) + .utilities { flex-basis: 100%; }
+  #sessionFiles button, .utilities button { flex: auto; }
+}
+@container (max-width: 385px) {
+  #sessionFiles:has(#btnSaveCheckpoint:not([hidden])) .pix { display: none; }
+}
+@container (max-width: 335px) {
+  #captureTools .pix, #capQuickReplay::before { display: none; }
+  #sessionFiles, .utilities { flex-basis: 100%; }
+}
+.effect-actions {
+  grid-area: effects;
+  gap: 4px;
+  justify-content: center;
+  container-type: inline-size;
+}
+.effect-actions button { flex: auto; padding-inline: 6px; font-weight: bold; }
+.effect-actions .kbd {
+  background: #d6dfef;
+  box-shadow: var(--sunken);
+  color: #243354;
+}
+@container (max-width: 405px) {
+  .effect-actions .kbd { display: none; }
+}
+@container (max-width: 335px) {
+  .effect-actions button { gap: 3px; padding-inline: 5px; }
+}
 #shortcutGrid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px 12px; }
 .shortcut-row { color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 3px; font-size: 12px; }
 .shortcut-row select { padding: 4px; width: auto; min-width: 46px; }
@@ -215,7 +223,8 @@ body:has(#settingsDrawer[open]) #btnOpenSettings {
 #aboutContent img { margin: 4px auto 12px; }
 #keyReference { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 3px 8px; margin-bottom: 12px; }
 #keyReference kbd { text-align: center; padding: 0 5px; box-shadow: var(--raise); font: bold 12px/18px var(--mono); }
-#programInfo .btn { display: block; min-width: 78px; margin: 10px auto; }
+.info-buttons { display: flex; gap: 10px; justify-content: center; margin: 10px auto; }
+.info-buttons .btn { min-width: 78px; }
 
 
 /* The title menu lives only on the standby frame. */
@@ -323,6 +332,7 @@ body:has(#settingsDrawer[open]) #btnOpenSettings {
 
 /* Property-sheet tabs and the effects list */
 .side-workspace {
+  grid-area: workspace;
   min-height: 0;
   min-width: 0;
   display: flex;
@@ -402,7 +412,18 @@ body:has(#settingsDrawer[open]) #btnOpenSettings {
 .studio-panel h3 { color: #daebff; }
 
 /* Status bar fields span both panes. */
-.status-strip { gap: 3px; padding: 3px; border-top: 1px solid var(--light); }
+.status-strip {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  font-size: 11px;
+  color: var(--ink);
+  background: var(--face);
+  border-top: 1px solid var(--light);
+}
 .status-strip > span {
   min-height: 20px;
   padding: 3px 8px;
@@ -444,39 +465,29 @@ body:has(#settingsDrawer[open]) #btnOpenSettings {
 
 @media(max-width: 1120px) {
   :root { --dock: 370px; }
-  .transport-group { padding-inline: 2px; }
-  .transport button { padding-inline: 3px; }
   .target-pill { padding-inline: 6px; }
   .monitor-header .seg { padding-inline: 4px; }
 }
 @media(max-width: 960px) {
   .monitor-card { min-height: unset; }
+  .effect-actions { position: sticky; top: 0; z-index: 3; }
+  .theater .effect-actions button { flex: 1 1 auto; max-width: 165px; }
   .monitor-col { overflow: visible; }
   .side-workspace { overflow: visible; }
   .screen-stage { aspect-ratio: 16/9; min-height: 225px; }
-  .tool-switch { position: sticky; top: 0; z-index: 2; background: #34476a; }
+  .studio:not(.theater) .screen-stage { max-height: 52dvh; }
+  .tool-switch { position: sticky; top: 44px; z-index: 2; background: #34476a; }
   .library-toolbar>.row-gap, .bios-bar, .bios-bar .row-gap, .pad-options { flex-wrap: wrap; }
   .bios-bar input, .library-toolbar input { flex: 1 1 180px; }
-  .transport-group + .transport-group { border: 0; box-shadow: none; }
   .status-strip { position: sticky; bottom: 0; z-index: 2; }
 }
 @media(max-width: 720px) {
   .status-hint, #activeTargetBadge { display: none !important; }
-  .mode-switch { margin: 2px 0 0; width: 100%; }
-  .mode-switch button { flex: 1; }
-  .transport button { padding-inline: 5px; }
   .settings-grid, #shortcutGrid { grid-template-columns: 1fr; }
 }
 @media(max-width: 550px) {
-  #menuBar { flex: 1; justify-content: space-between; flex-wrap: wrap; }
-  #menuBar > button { padding: 4px; }
-  .topbar > .pix { display: none; }
-  .transport { gap: 2px; }
-  .transport-group { flex: 1 1 100%; padding: 0; }
-  .transport-group button { flex: auto; }
-  .transport-group label { margin-left: auto; }
-  .transport button { padding-inline: 2px; }
-  #btnSaveCheckpoint .pix, #btnUndoGlitch .pix, #btnRewind .pix, #btnResetClean .pix { display: none; }
+  .mode-switch button, .action-group button { gap: 3px; padding-inline: 6px; }
+  .mode-switch button { font-weight: normal; }
   .monitor-status { display: none; }
   .monitor-header { justify-content: space-between; }
   .target-pills { flex-basis: 100%; order: 1; }
@@ -492,13 +503,7 @@ body:has(#settingsDrawer[open]) #btnOpenSettings {
   #tab-circuit .row-gap, .live-switch-row { flex-wrap: wrap; }
 }
 @media(max-width: 385px) {
+  .mode-switch .pix, .effect-actions .pix { display: none; }
   .preset-grid, .settings-grid { grid-template-columns: minmax(0, 1fr); }
   .row-gap:has(#profileBadge) { flex-wrap: wrap; }
-}
-@media(min-width: 721px) and (max-width: 1050px) {
-  .transport button { gap: 2px; padding: 4px 2px; }
-  #btnSaveCheckpoint .pix, #btnResetClean .pix, #btnRewind .pix { display: none; }
-}
-@media(min-width: 721px) and (max-width: 965px) {
-  #btnLaunch3D .pix, #btnOpenSavestates .pix, #capQuickPng .pix { display: none; }
 }
