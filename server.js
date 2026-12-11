@@ -2759,6 +2759,8 @@ async function handleRequest(req, res, pathname, query, sendJson) {
           const luaRes = await pcsxLua('glitch_status', {}, 'GET');
           if (luaRes.ok && luaRes.data && luaRes.data.ok) {
             lua = luaRes.data;
+            // A running first-generation scene has no corruption block.
+            if (lua.scene3d?.synth && !synthBridge.supported(lua.scene3d.synth)) delete lua.scene3d.synth;
             if (lua.anchors && lua.anchors[0]) engine.hasCheckpoint = true;
             engine.scene3d = lua.scene3d || { active: false };
             engine.watchdog.lastLuaStaticRam = lua.staticRamFrames || 0;
@@ -2776,7 +2778,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
         streamFps: engine.streamFps,
         streamConnected: Boolean(engine.luaSocket && !engine.luaSocket.destroyed),
         scene3dBuilt: fs.existsSync(SCENE3D_EXE),
-        synthSupported: true,
+        synthSupported: 2,
         scene3d: connected && lua ? engine.scene3d : { active: false },
         discSerial: engine.discSerial,
         gameIdentity: getCurrentGameIdentity(),

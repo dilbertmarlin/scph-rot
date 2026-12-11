@@ -1371,6 +1371,7 @@ function drawFftSpectrum(rawLevels = { bass: 0, mid: 0, high: 0 }, gatedLevels =
 }
 
 function setFftMeters(bass, mid, high, beat) {
+  SynthEffects.meters([bass, mid, high, beat]);
   if ($('fftBass')) $('fftBass').style.width = `${Math.round(Math.min(1, Math.max(0, bass)) * 100)}%`;
   if ($('fftMid')) $('fftMid').style.width = `${Math.round(Math.min(1, Math.max(0, mid)) * 100)}%`;
   if ($('fftHigh')) $('fftHigh').style.width = `${Math.round(Math.min(1, Math.max(0, high)) * 100)}%`;

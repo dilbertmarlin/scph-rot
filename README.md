@@ -26,18 +26,36 @@ The browser, long-running Node host, local files and PCSX-Redux run together on 
 
 Choose **Video Synth** on the title screen, then **Demo Beat** for a 128 BPM pulse. From the cabin, choose **Synth → Start Video Synth** to switch without rebooting. Save your progress first if you're playing a disc game, since starting the built-in scene replaces that session.
 
-[![Wave Terrain running in PCSX-Redux with the picture controls, Demo Beat and live spectrum visible](docs/screenshots/synth.jpg)](docs/screenshots/synth.jpg)
+[![Crystal Grove with the six synth patterns, Demo Beat and live spectrum](docs/screenshots/synth.jpg)](docs/screenshots/synth.jpg)
 
-The included `homebrew/scene3d.exe` draws the geometry, shading and feedback on the emulated PS1 GPU. These are 320 × 240 frames captured from PCSX-Redux.
+The included `homebrew/scene3d.exe` draws the geometry, shading, feedback and corruption on the emulated PS1 GPU. These are 320 × 240 frames from PCSX-Redux.
 
-| Spiral Tunnel | Kaleidoscope | Wave Terrain | Ribbon Orbit |
-| :---: | :---: | :---: | :---: |
-| ![Violet spiral of illuminated rings](public/synth-1.png) | ![Green and blue crystal petals](public/synth-2.png) | ![Striped sun above a rolling grid](public/synth-3.png) | ![Intertwined ribbons with rainbow trails](public/synth-4.png) |
+| Julia Bloom | Crystal Grove | Hypercube |
+| :---: | :---: | :---: |
+| ![Nested contours of a moving Julia set](public/synth-3.png) | ![Recursively branching crystal prisms](public/synth-5.png) | ![Rotating projections of nested tesseracts](public/synth-6.png) |
+| **Spiral Tunnel** | **Kaleidoscope** | **Ribbon Orbit** |
+| ![Violet spiral of illuminated rings](public/synth-1.png) | ![Green and blue crystal petals](public/synth-2.png) | ![Intertwined ribbons with rainbow trails](public/synth-4.png) |
 
-- **Play the picture.** Drag across the PS1 screen to change hue and up or down to change warp. Adjust speed, symmetry and trails, or try **Randomize**. **Undo** reverses a drag or pattern change. **Defaults** restores that pattern's settings.
-- **Play with sound.** Use **Load Song...**, drop a song onto **Audio input**, or choose **Mic**. The browser sends bass, mid, high and beat levels to the PS1. Set **Speed** and **Trails** to zero to see just the audio response. All four patterns can animate in silence.
-- **Save a performance.** Use **Scenes** to save settings or **T** to record and finish a control sequence. For video with sound, start a song or demo beat, select **Capture → Include Circuit Lab song or demo beat**, then press **V** to start and stop recording. Microphone input drives the visuals but is excluded from recordings.
-- **Return to the cabin.** **Back to Cabin** keeps the audio available in Patchbay. **Stop All** exits the running synth and stops its audio and effects.
+Drag horizontally on the PS1 screen to change hue and vertically to change warp. Use the pattern selector under the monitor to switch looks while keeping the current effects and routes. All six patterns animate in silence.
+
+### Corrupt the synth
+
+Press **B** or choose **Corrupt Synth** to try a random combination. Open **Effects** to tear vertices, drop drawing packets, scramble colors, shift scanlines, splice geometry or split the previous frame into colored echoes. Choose **Stack** to layer presets. Stars pin your favorites to **Performance**.
+
+| Hypercube with Bad sync | Julia Bloom driven by five audio routes |
+| :---: | :---: |
+| [![Synth effects and GPU controls](docs/screenshots/synth-effects.jpg)](docs/screenshots/synth-effects.jpg) | [![Audio routes with signed depths and frequency meters](docs/screenshots/synth-routing.jpg)](docs/screenshots/synth-routing.jpg) |
+
+1. Click **Map Audio...** and choose **Demo Beat**, **Load Song...** or **Mic**. You can also drop a song onto the audio panel.
+2. Choose **Beat damage** to send bass to vertex tear, mids to RGB echo, highs to color rot and beats to scan slip. **Motion** replaces the routes with a set of picture controls.
+3. Use **+ Add route** to create up to eight connections. Each can drive any of the six glitches or speed, warp, symmetry, hue or trails. Multiple bands can drive one control. Negative depth pulls a control down as the band gets louder.
+4. Adjust center frequency, width and threshold for each band below the spectrum. Set **Synth → Auto response** to zero to isolate your custom routes.
+
+**Undo** reverses the last edit. **Reset sliders** zeros the six glitch controls. **Clear FX** also removes routes to those controls, keeping motion routes and the current pattern. **Back to Cabin** keeps the audio available in Patchbay. **Stop All** exits the synth and stops its audio and effects.
+
+**Scenes** saves the pattern, controls and routing. Press **T** to record and finish a control sequence. For video with sound, start a song or demo beat, select **Capture → Include Circuit Lab song or demo beat**, then press **V** to start and stop recording. Microphone input drives the visuals but is excluded from recordings.
+
+If upgrading from a previous build, restart the host and emulator through `launch.bat` and start a fresh synth session. Older PS1 save states contain the previous executable and cannot run the new effects.
 
 ## Screenshot walkthrough
 

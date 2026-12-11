@@ -1,6 +1,22 @@
 /* The synthesizer is another instrument in the existing property sheet. */
 .synth-running #scene3dBar { display: none; }
-.synth-running:has(#synthWorkspace:not([hidden])):has(#screenStage:not(.hidden)) :is(.target-bar, #activeTargetBadge) { display: none; }
+.synth-running :is(.target-bar, #activeTargetBadge), #vsQuick { display: none; }
+.synth-running #vsQuick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 5px;
+  background: var(--surface);
+  box-shadow: var(--bevel);
+  flex: none;
+}
+#vsQuick :is(select,button) { min-height: 25px; padding: 4px 9px; }
+#vsQuick select { width: 140px; margin-right: auto; }
+#vsQuick .kbd { background: #52243a; color: white; }
+@container (max-width: 450px) {
+  #vsQuick :is(select,button) { flex: 1 0 43%; }
+}
 .synth-running #screenStage { cursor: crosshair; touch-action: none; }
 .synth-running [data-tool="synth"]::before {
   content: "";
@@ -12,8 +28,8 @@
   margin-right: 4px;
   vertical-align: 1px;
 }
-#synthWorkspace { container-type: inline-size; }
-#synthWorkspace .panel-heading { justify-content: space-between; }
+:is(#synthWorkspace,#synthFxWorkspace) { container-type: inline-size; }
+:is(#synthWorkspace,#synthFxWorkspace) .panel-heading { justify-content: space-between; }
 #vsPlay { padding: 5px 10px; font-weight: bold; }
 .synth-patterns, .synth-sliders {
   display: grid;
@@ -47,18 +63,64 @@
 }
 .synth-sliders .slider-group { gap: 3px; }
 .synth-sliders .slider-head { font-size: 11px; }
-#synthWorkspace .ext-audio-box { box-shadow: var(--inset); padding: 8px; }
-#vsAudio .ext-audio-box > .row-between, #vsAudio .row-gap { flex-wrap: wrap; }
-#vsAudio .ext-audio-title { flex-basis: 100%; max-width: 100%; }
-#vsAudio .ext-audio-box > .row-between .row-gap { flex: 1; gap: 3px; }
-#vsAudio .rack-mini-btn { flex: auto; min-height: 25px; }
-#vsAudio #fftSpecCanvas { height: 84px; }
-#vsAudio .fft-bars { order: -1; }
+#vsPresets .btn:not(.pin-btn) { width: 100%; height: 100%; padding: 4px 20px 4px 5px; }
+#vsPresets .pin-btn { color: #bdcde5; padding: 0; justify-content: center; }
+#vsPresets .pin-btn:is(:hover,[aria-pressed=true]) { color: var(--amber); background: none; box-shadow: none; }
+#vsPresets img, .deck-pad img { width: 44px; height: 33px; image-rendering: pixelated; }
+#vsRouteTitle { scroll-margin-top: 10px; }
+#vsPatchbay {
+  background: var(--well);
+  box-shadow: var(--inset);
+  padding: 8px;
+}
+#vsPatchbay .btn { flex: auto; padding-inline: 3px; }
+#vsPatchbay .row-gap { gap: 4px; }
+#vsRouteHelp { margin: 6px 0 0; font-size: 11px; line-height: 15px; }
+.vs-route, .vs-route-head {
+  display: grid;
+  grid-template-columns: 20% 30% minmax(0,1fr) 19px;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+}
+.vs-route-head { font-size: 11px; color: #b9ccea; }
+.vs-route-head:has(+ #vsRoutes:empty) { display: none; }
+.vs-route select { min-width: 0; width: 100%; padding: 3px 1px; font-size: 11px; }
+.vs-route[data-source="1"] { --band: #ff7684; }
+.vs-route[data-source="2"] { --band: #ffc043; }
+.vs-route[data-source="3"] { --band: #24e3cc; }
+.vs-route[data-source="4"] { --band: #c198ff; }
+.vs-route select:first-child { color: var(--band); font-weight: bold; }
+.vs-route label { display: flex; gap: 3px; align-items: center; min-width: 0; padding: 3px 0; position: relative; }
+.vs-route label::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  width: var(--signal,0);
+  background: var(--band);
+}
+.vs-route label span { font: bold 11px var(--mono); min-width: 4ch; text-align: right; }
+.vs-route label input { min-width: 0; }
+.vs-route .window-key { width: 19px; height: 20px; min-width: 0; }
+#vsRack summary { cursor: pointer; padding: 7px; box-shadow: var(--bevel); font-weight: bold; }
+#vsRack #tab-circuit { display: flex; flex-direction: column; gap: 8px; padding: 7px 0; }
+:is(#synthWorkspace, #synthFxWorkspace) .ext-audio-box { box-shadow: var(--inset); padding: 8px; }
+:is(#vsAudio, #vsFxAudio) .ext-audio-box > .row-between, :is(#vsAudio, #vsFxAudio) .row-gap { flex-wrap: wrap; }
+:is(#vsAudio, #vsFxAudio) .ext-audio-title { flex-basis: 100%; max-width: 100%; }
+:is(#vsAudio, #vsFxAudio) .ext-audio-box > .row-between .row-gap { flex: 1; gap: 3px; }
+:is(#vsAudio, #vsFxAudio) .rack-mini-btn { flex: auto; min-height: 25px; }
+:is(#vsAudio, #vsFxAudio) #fftSpecCanvas { height: 84px; }
+:is(#vsAudio, #vsFxAudio) .fft-bars { order: -1; }
 @container (max-width: 315px) {
+  #vsPatchbay { padding: 5px; }
+  .vs-route, .vs-route-head { grid-template-columns: 22% 32% minmax(0,1fr) 19px; gap: 2px; }
+  #vsPresets img { width: 32px; height: 24px; }
   .synth-patterns .btn { gap: 4px; }
   .synth-patterns img { width: 40px; height: 30px; }
   .synth-sliders { gap: 5px 8px; padding: 6px; }
-  #vsAudio .audio-track-bar { flex-wrap: wrap; }
+  :is(#vsAudio, #vsFxAudio) .audio-track-bar { flex-wrap: wrap; }
 }
 @media(max-width: 385px) {
   .tool-switch button, .tool-switch button[aria-pressed=true] { padding-inline: 2px; }

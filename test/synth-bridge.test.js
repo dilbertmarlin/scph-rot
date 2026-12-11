@@ -4,7 +4,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createSynthBridge } = require('../synth-bridge');
 
-const patch = { mode: 2, speed: 40, warp: 72, symmetry: 7, hue: 183, trails: 52, response: 90 };
+const legacy = { mode: 2, speed: 40, warp: 72, symmetry: 7, hue: 183, trails: 52, response: 90 };
+const patch = {
+  ...legacy, mode: 6, tear: 100, drop: 23, crush: 10, slip: 7, splice: 55, echo: 90,
+  route1: 101000, route2: 202200, route3: 306100, route4: 408001,
+  route5: 109052, route6: 210080, route7: 0, route8: 411200,
+};
+const message = controls => 'SYN ' + Object.values(controls).join(' ');
 
 test('Video Synth forwards named controls to Lua and returns the native acknowledgement', async () => {
   const calls = [];
@@ -17,29 +23,56 @@ test('Video Synth forwards named controls to Lua and returns the native acknowle
   const result = await bridge.set(patch);
   assert.equal(result.status, 200);
   assert.deepEqual(result.data.synth, patch);
-  assert.deepEqual(calls, [['scene3d_synth', patch]]);
+  assert.deepEqual(calls, [['scene3d_synth2', patch]]);
+  assert.equal(bridge.supported(patch), true);
+});
+
+test('Seven original controls still work and clear previous effects and routes', async () => {
+  const sent = [];
+  const bridge = createSynthBridge({
+    async pcsxLua(name, params) { return { ok: true, status: 200, data: { ok: true, synth: params } }; },
+    sendControlToLua: line => sent.push(line),
+  });
+  const result = await bridge.set(legacy);
+  const expected = {
+    ...legacy, tear: 0, drop: 0, crush: 0, slip: 0, splice: 0, echo: 0,
+    route1: 0, route2: 0, route3: 0, route4: 0, route5: 0, route6: 0, route7: 0, route8: 0,
+  };
+  assert.deepEqual(result.data.synth, expected);
+  bridge.forwardControl(message(legacy));
+  assert.deepEqual(sent, [message(expected)]);
 });
 
 test('HTTP and streaming controls reject invalid ranges and incomplete patches before forwarding', async () => {
   const bridge = createSynthBridge({ pcsxLua: assert.fail, sendControlToLua: assert.fail });
   const invalid = [
-    { mode: -1 }, { mode: 5 }, { speed: 101 }, { warp: -1 }, { symmetry: 2 },
+    { mode: -1 }, { mode: 7 }, { speed: 101 }, { warp: -1 }, { symmetry: 2 },
     { symmetry: 17 }, { hue: 256 }, { trails: 101 }, { response: -1 }, { speed: 2.5 },
+    { tear: 101 }, { drop: -1 }, { crush: 1.5 }, { slip: 101 }, { splice: -1 }, { echo: 101 },
+    { route1: 1000 }, { route2: 501100 }, { route3: 100000 }, { route4: 112000 },
+    { route5: 101201 }, { route6: 311999 }, { route7: -1 }, { route8: 411200.1 },
   ];
   for (const change of invalid) {
     const body = { ...patch, ...change };
+    assert.equal(bridge.supported(body), false);
     assert.equal((await bridge.set(body)).status, 400);
-    bridge.forwardControl('SYN ' + Object.values(body).join(' '));
+    bridge.forwardControl(message(body));
   }
-  for (const body of [null, {}, { ...patch, warp: '30' }, { ...patch, mode: true }, { ...patch, extra: 1 }]) {
+  const { route8, ...partial } = patch;
+  for (const body of [null, {}, partial, { ...partial, route9: route8 }, { ...legacy, tear: 1 },
+    { ...patch, warp: '30' }, { ...patch, mode: true }, { ...patch, extra: 1 }]) {
     assert.equal((await bridge.set(body)).status, 400);
   }
+  bridge.forwardControl(message(partial));
+  bridge.forwardControl(message(patch) + ' 0');
 });
 
 test('Each control message sends at most one Lua command and preserves ordinary camera and audio input', () => {
   const sent = [];
   const bridge = createSynthBridge({ sendControlToLua: line => sent.push(line) });
-  const valid = ['SYN 0 0 0 3 0 0 0', 'SYN 4 100 100 16 255 100 100', 'CAM 0 1 2 3 4 0 0 0 0 0', 'AUD 0.40 1 0 0'];
+  const valid = [message(patch), message({ ...patch, mode: 5 }), 'SYN 0 0 0 3 0 0 0' + ' 0'.repeat(14),
+    'SYN 6 100 100 16 255 100 100' + ' 100'.repeat(6) + ' 411200'.repeat(8),
+    'CAM 0 1 2 3 4 0 0 0 0 0', 'AUD 0.40 1 0 0'];
   for (const line of valid) assert.equal(bridge.forwardControl(line), line);
   for (const line of [
     'SYN 1 2 3 4 5 6', 'SYN 1 2 3 4 5 6 7 8', 'SYN 1 2 3 4 5 6 1e1',
@@ -49,8 +82,14 @@ test('Each control message sends at most one Lua command and preserves ordinary 
 });
 
 test('Missing native support is reported even when an old bridge returns a generic success', async () => {
-  for (const reply of [{ ok: false, status: 404 }, { ok: true, status: 200, data: { ok: true } }]) {
+  for (const reply of [
+    { ok: false, status: 404 },
+    { ok: true, status: 200, data: { ok: true } },
+    { ok: true, status: 200, data: { ok: true, synth: legacy } },
+    { ok: true, status: 200, data: { ok: true, synth: { ...patch, route1: 999999 } } },
+  ]) {
     const bridge = createSynthBridge({ pcsxLua: async () => reply });
+    assert.equal(bridge.supported(reply.data?.synth), false);
     const result = await bridge.set(patch);
     assert.equal(result.status, 409);
     assert.equal(result.data.ok, false);
@@ -67,7 +106,7 @@ test('Stop All and Reset to Clean exit synth mode after stopping effects or rest
   });
   await bridge.stop();
   const result = await bridge.reset(2);
-  const exit = ['scene3d_set', { stopSynth: 1 }];
+  const exit = ['scene3d_synth2', { stopSynth: 1 }];
   assert.deepEqual(calls, ['stop', exit, ['restore', 2], exit]);
   assert.deepEqual(result, { ok: true, restoredDisk: true });
 });

@@ -66,8 +66,8 @@ window.Studio = (() => {
   let parent=null,children=[],chosen=-1,parentSource=null,busy=false;
   function ranges(synthMode) {
     const out={};
-    const bar=synthMode?'vsSliders':profileBars[app.profileId];
-    if(bar) for(const n of $(bar).querySelectorAll('input[type=range]')) {
+    const bars=synthMode?['vsSliders','vsFxSliders']:[profileBars[app.profileId]];
+    for(const bar of bars) if(bar) for(const n of $(bar).querySelectorAll('input[type=range]')) {
       out[n.id]=[+n.min,+n.max,n.getAttribute('aria-label') || n.closest('.slider-group').querySelector('span').textContent];
     }
     return out;
@@ -76,8 +76,8 @@ window.Studio = (() => {
     workspace=work;
     document.body.dataset.workspace=work;
     const name=tab==='main'?work:tab;
-    VideoSynth.show(name==='synth');
     for(const n of document.querySelectorAll('.side-workspace > section')) n.hidden=n.id!==name+'Workspace';
+    VideoSynth.show();
     for(const b of document.querySelectorAll('button[data-workspace]')) b.setAttribute('aria-pressed',b.dataset.workspace===work);
     for(const b of document.querySelectorAll('button[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===tab);
     $('mainTool').textContent={studio:'Effects',performance:'Perform',lab:'Inspector'}[work];
@@ -112,7 +112,7 @@ window.Studio = (() => {
     return wrap;
   }
   function pinList() {
-    const source=app.profile?.presets || [];
+    const source=VideoSynth.active()?SynthRouting.presets:app.profile?.presets || [];
     const pins=source.filter(p=>favorites.has(p.id));
     return pins.length?pins:source;
   }
@@ -135,6 +135,7 @@ window.Studio = (() => {
       if(k) k.textContent=keys[action];
       $(id).title=names[action]+' ('+keys[action]+')';
     }
+    $('vsCorrupt').querySelector('.kbd').textContent=keys.warp;
   }
   function shortcut(e) {
     if(e.shiftKey || e.isComposing || e.key.length!==1) return false;
@@ -143,7 +144,8 @@ window.Studio = (() => {
     e.preventDefault();
     if(e.repeat) return true;
     const buttons={undo:'btnUndoGlitch',reset:'btnResetClean',warp:'btnWarpShapes',expand:'btnToggleTheater',record:'trackRecord',play:'trackPlay',stop:'btnStopAll'};
-    if(buttons[action]) $(buttons[action]).click();
+    if(action==='warp' && VideoSynth.active()) $('vsCorrupt').click();
+    else if(buttons[action]) $(buttons[action]).click();
     else run(()=>CaptureStudio[{png:'savePng',replay:'saveReplay',video:'toggleRecording'}[action]]())();
     return true;
   }
@@ -221,7 +223,7 @@ window.Studio = (() => {
     const collect=(ids,prop)=>Object.fromEntries(ids.map(id=>[id,$(id)[prop]]));
     return {
       rack:clone(lastRack || {modules:[]}),seed,profile:app.profileId,
-      synthMode:VideoSynth.mode(),
+      synthMode:VideoSynth.mode(),synthRoutes:SynthEffects.routes(),
       values:Object.fromEntries(rangeIds.map(id=>[id,+$(id).value])),
       flags:collect(flags,'checked'),settings:collect(settings,'value'),
       cam:clone(app.cam),bands:clone(app.extAudio.bands),band:app.extAudio.selectedBand,
@@ -264,6 +266,8 @@ window.Studio = (() => {
       setTargetRect(r.x,r.y,r.width,r.height,s.kind,true);
     }
     syncSliderLabels();
+    SynthEffects.setRoutes(s.synthRoutes);
+    for(const n of SynthEffects.faders) if(s.values[n.id]==null) n.value=0;
     VideoSynth.restore(s.synthMode || 0);
     sendCamToPs1();sendTr1SlidersToPs1();sendDoaSlidersToPs1();sendGermsSlidersToPs1();
   }
@@ -718,12 +722,12 @@ window.Studio = (() => {
     let beforeSlider;
     function rememberStart(e) {
       if (app.connected && !e.repeat && (e.target.matches('.scene3d-bar input') ||
-          (VideoSynth.active() && e.target.matches('#vsSliders input')))) beforeSlider=snapshot();
+          (VideoSynth.active() && e.target.matches('#vsSliders input, #vsFxSliders input, #vsRoutes input')))) beforeSlider=snapshot();
     }
     document.addEventListener('pointerdown',rememberStart,true);
     document.addEventListener('keydown',rememberStart,true);
     document.addEventListener('change',e=>{
-      if (!beforeSlider || !app.connected || !e.target.matches('.scene3d-bar input, #vsSliders input')) return;
+      if (!beforeSlider || !app.connected || !e.target.matches('.scene3d-bar input, #vsSliders input, #vsFxSliders input, #vsRoutes input')) return;
       recordGesture(beforeSlider);
       beforeSlider=null;
     });

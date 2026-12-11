@@ -28,7 +28,7 @@ window.PerformanceDeck = (() => {
   }
 
   function loadProfile() {
-    const current = app.profileId || 'generic';
+    const current = VideoSynth.active() ? 'synth' : app.profileId || 'generic';
     if (profile === current) return;
     profile = current;
     assignments = [];
@@ -61,6 +61,7 @@ window.PerformanceDeck = (() => {
         step: field === 'speed' && group !== 'modules' ? 0.05 : 1 });
     }
     for (const [id, label] of Object.entries(extraRanges)) {
+      if (s.synthMode && id !== 'audioVol') continue;
       const input = $(id);
       if (!input || map.has('values/' + id + '#1')) continue;
       map.set('control/' + id, { label, input, bounds: [Number(input.min), Number(input.max)],
@@ -214,6 +215,7 @@ window.PerformanceDeck = (() => {
 
   async function play(p) {
     if (!p || !app.connected) return notify('Start a game or the 3D test scene first.', 'warn');
+    if (VideoSynth.active()) return SynthEffects.preset(p);
     // Studio.onAction refreshes the rack after a successful preset request.
     try { await runInstantPreset(p.id); } catch (e) { fail(e); }
   }
@@ -222,10 +224,11 @@ window.PerformanceDeck = (() => {
     if (!panel) return;
     loadProfile();
     pads = Studio.pinList();
-    const filtered = pads.length > 0 && pads.length < (app.profile?.presets?.length || 0);
+    const synth = VideoSynth.active();
+    const filtered = pads.length > 0 && pads.length < (synth ? SynthRouting.presets.length : app.profile?.presets?.length || 0);
     $('deckPadTitle').textContent = filtered ? 'Pinned effects' : 'Effect pads';
     $('deckPadTip').hidden = filtered;
-    $('deckStack').checked = $('chkStackPresets').checked;
+    $('deckStack').checked = $(synth ? 'vsStack' : 'chkStackPresets').checked;
     const list = $('deckPads');
     list.replaceChildren();
     for (const p of pads) {
@@ -234,7 +237,7 @@ window.PerformanceDeck = (() => {
       pad.title = p.desc || p.name;
       const name = document.createElement('span');
       name.textContent = p.name;
-      pad.append(Previews.preset(p), name);
+      pad.append(synth ? SynthEffects.preview(p) : Previews.preset(p), name);
       pad.addEventListener('click', () => play(p));
       list.append(pad);
     }
@@ -395,7 +398,7 @@ window.PerformanceDeck = (() => {
       });
     }
     bind($('deckMorph'), 'morph');
-    $('deckStack').addEventListener('change', () => { $('chkStackPresets').checked = $('deckStack').checked; });
+    $('deckStack').addEventListener('change', () => { $(VideoSynth.active() ? 'vsStack' : 'chkStackPresets').checked = $('deckStack').checked; });
     $('deckMidi').addEventListener('click', toggleMidi);
     $('deckTarget').addEventListener('change', () => { learning = null; showMidi(); });
     $('deckLearn').addEventListener('click', () => {

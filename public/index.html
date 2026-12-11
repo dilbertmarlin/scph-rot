@@ -24,7 +24,8 @@
       <div class="help-content" id="quickContent">
         <p><b>Getting started</b></p>
         <p>Choose 3D Test Scene to explore the cabin, Video Synth to play with patterns, or Load Game / BIOS to select a disc.</p>
-        <p>In Synth, pick a pattern and drag on the PS1 screen to change hue and warp. Try Demo Beat or drop a song onto Audio input. Back to Cabin keeps the scene running.</p>
+        <p>In Synth, pick a pattern and drag on the PS1 screen to change hue and warp. Try Demo Beat or drop a song onto Audio input.</p>
+        <p>While the synth runs, open Effects to corrupt the picture. Use Map Audio to send a frequency band to a picture control or glitch. Negative depth reverses the movement. Set Auto response to zero to see just your own routes.</p>
         <p>Click Save Checkpoint before experimenting. Choose a target below the monitor and click an effect.</p>
         <p>Undo reverses the last change. Stop All turns off active effects. Reset to Clean restores the checkpoint.</p>
         <p><b>Keyboard shortcuts</b></p>
@@ -408,6 +409,12 @@
         </div>
 
         <!-- SIMPLE "WHERE TO APPLY" SELECTOR (AUTO-POPULATED PER GAME / GPU HARDWARE) -->
+        <div id="vsQuick" role="group" aria-label="Live synth controls">
+          <select id="vsPattern" aria-label="Current pattern"></select>
+          <button class="btn btn-danger" id="vsCorrupt">Corrupt Synth <span class="kbd"></span></button>
+          <button class="btn" id="vsClean">Clear FX</button>
+          <button class="btn" id="vsMap">Map Audio...</button>
+        </div>
         <div class="target-bar">
           <span class="target-label">Apply to</span>
           <div class="target-pills" id="targetPills">
@@ -1146,6 +1153,36 @@
         </div>
       </div>
     </section>
+      <section id="synthFxWorkspace" class="studio-panel" hidden>
+        <div class="panel-heading">
+          <h2>Synth corruption</h2>
+          <label class="stack-pill"><input type="checkbox" id="vsStack" /> Stack</label>
+        </div>
+        <div id="vsPresets" class="synth-patterns" role="group" aria-label="Synth effects"></div>
+        <div class="row-between">
+          <h3>GPU controls</h3>
+          <button class="btn btn-sm" id="vsResetFx">Reset sliders</button>
+        </div>
+        <div class="synth-sliders" id="vsFxSliders"></div>
+        <div class="row-between">
+          <h3 id="vsRouteTitle">Frequency routing</h3>
+          <button class="btn btn-sm btn-outline-teal" id="vsAddRoute">+ Add route</button>
+        </div>
+        <div id="vsPatchbay" role="group" aria-labelledby="vsRouteTitle">
+          <div class="row-gap">
+            <button class="btn btn-sm" id="vsBeatMap" title="Replace routes with bass spikes, midrange ghosts, high color rot and beat slips">Beat damage</button>
+            <button class="btn btn-sm" id="vsMotionMap" title="Replace routes with bass warp, midrange hue, high trails and beat symmetry">Motion</button>
+            <button class="btn btn-sm" id="vsNoMap">Clear routes</button>
+          </div>
+          <div class="vs-route-head"><span>Source</span><span>Destination</span><span>Depth</span></div>
+          <div id="vsRoutes"></div>
+          <p class="studio-note" id="vsRouteHelp">Pick a routing preset or add a route. Tune the bands below.</p>
+        </div>
+        <div id="vsFxAudio"></div>
+        <details id="vsRack">
+          <summary>Circuit Lab</summary>
+        </details>
+      </section>
       <section id="synthWorkspace" class="studio-panel" hidden>
         <div class="panel-heading">
           <h2>PS1 Video Synth</h2>
@@ -1155,8 +1192,10 @@
         <div class="synth-patterns" role="group" aria-label="Visual pattern">
           <button class="btn" data-pattern="1" aria-pressed="true"><img src="synth-1.png" width="52" height="39" alt="" />Spiral Tunnel</button>
           <button class="btn" data-pattern="2" aria-pressed="false"><img src="synth-2.png" width="52" height="39" alt="" />Kaleidoscope</button>
-          <button class="btn" data-pattern="3" aria-pressed="false"><img src="synth-3.png" width="52" height="39" alt="" />Wave Terrain</button>
+          <button class="btn" data-pattern="3" aria-pressed="false"><img src="synth-3.png" width="52" height="39" alt="" />Julia Bloom</button>
           <button class="btn" data-pattern="4" aria-pressed="false"><img src="synth-4.png" width="52" height="39" alt="" />Ribbon Orbit</button>
+          <button class="btn" data-pattern="5" aria-pressed="false"><img src="synth-5.png" width="52" height="39" alt="" />Crystal Grove</button>
+          <button class="btn" data-pattern="6" aria-pressed="false"><img src="synth-6.png" width="52" height="39" alt="" />Hypercube</button>
         </div>
         <div class="row-between">
           <h3>Picture controls</h3>
@@ -1187,8 +1226,8 @@
             <input type="range" id="vsTrails" aria-label="Trails" min="0" max="100" value="65" />
           </label>
           <label class="slider-group">
-            <span class="slider-head"><span>Audio response</span><output class="slider-val" for="vsResponse"></output></span>
-            <input type="range" id="vsResponse" aria-label="Audio response" min="0" max="100" value="80" />
+            <span class="slider-head" title="Built-in reaction to sound. Custom mappings work even at zero."><span>Auto response</span><output class="slider-val" for="vsResponse"></output></span>
+            <input type="range" id="vsResponse" aria-label="Auto response" min="0" max="100" value="80" />
           </label>
         </div>
         <h3>Audio input</h3>
@@ -1220,6 +1259,8 @@
   <script src="capture.js"></script>
   <script src="lab.js"></script>
   <script src="performance.js"></script>
+  <script src="synth-routing.js"></script>
+  <script src="synth-effects.js"></script>
   <script src="synth.js"></script>
   <script src="studio.js"></script>
 </body>

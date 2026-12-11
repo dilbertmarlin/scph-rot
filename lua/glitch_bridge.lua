@@ -12,7 +12,7 @@ local bit = require('bit')
 local RAM_SIZE = 2 * 1024 * 1024
 local CTRL_OFFSET = 0x1E0000
 local SCENE3D_MAGIC = 0x33445850
-local SYNTH_MAGIC = 0x53594E31
+local SYNTH_MAGIC = 0x53594E32
 local STREAM_PORT = 3334
 local MAX_UNDO = 6
 local MAX_REWIND = 5
@@ -387,32 +387,52 @@ local function synthControl()
     if ctrl[0] == SCENE3D_MAGIC and ctrl[13] == SYNTH_MAGIC then return ctrl end
 end
 
+-- Wire order, with explicit PS1 word indices to leave audio (21–25) alone.
 local synthFields = {
-    { 'mode', 0, 4 }, { 'speed', 0, 100 }, { 'warp', 0, 100 }, { 'symmetry', 3, 16 },
-    { 'hue', 0, 255 }, { 'trails', 0, 100 }, { 'response', 0, 100 },
+    { 'mode', 14, 0, 6 }, { 'speed', 15, 0, 100 }, { 'warp', 16, 0, 100 }, { 'symmetry', 17, 3, 16 },
+    { 'hue', 18, 0, 255 }, { 'trails', 19, 0, 100 }, { 'response', 20, 0, 100 },
+    { 'tear', 26, 0, 100 }, { 'drop', 27, 0, 100 }, { 'crush', 28, 0, 100 },
+    { 'slip', 29, 0, 100 }, { 'splice', 30, 0, 100 }, { 'echo', 31, 0, 100 },
 }
+for i = 1, 8 do synthFields[#synthFields + 1] = { 'route' .. i, 31 + i } end
+
+local function validSynthValue(field, v)
+    if field[3] then return v >= field[3] and v <= field[4] end
+    if v == 0 then return true end
+    local source, target = math.floor(v / 100000), math.floor(v / 1000) % 100
+    return source >= 1 and source <= 4 and target >= 1 and target <= 11 and v % 1000 <= 200
+end
 
 local function synthJson(ctrl)
-    if not ctrl then return 'null' end
+    if not ctrl then return nil end
     local fields = {}
     for i, field in ipairs(synthFields) do
-        fields[i] = string.format('"%s":%d', field[1], ctrl[13 + i])
+        local v = tonumber(ctrl[field[2]])
+        if not validSynthValue(field, v) then return nil end
+        fields[i] = string.format('"%s":%d', field[1], v)
     end
     return '{' .. table.concat(fields, ',') .. '}'
 end
 
-local function writeSynth(ctrl, values)
-    if #values ~= #synthFields then return false end
+local function writeSynth(ctrl, values, count)
+    count = count or #values
+    if count ~= 7 and count ~= #synthFields then return false end
     for i, field in ipairs(synthFields) do
-        local v = values[i]
-        if not v or not v:match('^%d%d?%d?$') then return false end
+        local v = i > count and '0' or values[i]
+        if not v or #v > 6 or not v:match('^%d+$') then return false end
         v = tonumber(v)
-        if v < field[2] or v > field[3] then return false end
+        if not validSynthValue(field, v) then return false end
         values[i] = v
     end
     -- Validate the entire packet before writing anything, and publish mode last.
-    for i = #synthFields, 1, -1 do ctrl[13 + i] = values[i] end
+    for i = #synthFields, 1, -1 do ctrl[synthFields[i][2]] = values[i] end
     return true
+end
+
+local function stopSynth(ctrl)
+    if not ctrl then return end
+    ctrl[14] = 0
+    for word = 26, 39 do ctrl[word] = 0 end
 end
 
 local function saveAnchor(slot)
@@ -1023,11 +1043,12 @@ PCSX.WebServer.Handlers['glitch_status'] = wrapHandler(function()
     local anchorList = {}
     for i = 0, 3 do table.insert(anchorList, state.anchors[i] ~= nil and 'true' or 'false') end
     local s3d = readScene3DInfo()
+    local synth = s3d.active and synthJson(synthControl())
     local s3dJson = s3d.active and string.format(
-        '{"active":true,"camX":%d,"camY":%d,"camZ":%d,"camYaw":%d,"camPitch":%d,"autoOrbit":%d,"vertJitter":%d,"uvWarp":%d,"colorTint":%d,"meshAddr":%d,"meshBytes":%d,"synth":%s}',
+        '{"active":true,"camX":%d,"camY":%d,"camZ":%d,"camYaw":%d,"camPitch":%d,"autoOrbit":%d,"vertJitter":%d,"uvWarp":%d,"colorTint":%d,"meshAddr":%d,"meshBytes":%d%s}',
         s3d.camX, s3d.camY, s3d.camZ, s3d.camYaw, s3d.camPitch,
         s3d.autoOrbit, s3d.vertJitter, s3d.uvWarp, s3d.colorTint, s3d.meshAddr, s3d.meshBytes,
-        synthJson(synthControl())
+        synth and ',"synth":' .. synth or ''
     ) or '{"active":false}'
 
     local live = state.live
@@ -5564,10 +5585,7 @@ end)
 
 PCSX.WebServer.Handlers['scene3d_set'] = wrapHandler(function(req)
     local p = parseParams(req)
-    if p.stopSynth == '1' then
-        local ctrl = synthControl()
-        if ctrl then ctrl[14] = 0 end
-    end
+    if p.stopSynth == '1' then stopSynth(synthControl()) end
     local fields = {
         camX = 1, camY = 2, camZ = 3, camYaw = 4, camPitch = 5,
         autoOrbit = 6, vertJitter = 7, uvWarp = 8, colorTint = 9, resetGeom = 10
@@ -5578,18 +5596,27 @@ PCSX.WebServer.Handlers['scene3d_set'] = wrapHandler(function(req)
     return jsonResponse('{"ok":true}')
 end)
 
-PCSX.WebServer.Handlers['scene3d_synth'] = wrapHandler(function(req)
+PCSX.WebServer.Handlers['scene3d_synth2'] = wrapHandler(function(req)
     local ctrl = synthControl()
     if not ctrl then
         return jsonResponse('{"ok":false,"error":"Start the updated built-in 3D scene to use Video Synth."}', '409 Conflict')
     end
     local params = parseParams(req)
-    local values = {}
+    local values, count = {}, 0
+    for _ in pairs(params) do count = count + 1 end
+    if count == 1 and params.stopSynth == '1' then
+        stopSynth(ctrl)
+        return jsonResponse('{"ok":true}')
+    end
     for i, field in ipairs(synthFields) do values[i] = params[field[1]] end
-    if not writeSynth(ctrl, values) then
+    if not writeSynth(ctrl, values, count) then
         return jsonResponse('{"ok":false,"error":"Invalid Video Synth controls."}', '400 Bad Request')
     end
-    return jsonResponse('{"ok":true,"synth":' .. synthJson(ctrl) .. '}')
+    local synth = synthJson(ctrl)
+    if not synth then return jsonResponse('{"ok":false,"error":"Invalid Video Synth state."}', '409 Conflict') end
+    return jsonResponse('{"ok":true,"synth":' .. synth .. '}')
 end)
+-- Legacy hosts can request the seven original controls on a SYN2 scene.
+PCSX.WebServer.Handlers['scene3d_synth'] = PCSX.WebServer.Handlers['scene3d_synth2']
 
 print('[SCPH-ROT] 60 FPS Lua bridge v' .. state.version .. ' ready (Undo + Rolling Rewind + Health Monitor)')

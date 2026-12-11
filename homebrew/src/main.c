@@ -44,6 +44,8 @@ typedef struct {
     volatile int32_t mode, speed, warp, symmetry, hue, trails, response;
     volatile int32_t bass, mid, high, beat;
     volatile uint32_t audioTick;
+    volatile int32_t tear, drop, crush, slip, splice, echo;
+    volatile int32_t routes[8];
 } SynthControl;
 
 typedef struct {
@@ -65,6 +67,8 @@ typedef struct {
 
 _Static_assert(offsetof(SceneControlBlock, synth) == 13 * 4, "Lua synth signature offset");
 _Static_assert(offsetof(SceneControlBlock, synth.audioTick) == 25 * 4, "Lua synth audio tick offset");
+_Static_assert(offsetof(SceneControlBlock, synth.tear) == 26 * 4, "Lua synth effects offset");
+_Static_assert(offsetof(SceneControlBlock, synth.routes) == 32 * 4, "Lua synth routes offset");
 
 typedef struct {
     uint16_t v0, v1, v2, v3;

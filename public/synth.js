@@ -2,15 +2,19 @@
 
 // Only controls cross the bridge. The picture is the normal PSXF video feed.
 window.VideoSynth = (() => {
-  const fields = ['speed', 'warp', 'symmetry', 'hue', 'trails', 'response'];
-  const inputs = fields.map(key => $('vs' + key[0].toUpperCase() + key.slice(1)));
+  const picture = ['speed', 'warp', 'symmetry', 'hue', 'trails', 'response'];
+  const fields = [...picture, ...SynthRouting.effects.map(([key]) => key), ...SynthRouting.slots];
+  const knobs = picture.map(key => $('vs' + key[0].toUpperCase() + key.slice(1)));
+  const inputs = [...knobs, ...SynthEffects.faders];
   const labels = inputs.map(n => n.closest('label').querySelector('.slider-val'));
   const patterns = [...document.querySelectorAll('[data-pattern]')];
   const defaults = [
     [50, 58, 10, 146, 65, 80],
     [36, 74, 7, 215, 42, 90],
-    [39, 53, 6, 133, 28, 85],
+    [36, 74, 7, 145, 55, 85],
     [55, 65, 5, 180, 74, 75],
+    [41, 45, 5, 185, 72, 80],
+    [32, 52, 8, 122, 66, 80],
   ];
   const audio = $('extAudioBox');
   const audioHome = audio.parentNode, audioNext = audio.nextSibling;
@@ -22,12 +26,17 @@ window.VideoSynth = (() => {
   const active = () => mode !== 0;
   const name = () => patterns[(mode || selected) - 1].textContent.trim();
 
-  function show(visible) {
+  function show() {
     // Share the existing Patchbay analyser, source and transport between panels.
-    if (visible) {
-      $('vsAudio').append(audio);
-      display();
-    } else if (audio.parentNode !== audioHome) audioHome.insertBefore(audio, audioNext);
+    const studio = !$('studioWorkspace').hidden || !$('synthFxWorkspace').hidden;
+    const effects = studio && active();
+    $('studioWorkspace').hidden = !studio || effects;
+    $('synthFxWorkspace').hidden = !effects;
+    SynthEffects.show(effects);
+    if (effects) $('vsFxAudio').append(audio);
+    else if (!$('synthWorkspace').hidden) $('vsAudio').append(audio);
+    else if (audio.parentNode !== audioHome) audioHome.insertBefore(audio, audioNext);
+    readouts();
   }
 
   function readouts() {
@@ -39,14 +48,19 @@ window.VideoSynth = (() => {
   function display() {
     const changed = document.body.classList.contains('synth-running') !== active();
     document.body.classList.toggle('synth-running', active());
-    if (changed) PerformanceDeck.sync();
+    if (changed) {
+      show();
+      PerformanceDeck.render();
+    }
+    $('vsPattern').value = selected;
+    SynthEffects.lights();
     $('camHint').textContent = active() ? 'Drag to change hue and warp' : cabinHint;
     $('vsPlay').textContent = bootTimer ? 'Starting…' : active() ? 'Back to Cabin' : 'Start Video Synth';
     $('vsPlay').disabled = busy || !!bootTimer;
     $('startSynth').disabled = $('startDemo').disabled = busy || !!bootTimer;
     $('startLibrary').disabled = busy || !!bootTimer;
     const tip = bootTimer ? 'Waiting for the PS1 to boot. Stop All cancels the switch.'
-      : active() ? 'Drag left or right for hue, up or down for warp. Try Demo Beat below.'
+      : active() ? 'Drag for hue and warp. Open Effects to corrupt the picture or map audio.'
       : ready ? 'Switch from the cabin without restarting. Audio is optional.'
       : app.connected ? 'Starting the synth replaces the current game. Save your progress first.'
       : 'Choose a pattern and start the built-in PS1 scene. Audio is optional.';
@@ -56,14 +70,15 @@ window.VideoSynth = (() => {
   }
 
   function values() {
-    return inputs.map(n => Number(n.value));
+    return [...inputs.map(n => Number(n.value)), ...SynthEffects.routes()];
   }
   function patch(list) {
-    inputs.forEach((n, i) => { n.value = list[i]; });
+    list.forEach((v, i) => { inputs[i].value = v; });
   }
   function post(target) {
     const body = { mode: target };
-    fields.forEach((key, i) => { body[key] = Number(inputs[i].value); });
+    const list = values();
+    fields.forEach((key, i) => { body[key] = list[i]; });
     return api('/api/scene3d/synth', body);
   }
 
@@ -137,7 +152,7 @@ window.VideoSynth = (() => {
       // A click can arrive before the first poll discovers an existing game.
       const status = await api('/api/status');
       if (token !== revision) return;
-      if (!status.synthSupported) throw Error('Restart the studio host with launch.bat to enable Video Synth.');
+      if (status.synthSupported !== 2) throw Error('Restart the studio host with launch.bat to enable synth corruption.');
       if (status.connected && status.lua?.scene3d?.synth) {
         ready = true;
         return switchMode(selected);
@@ -166,7 +181,7 @@ window.VideoSynth = (() => {
   }
 
   function onStatus(data) {
-    const synth = data.connected && data.lua?.scene3d?.synth;
+    const synth = data.connected && data.synthSupported === 2 && data.lua?.scene3d?.synth;
     const changed = ready !== !!synth;
     ready = !!synth;
     streaming = !!data.streamConnected;
@@ -185,17 +200,24 @@ window.VideoSynth = (() => {
     // Ignore a poll that began before a local edit. Later polls also pick up
     // restored save states, or a switch made in another studio window.
     if (busy || performance.now() - editedAt < 1000) return;
-    if (synth.mode !== mode || changed || (mode && fields.some((key, i) => synth[key] !== +inputs[i].value))) {
+    const current = values();
+    if (synth.mode !== mode || changed || (mode && fields.some((key, i) => synth[key] !== current[i]))) {
       mode = validMode(synth.mode);
       if (mode) {
         selected = mode;
-        patch(fields.map(key => synth[key]));
+        patch(fields.slice(0, inputs.length).map(key => synth[key]));
+        SynthEffects.setRoutes(SynthRouting.slots.map(key => synth[key]));
       }
       display();
     }
   }
 
   function init(recordGesture) {
+    SynthEffects.init(() => recordGesture(Studio.snapshot()), () => {
+      readouts();
+      SynthEffects.lights();
+      if (active()) transmit();
+    });
     $('startSynth').onclick = () => {
       Studio.show('studio', 'synth');
       start();
@@ -209,10 +231,14 @@ window.VideoSynth = (() => {
       if (active()) restore(target);
       else display();
     }
-    patterns.forEach((button, i) => { button.onclick = () => choose(i + 1); });
+    patterns.forEach((button, i) => {
+      button.onclick = () => choose(i + 1);
+      $('vsPattern').add(new Option(button.textContent.trim(), i + 1));
+    });
+    $('vsPattern').onchange = e => choose(+e.target.value);
     $('vsDefault').onclick = () => choose(selected);
     $('vsShuffle').onclick = () => choose(selected,
-      inputs.map(n => +n.min + Math.floor(Math.random() * (n.max - n.min + 1))));
+      knobs.map(n => +n.min + Math.floor(Math.random() * (n.max - n.min + 1))));
     $('vsSliders').oninput = () => {
       readouts();
       if (active()) transmit();
@@ -224,6 +250,8 @@ window.VideoSynth = (() => {
         }
         cancel();
         mode = 0;
+        SynthEffects.faders.forEach(n => { n.value = 0; });
+        SynthEffects.setRoutes([]);
         display();
       });
     }

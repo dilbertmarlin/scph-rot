@@ -1,6 +1,6 @@
 /*
  * PS1 video synth. All motion, projection, shading and feedback live on the
- * console. The host sends only knobs and the four audio envelopes.
+ * console. The host sends controls, routing and four audio envelopes.
  */
 #pragma once
 
@@ -15,7 +15,7 @@ typedef struct {
 
 static int16_t synth_sine[1024];
 static uint32_t synth_clock, synth_tick;
-static int synth_age, synth_last, synth_level[4];
+static int synth_age, synth_last, synth_level[4], synth_raw[4];
 static uint8_t *synth_head;
 static int synth_order, synth_blend, synth_boost;
 
@@ -23,7 +23,7 @@ static void synth_init(SynthControl *ctrl) {
     for (int i = 0; i < 1024; ++i) synth_sine[i] = csin(i * 4);
     *ctrl = (SynthControl){ .speed = 50, .warp = 58, .symmetry = 10,
         .hue = 146, .trails = 65, .response = 80 };
-    ctrl->signature = 0x53594E31u;  // SYN1
+    ctrl->signature = 0x53594E32u;  // SYN2
 }
 
 static inline int limit(int n, int lo, int hi) {
@@ -34,8 +34,20 @@ static inline int wave(int angle, int scale) {
     return (synth_sine[(angle & 4095) >> 2] * scale) >> 12;
 }
 
+// Each packet is appended exactly once, even when its draw order is bent.
+static void *synth_packet_at(int layer, unsigned bytes) {
+    if (layer < 1 || layer >= OT_LEN || bytes > (unsigned)(pktBuf[db] + PACKET_BYTES - synth_head)) return NULL;
+    uint8_t *p = synth_head;
+    synth_head += bytes;
+    uint32_t *slot = &ot[db][layer];
+    addPrim(slot, p);
+    return p;
+}
+
+#include "synth_fx.h"
+
 // Hue is one unsigned byte per turn. Overdrive above 255 lifts the white point.
-static uint32_t ink(int hue, int light) {
+static uint32_t shade(int hue, int light) {
     // The PS1 averages new polygons with the attenuated feedback layer.
     // Compensate for that loss in the midtones while keeping saturated tips.
     light += (limit(255 - light, 0, limit(light, 0, 150)) * synth_boost) >> 7;
@@ -54,23 +66,26 @@ static uint32_t ink(int hue, int light) {
     }
 }
 
+static inline uint32_t ink(int hue, int light) {
+    uint32_t color = shade(hue, light);
+    if (!fx.crush) return color;
+    return (color ^ fx.bits[(hue & 255) >> 4]) & fx.palette;
+}
+
 static SynthPoint polar(int x, int y, int angle, int radius, uint32_t color) {
     return (SynthPoint){ x + wave(angle + 1024, radius), y + wave(angle, radius), color };
 }
 
 // DrawOTag consumes the ordering table from high to low. Allocate in draw
 // order, leaving the final tag alone. Ribbons additionally sort by depth.
-static void *synth_packet(unsigned bytes) {
-    if (synth_order < 1 || synth_order >= OT_LEN || bytes > (unsigned)(pktBuf[db] + PACKET_BYTES - synth_head)) return NULL;
-    uint8_t *p = synth_head;
-    synth_head += bytes;
-    uint32_t *slot = &ot[db][synth_order--];
-    addPrim(slot, p);
-    return p;
+static inline void *synth_packet(unsigned bytes, SynthPoint *a) {
+    int layer = synth_order--;
+    if (fx.bend) layer = bend_packet(a, layer);
+    return layer >= 4 ? synth_packet_at(layer, bytes) : NULL;
 }
 
 static void face(SynthPoint a, SynthPoint b, SynthPoint c, SynthPoint d) {
-    POLY_G4 *p = synth_packet(sizeof(POLY_G4));
+    POLY_G4 *p = synth_packet(sizeof(POLY_G4), &a);
     if (!p) return;
     setPolyG4(p);
     setSemiTrans(p, synth_blend);
@@ -82,7 +97,7 @@ static void face(SynthPoint a, SynthPoint b, SynthPoint c, SynthPoint d) {
 }
 
 static void wire(SynthPoint a, SynthPoint b, uint32_t ca, uint32_t cb) {
-    LINE_G2 *p = synth_packet(sizeof(LINE_G2));
+    LINE_G2 *p = synth_packet(sizeof(LINE_G2), &a);
     if (!p) return;
     setLineG2(p);
     setXY2(p, a.x, a.y, b.x, b.y);
@@ -107,7 +122,7 @@ static void feedback(int trails) {
             int width = col ? 128 : 192;
             int left = col ? 192 : -zoom;
             int right = col ? 320 + zoom : 192;
-            POLY_FT4 *p = synth_packet(sizeof(POLY_FT4));
+            POLY_FT4 *p = synth_packet_at(synth_order--, sizeof(POLY_FT4));
             if (!p) return;
             setPolyFT4(p);
             setTPage(p, 2, 0, x, sourceY + y0);
@@ -214,49 +229,6 @@ static void stars(int t, int hue, int high, int height) {
     }
 }
 
-// A striped sun and a scrolling height field. The rear rows are drawn
-// first, so each nearer wave can hide the grid behind its crest.
-static void terrain(const SynthFrame *s) {
-    SynthPoint strips[2][25];
-    int t = s->t, horizon = 88;
-    uint32_t sky = ink(s->hue + 25, 35), haze = ink(s->hue + 66, 204 + s->beat/6);
-    face((SynthPoint){0,0,sky}, (SynthPoint){320,0,sky},
-         (SynthPoint){0,145,haze}, (SynthPoint){320,145,haze});
-    stars(t, s->hue, s->high, horizon);
-    int sun = 35 + s->bass/28 + wave(t,3);
-    for (int i = -8; i < 8; ++i) {
-        int a = i*128, b = a + 128;
-        int x = wave(a+1024,sun), dx = wave(b+1024,sun);
-        int y = 55 + wave(a,sun), dy = 55 + wave(b,sun) - (i >= 0);
-        uint32_t c = ink(s->hue + 120 - i*5, 315 - i*6);
-        face((SynthPoint){160-x,y,c},(SynthPoint){160+x,y,c},
-             (SynthPoint){160-dx,dy,c},(SynthPoint){160+dx,dy,c});
-    }
-    for (int row = 0; row <= 16; ++row) {
-        SynthPoint *line = strips[row & 1], *prev = strips[1 - (row & 1)];
-        int depth = row*row, gap = 15 + depth / 12;
-        int z = t*4 - row*404;
-        int h = s->hue + row*3 + wave(z, 22);
-        uint32_t grid = ink(h-25, 205 + wave(z, 51) + row*3 + s->high/4);
-        uint32_t trace = ink(h+3, 154 + wave(z, 43) + s->high/5);
-        for (int i = 0; i <= 24; ++i) {
-            int k = i-12;
-            int amp = 12 + s->warp/4 + s->bass/8;
-            int slope = 36 + wave(k*s->folds*60 + z, amp) + wave(t*2 - k*314 + row*275, 16 + s->mid/9);
-            int lift = (slope * (24 + k*k)) >> 8;
-            int x = 160 + k*gap + wave(z/2, s->warp/7);
-            int y = horizon + row*3 + 3*depth/4 - lift - wave(t*4 - k*300 + row*120, s->beat/23);
-            line[i] = (SynthPoint){x,y,ink(h + 35, 54 + lift + wave(z+k*223, 22))};
-            if (!row || !i) continue;
-            face(prev[i-1], prev[i], line[i-1], line[i]);
-        }
-        if (!row) continue;
-        for (int i = 1; i <= 24; ++i) {
-            wire(line[i-1],line[i],grid,grid);
-            wire(prev[i],line[i],trace,trace);
-        }
-    }
-}
 
 // Orbital strips twist in 3D, narrowing with depth. Sort each section
 // independently so intersecting coloured bands pass behind one another.
@@ -295,22 +267,20 @@ static void ribbons(const SynthFrame *s) {
     }
 }
 
+#include "fractals.h"
+
 static int synth_draw(const SynthControl *ctrl) {
     int mode = ctrl->mode;
-    if (mode < 1 || mode > 4) {
+    if (mode < 1 || mode > 6) {
         if (synth_last) {
             synth_age = 18;
             synth_tick = ctrl->audioTick;
-            for (int i = 0; i < 4; ++i) synth_level[i] = 0;
+            for (int i = 0; i < 4; ++i) synth_level[i] = synth_raw[i] = 0;
         }
         synth_last = 0;
         return 0;
     }
-    int trails = limit(ctrl->trails,0,100);
-    int speed = limit(ctrl->speed,0,100);
     int response = limit(ctrl->response,0,100);
-    synth_clock += speed;
-    int t = (synth_clock >> 3) & 65535;
     uint32_t tick = ctrl->audioTick;
     if (tick != synth_tick) {
         synth_tick = tick;
@@ -318,24 +288,38 @@ static int synth_draw(const SynthControl *ctrl) {
     } else if (synth_age < 18) ++synth_age;
     int input[4] = {ctrl->bass, ctrl->mid, ctrl->high, ctrl->beat};
     for (int i = 0; i < 4; ++i) {
-        int goal = synth_age >= 18 ? 0 : limit(input[i],0,255) * response / 100;
-        int delta = goal - synth_level[i];
-        synth_level[i] += delta > 0 ? (delta+1)/2 : (delta-4)/5;
+        int level = synth_age >= 18 ? 0 : limit(input[i],0,255);
+        // Keep manual routing live even when automatic response is zero.
+        synth_raw[i] = smooth_level(synth_raw[i], level);
+        synth_level[i] = smooth_level(synth_level[i], level * response / 100);
     }
 
-    SynthFrame scene = {t, limit(ctrl->warp,0,100), limit(ctrl->symmetry,3,16),
-        (ctrl->hue & 255) + (t >> 6), synth_level[0], synth_level[1], synth_level[2], synth_level[3]};
+    int values[VS_TARGETS] = {
+        ctrl->speed, ctrl->warp, ctrl->symmetry, ctrl->hue, ctrl->trails,
+        ctrl->tear, ctrl->drop, ctrl->crush, ctrl->slip, ctrl->splice, ctrl->echo
+    };
+    route_audio(ctrl, values);
+    synth_clock += values[VS_SPEED];
+    int t = (synth_clock >> 3) & 65535;
+    int trails = values[VS_TRAILS], echoReady = fx.echo;
+    setup_fx(t, values);
+    SynthFrame scene = {t, values[VS_WARP], values[VS_SYMMETRY],
+        values[VS_HUE] + (t >> 6), synth_level[0], synth_level[1], synth_level[2], synth_level[3]};
     synth_head = pktBuf[db];
     synth_order = OT_LEN-1;
     synth_blend = trails > 0 && synth_last == mode;
     synth_boost = synth_blend ? 104 - trails : 0;
+    if (fx.echo) prepare_echo();
     if (synth_blend) feedback(trails);
     switch (mode) {
         case 1: spiral(&scene); break;
         case 2: kaleidoscope(&scene); break;
-        case 3: terrain(&scene); break;
+        case 3: julia_bloom(&scene); break;
         case 4: ribbons(&scene); break;
+        case 5: crystal_grove(&scene); break;
+        case 6: hypercube(&scene); break;
     }
+    if (synth_last == mode && (fx.slip || fx.echo)) overlay_fx(t, echoReady);
     synth_last = mode;
     return 1;
 }
