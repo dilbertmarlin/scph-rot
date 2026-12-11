@@ -608,7 +608,6 @@ window.Studio = (() => {
 
 
   function start() {
-    Previews.paint();
     for(const b of document.querySelectorAll('button[data-workspace]')) b.onclick=()=>show(b.dataset.workspace);
     for(const b of document.querySelectorAll('button[data-tool]')) b.onclick=()=>show(workspace,b.dataset.tool);
     $('startDemo').onclick=()=>$('btnLaunch3D').click();

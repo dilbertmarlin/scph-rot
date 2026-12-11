@@ -43,16 +43,32 @@ body[data-workspace=performance] .monitor-col :is(.scene3d-bar,.target-bar,.adva
 .target-pill{padding:4px 9px;font-size:11.5px}
 .advanced-drawer,.status-strip{padding:8px 11px}
 .status-msg{overflow-wrap:anywhere}
-.empty-stage{position:absolute;inset:0;padding:0;display:flex;align-items:center;isolation:isolate;text-align:left;background:#080e20}
+.empty-stage{position:absolute;inset:0;padding:0;display:flex;align-items:center;isolation:isolate;text-align:left;background:#080e20;container:standby / size}
 #idleArt,.empty-stage:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
-#idleArt{object-fit:cover;object-position:65% 56%;image-rendering:pixelated}
-.empty-stage:after{content:"";background:linear-gradient(90deg,#060919ee 0%,#090e1dd9 26%,#0809111a 73%),repeating-linear-gradient(transparent 0 2px,#0e1a3b2e 2px 3px)}
-.start-block{margin:0 6%;color:#e1e7f5;text-shadow:0 2px 6px #050717}
+#idleArt{object-fit:cover;object-position:78% 35%;image-rendering:pixelated}
+.empty-stage:after{content:"";background:linear-gradient(90deg,#060919da 0%,#080c1eaf 27%,transparent 59%),repeating-linear-gradient(transparent 0 2px,#0e1a3b24 2px 3px)}
+/* On wide monitors, extend the shadow behind the menu and keep the path in frame. */
+@container standby (min-aspect-ratio: 21/10) {
+  #idleArt{left:auto;width:210cqh;mask-image:linear-gradient(90deg,transparent,#000 22%)}
+}
+.start-block{margin:0 6%;max-width:45%;color:#e1e7f5;text-shadow:0 2px 6px #050717}
 .standby-tag{font:700 11px var(--mono);color:#64ffe0;letter-spacing:.12em}
 .empty-title{color:white;font-size:clamp(24px,2.7vw,43px);line-height:1.25;margin:9px 0 6px;letter-spacing:-.035em}
-.start-block .row-gap{margin-top:20px}
+.start-block .row-gap{margin-top:20px;flex-wrap:wrap}
 .start-block .btn {box-shadow:0 2px 12px #0d122844}
 .start-block p{font-size:14px}
+@container standby (max-width: 540px) {
+  .standby-tag{display:none}
+  .empty-title{font-size:clamp(18px,5.4cqw,24px);margin:0 0 6px}
+  .start-block p{font-size:13px}
+  .start-block .row-gap{margin-top:12px;flex-direction:column;align-items:flex-start}
+  .start-block .btn{min-width:126px;justify-content:center}
+}
+/* Give the artwork and controls their own space in a tall monitor panel. */
+@container standby (max-aspect-ratio: 6/5) {
+  #idleArt{height:min(95cqw,100% - 104px);object-position:82% 50%;mask-image:linear-gradient(#000 78%,transparent)}
+  .start-block{align-self:flex-end;max-width:none;margin-bottom:5%}
+}
 .side-workspace{min-height:0;min-width:0;display:flex;flex-direction:column;gap:9px;overflow:hidden}
 .tool-switch{background:#111520;border:1px solid var(--border);border-radius:var(--radius);padding:3px;flex-shrink:0}
 .tool-switch button{flex:1;padding:9px 4px;font-size:12.5px}
