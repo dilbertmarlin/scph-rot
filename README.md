@@ -1,24 +1,203 @@
 # SCPH-ROT 2.0
 
-**Real-time 60 FPS PlayStation 1 circuit-bending, 3D geometry warping, VRAM/RAM/SPU glitch studio for PCSX-Redux.**
+Corrupt a running PlayStation game, dial in the effect and save the moment. SCPH-ROT connects a local Windows studio to PCSX-Redux. You can bend polygons, swap textures, scramble palettes, change sound and edit the PS1's memory while you play.
 
-![SCPH-ROT start screen with 3D Test Scene, Video Synth and Load Game / BIOS beside Instant Effects](docs/screenshots/studio.jpg)
+**[Download for Windows](https://github.com/dilbertmarlin/scph-rot/releases/download/v2.0.0/scph-rot-v2.0.0-windows.zip)** · [Release notes](https://github.com/dilbertmarlin/scph-rot/releases/tag/v2.0.0) · [Quick start](#quick-start-on-windows) · [Screenshot walkthrough](#screenshot-walkthrough)
 
-SCPH-ROT turns PCSX-Redux into a live audiovisual instrument. The Windows host connects the browser to emulated PS1 RAM, VRAM, GPU ordering tables and SPU registers. Stack effects, evolve a look, record a performance and save a clip, all on your machine.
+[Game corruption](#corrupting-games) · [Memory tools](#inspect-and-edit-memory) · [Workspaces](#workspaces) · [Capture](#capture) · [Recovery and shortcuts](#recovery-and-shortcuts) · [PS1 Video Synth](#ps1-video-synth)
 
-[Quick start](#quick-start-on-windows) · [PS1 Video Synth](#ps1-video-synth) · [Screenshot walkthrough](#screenshot-walkthrough) · [Workspaces](#workspaces) · [Capture](#capture) · [Keyboard shortcuts](#recovery-and-shortcuts)
+[![SCPH-ROT running Tomb Raider with palette corruption, live effect pads, the A/B fader and macros](docs/screenshots/game-live.jpg)](docs/screenshots/game-live.jpg)
 
 ## Quick start on Windows
 
-1. Install [Node.js 18 or newer](https://nodejs.org/). Extract the project to a writable folder or clone this repository. No npm packages are required.
-2. Double-click **`launch.bat`**. It downloads PCSX-Redux to `emulator/` if missing and opens [the studio](http://127.0.0.1:3333). Keep the terminal open. If you installed the emulator yourself, check for `emulator/pcsx-redux.exe` and run `npm start`.
-3. Click **3D Test Scene** for the included PS1 homebrew. The launcher looks for `openbios.bin` in the emulator folder, the PCSX-Redux data folder and its configured BIOS path. If the scene fails to start, check your OpenBIOS installation. To use your own BIOS and disc images, open **Load Game / BIOS**. Finish saving any existing emulator session before launching another game.
-4. Once the cabin appears, click **Save Checkpoint** below the monitor. In **Studio → Effects**, choose **VHS Texture Tear** under **Instant Effects**. The textures shear sideways as the scene runs.
-5. Choose **Evolution → Capture parent**, then **Try 1** to apply a variation. Press **L** to download the buffered replay. Click **Reset to Clean** to restore your checkpoint.
+1. Install [Node.js 18 or newer](https://nodejs.org/). Extract the Windows ZIP to a writable folder. No npm packages are required.
+2. Double-click **`launch.bat`**. On first run it downloads PCSX-Redux into `emulator/` and opens [the studio](http://127.0.0.1:3333). Keep the terminal open. The browser, Node host and emulator run on the same computer.
+3. On the [start screen](docs/screenshots/studio.jpg), choose an input.
 
-The browser, Node host, local files and PCSX-Redux run together on the same PC. A static web deployment cannot run this setup. Launching the native file picker for the first time compiles `scripts/Picker.cs` with the Windows .NET Framework compiler.
+| Start with | First thing to try |
+| --- | --- |
+| **Load Game / BIOS** | In the [disc library](docs/screenshots/game-launcher.jpg), set your BIOS and click **Choose Folder...** to scan for games. Click **Play** next to a disc. Follow the walkthrough below. |
+| **3D Test Scene** | Explore the included cabin without a disc. Click **Save Checkpoint**, then **Studio → Effects → VHS Texture Tear**. Press **U** to undo. |
+| **Video Synth** | Pick a pattern, drag on the monitor and press **B** to corrupt it. See the [synth guide](#ps1-video-synth) for frequency routing and feedback. |
 
-If the emulator port is busy, SCPH-ROT checks which process owns the session. If it cannot identify the emulator as its own, it leaves the process running. Save your work and close the application using that port before retrying.
+Save your progress before launching another game, the cabin or the synth. They share one emulator session. Supply your own disc images and any retail BIOS you use.
+
+<details>
+<summary>Disc formats, BIOS, controls and first launch</summary>
+
+- **Disc library.** The scanner looks up to four folders deep for `.cue`, `.chd`, `.pbp`, `.iso`, `.img`, `.mdf` and `.bin` files. Keep the tracks next to their cue sheet and select the **CUE** entry for a multi-track disc. You can also paste a folder path and choose **Rescan**.
+- **BIOS.** Use **Browse BIOS...** to select your own BIOS or choose **OpenBIOS**. If the built-in scene fails to start, check for `openbios.bin` in the emulator folder, the PCSX-Redux data folder or the emulator's configured BIOS path. The first use of the native file picker compiles `scripts/Picker.cs` with the Windows .NET Framework compiler.
+- **Controls.** Connect a gamepad and press a button, or enable **Settings → Keyboard Plays Game**. The arrows control the D-pad. **X / D / Z / S** map to Cross / Circle / Square / Triangle, **Q / E** to L1 / R1, **A / W** to L2 / R2 and **Enter / Backspace** to Start / Select.
+- **Manual install.** With `emulator/pcsx-redux.exe` already installed, run `npm start` and open [the studio](http://127.0.0.1:3333). If the port is occupied by an application the launcher cannot identify as its own, save your work and close that application before retrying.
+
+</details>
+
+## Screenshot walkthrough
+
+Follow one session from a clean checkpoint to a recorded performance. The screenshots show *Tomb Raider* at Croft Manor running in PCSX-Redux. You can follow along with another disc in a textured 3D room. The game-specific sliders and memory map will vary. Click any image for the full view.
+
+### 1. Save a checkpoint and try your first effect
+
+After **Play**, get past the menus and stand somewhere with distinct surfaces. Click **Save Checkpoint** below the monitor. Look for **Checkpoint on disk** in the status bar. For a spot you want to keep across sessions, use **Save States → My Save States → Save Current Spot** as well.
+
+| Before · clean checkpoint | After · TPage VRAM Hijack |
+| --- | --- |
+| [![Clean wood panels, rug and twin windows at Croft Manor with the Tomb Raider controls visible](docs/screenshots/game-checkpoint.jpg)](docs/screenshots/game-checkpoint.jpg) | [![The same room with fragments of other textures across the windows, rug and ceiling](docs/screenshots/game-hijack.jpg)](docs/screenshots/game-hijack.jpg) |
+
+In **Studio → Effects → Instant Effects**, click **TPage VRAM Hijack**. Watch the window frames and rug. The game still draws the same polygons, but some now sample different pages of video memory. Press **U** to compare with the original, then reapply the preset if you undid it.
+
+### 2. Build a two-effect stack
+
+Leave **Stack** checked and click **UV Barcode Tear**. The second effect stretches the borrowed textures into bands. Open **Circuit Lab** in the same Effects panel and scroll to **Active Signal Rack**. Click **ON** beside one effect to bypass it, then **BYP** to bring it back. Adjust **Strength** and **Speed** independently.
+
+| Save the effect chain | Save the playable moment |
+| --- | --- |
+| [![TPage VRAM Hijack and UV Barcode Tear in the rack above the saved Torn wallpaper recipe](docs/screenshots/game-rack.jpg)](docs/screenshots/game-rack.jpg) | [![Scenes library showing the Croft Manor bookmark and its Recall and A and B buttons](docs/screenshots/game-scene.jpg)](docs/screenshots/game-scene.jpg) |
+| Under **Glitch Recipes**, name the chain and click **Save**. Later, **Stack** adds it to the rack and **Replace** loads it on its own. | In **Studio → Scenes**, enter a name and click **Save scene**. **Recall** loads the game bookmark and the controls together. |
+
+### 3. Find a variation and mix it live
+
+| Audition nine variations | Blend the original and the variation |
+| --- | --- |
+| [![Evolution showing Live 1 on the running game alongside eight more variations](docs/screenshots/evolution.jpg)](docs/screenshots/evolution.jpg) | [![A saved Croft Manor scene and a live variation mixed at 50/50 while Timeline records](docs/screenshots/game-mix.jpg)](docs/screenshots/game-mix.jpg) |
+| Go to **Studio → Evolution → Capture parent**. Choose **Try 1**. The tile changes to **Live 1** once it has a real game frame. **Restore parent** goes back to the original settings. | With the variation active, choose **Performance → A/B Mix → Set B**. In **Studio → Scenes**, click **→ A** on the scene from step 2. Return to **A/B Mix**, click **Play A** and drag toward B. |
+
+Sending a scene to a slot copies its controls without jumping back to its saved position. The fader interpolates shared settings. Switches change halfway through. For a more predictable variation, use **Lock parameters** before **Generate 9**.
+
+### 4. Perform, record and recover
+
+Press **T** to start recording controls. Move the fader, switch to **Performance → Live** and hit **CLUT Memory Rot** to change which palettes the game reads. Press **T** again to finish. The **REC** indicator opens Timeline from any workspace.
+
+| Keep an editable performance | Export a clip |
+| --- | --- |
+| [![Timeline showing an eight-second take with seven events and the saved take below it](docs/screenshots/game-timeline.jpg)](docs/screenshots/game-timeline.jpg) | [![Capture dialog with a 15-second game replay buffered and a five-second GIF selected](docs/screenshots/capture.jpg)](docs/screenshots/capture.jpg) |
+| Open **Studio → Timeline**, name the take and click **Save take**. Press **Y** to play or stop it. **Loop** repeats the control moves from the current game position. | Click **Capture...** below the monitor. Check the buffered time, choose a length and click **Save replay · WebM** or **Save animated GIF**. |
+
+Press **L** to save a replay immediately while the moment is still in the buffer. When you're done, **Reset to Clean** returns to your checkpoint. For a single unwanted edit, try **Undo** first. **Stop All** clears the rack's undo history.
+
+## Corrupting games
+
+Start with the part of the game you want to change. The **Apply to** row, the **Memory Target** buttons and the rack address different parts of the PS1.
+
+| What you want to change | Where to start | What the control affects |
+| --- | --- | --- |
+| Which textures a surface shows | **Instant Effects → TPage VRAM Hijack** | Redirects texture lookups while the GPU draws. Each preset has its own targets. |
+| Colors on indexed surfaces | **Instant Effects → CLUT Memory Rot** | Changes which color lookup table (CLUT) a polygon reads. Direct-color textures may look unchanged. |
+| How a texture wraps around a model | **Instant Effects → UV Barcode Tear** | Stretches or repeats strips by changing texture coordinates. |
+| Pixels in one texture or screen region | **Apply to → Glitch & Warp → Live Texture & Video FX** | Writes to the selected rectangle in video memory (VRAM). **Images** and **RAM Art** also use this selection. |
+| Geometry or game data | **Glitch & Warp → Memory Target** | Changes the selected structure or range in main memory (RAM). Save a checkpoint first. |
+| Sound and motion | **Circuit Lab → SPU Audio** or **Patchbay** | Changes the PS1 sound processor (SPU) or uses a signal to drive an effect. |
+
+**Nothing changed?** Resume playback, move into a 3D area and try a different surface. Loading screens, movies and menus can use different drawing paths. For texture edits, click **Auto-Find** after entering a new area. Turn **Stack** off to audition a preset on its own. Turn it back on to combine effects.
+
+### Game profiles and 3D controls
+
+Check the badge beside **Instant Effects**. A recognized game adds controls below the monitor and named memory targets. Other titles use **Hardware GPU Auto-Detect**. Start with the generic GPU presets, then scan for targets in [Laboratory](#inspect-and-edit-memory). Different regions and revisions can store data in different places.
+
+| Profile | Try this in gameplay | Return the sliders to normal |
+| --- | --- | --- |
+| Tomb Raider · `SLUS_001.52` | Stand near a doorway. Raise **Cave Wall Melt** a little and toggle **Light Pulse**. Compare the walls with **Lara Body Warp** on the character. | **Reset TR1** |
+| Dead or Alive · `SLUS_006.06` | In a fight, raise **Fighter 1 Warp** while leaving **Fighter 2 Warp** at zero. Toggle **Arena Wave** to move the stage. | **Reset DOA** |
+| Germs · `SLPS_021.07` | On a street, try **TPage / VRAM Bleed** and **CLUT Palette Rot** separately. Change **Camera FOV** to stretch the view. | **Reset Germs** |
+
+**Jump to another area.** With a matching disc running, **Save States → Chapter Warp → Warp Here** offers 16 Tomb Raider destinations and 12 Germs chapters. Save a named spot first. Loading a bookmark or jumping to another chapter updates the clean checkpoint. Use **Export Pack** and **Import Pack** to move bookmarks between installations that have the matching disc.
+
+### Tear just the walls
+
+1. Click **Save Checkpoint**. Switch the monitor to **Video Memory**. Choose **Cave & Wall Textures** in Tomb Raider, **Active Textures** where available, or drag a rectangle over a texture page. The status bar shows the target.
+2. Return to **PS1 Screen**. Open **Studio → Effects → Glitch & Warp** and scroll to **Live Texture & Video FX**. Choose **VHS Tear**, set **Intensity** to **25%**, leave **Live** off and click **Apply Effect Once**.
+3. Look at the window frames and wall panels. At Croft Manor the vertical window detail smears into strips. Press **U** to restore the previous pixels. If a game redraws the texture immediately, try **Live** briefly. Switch it off before changing targets.
+
+| One-shot texture edit | A sound-driven effect |
+| --- | --- |
+| [![Glitch and Warp with VHS Tear selected, Intensity at 25 percent and Live unchecked](docs/screenshots/game-vhs.jpg)](docs/screenshots/game-vhs.jpg) | [![Patchbay with Music Bass driving GPU Polygon Shatter through a cable at 40 percent gain](docs/screenshots/game-patchbay.jpg)](docs/screenshots/game-patchbay.jpg) |
+
+### Make the room move to the bass
+
+1. In **Studio → Effects → Circuit Lab → Patchbay**, choose **Demo Beat** or **Load Song...**. Watch the three frequency meters. If you prefer in-game effects as the source, skip the song and select **PS1 SPU Audio (In-Game SFX)** in the next step.
+2. Set **Live Signal Source** to **Music Bass (20–180 Hz)** and **Hardware Destination** to **GPU: Polygon Shatter**. Start with **Signal Gain** at **40%**. Click **+ Plug Patch Cable**.
+3. Watch for breaks in the room geometry on each kick. Select **Bass** and adjust **Center Freq**, **Width** and **Threshold** until the meter responds to the part of the song you want. Change the connected cable's **Gain** in **Active Signal Rack**.
+4. Click **ON** to compare the picture with the cable bypassed. Click **×** to remove that cable or **Unplug All** to clear the rack. The audio player's **Stop** button ends the external source.
+
+### More experiments
+
+| Tool in Studio → Effects | Try it |
+| --- | --- |
+| **Circuit Lab → GPU** | Select **H-Sync Wave** once, set **Bend Strength** to 25%, **Motion Speed** to 35 and **Poly Reach** to 100%. Click **+ Stack GPU Bend**. Adjust the new row in the rack. Double-clicking an effect pad adds it immediately. |
+| **Circuit Lab → Radar** | Click **Scan Radar** while moving. Pick **3D Vertex Clusters**, choose **Sine Breathe**, start with low depth and click **+ Stack Living Wave**. The scan is an estimate. Save a checkpoint before trying a wave. |
+| **Circuit Lab → SPU Audio** | While sound effects are playing, choose **24-Voice Pitch**. Start with a low **SPU Depth** and click **+ Stack SPU Audio Bend**. Listen in the emulator. Game audio is absent from the browser recording. |
+| **Circuit Lab → Organs & VRAM** | Name a sample and click **Harvest**. With a checkpoint saved, try **Tex** for textures, **Pal** for palettes or **Both**. Use **Restore** to bring back the original material. |
+| **Images** | Select a small texture region first. Drop in an image or click **Glitch Bars**. This can apply the image immediately. Try **Tile** and **PS1 Retro Crunch**. **Stamp Once & Let PS1 Smear It** releases the live pin and writes a single copy. |
+| **RAM Art** | Select a video region, choose **Live Running PS1 Memory** and click **Paint Once**. Move **Scrub Through Memory** to change the source or enable **Stream** to keep painting. **Mix Dump Into Live Game** writes to game RAM and can disrupt gameplay. |
+
+## Inspect and edit memory
+
+[![Video Memory showing the screen buffers, color palettes and texture pages alongside the Tomb Raider RAM activity scan](docs/screenshots/game-discover.jpg)](docs/screenshots/game-discover.jpg)
+
+Open **Laboratory → Discover → Scan game** during movement. Each block in the heatmap covers 4 KiB of main memory. Brighter blocks changed more during the scan. Use **Textures**, **Geometry**, **Lighting** and **Activity** to narrow the results. A busy block might hold a timer, animation or drawing commands. Scan results are clues, and the same address can serve a different purpose after a level change.
+
+| Inspect a video region | Inspect a range of RAM |
+| --- | --- |
+| [![VRAM editor with a 256 by 256 selection starting at 448, 0, brush controls, Invert and Undo write](docs/screenshots/game-vram.jpg)](docs/screenshots/game-vram.jpg) | **1.** Click a heatmap block or **Inspect** a RAM result. In **RAM**, turn on **Live · 2 Hz**. Move, then stand still. Amber bytes changed between reads.<br><br>**2.** Click **Use readout** to match the range to the displayed bytes. Narrow the start and end if needed. Name the range and choose **Save target** to keep it in **Profile**.<br><br>**3.** To experiment, save a checkpoint and turn **Auto-Loop** off. Click **Target RAM**, then return to **Studio → Effects → Glitch & Warp**. Choose **Bend Shapes**, lower **Glitch Strength** to **Subtle**, and click **Corrupt Shapes** once. |
+| In **Video Memory**, drag a small rectangle and choose **Laboratory → VRAM → Read selection**. Paint, Shift-click to sample a color, or try **Invert**. Edits stay in the preview until **Write changes**. **Undo write** reverses that write. | **Target RAM** only selects the range. Applying an effect to arbitrary RAM can freeze the game or change its state. Keep a named save and avoid saving in-game while experimenting. |
+
+The VRAM preview interprets raw words as 15-bit color. Indexed textures often look like noise because the GPU uses a separate palette to draw them. **Target VRAM** passes the region to Studio. Stop any live texture loop or image pin before switching regions. **Profile** keeps saved game targets separate from synth targets.
+
+## Workspaces
+
+Each workspace remembers the last tab you used while the studio stays open. The monitor, capture tools and recovery buttons stay in place when you switch.
+
+| Workspace | Tools |
+| --- | --- |
+| **Studio** | Shape the picture in **Effects** and **Synth**. Save looks in **Scenes**, create variations in **Evolution** and record controls in **Timeline**. |
+| **Performance** | Play effect pads and eight macros in **Live**. Store and blend looks in **A/B Mix**. Map a controller in **MIDI**. |
+| **Laboratory** | Scan the current game or synth in **Discover**. Inspect **RAM** and **VRAM** and manage saved targets in **Profile**. The synth keeps its own targets separate from the cabin. |
+
+On a narrow window the workspaces move below the monitor. Scroll down to reach the tools. On a wide window, drag the divider to resize the monitor or double-click it to reset.
+
+**Live.** Star presets in **Studio → Effects** to choose your pads. The same mix fader appears in **Performance → Live** once both A/B slots are filled.
+
+**MIDI.** Go to **Performance → MIDI → Connect MIDI**, choose a macro, pad or the A/B fader, click **Learn**, then move a CC knob or play a note. Leaving the tab cancels Learn. Existing mappings keep working. Web MIDI requires a compatible browser and permission. In **Live**, choose a control by name to keep a macro fixed, or let it follow the active controls.
+
+### What should I save?
+
+| I want to keep… | Use | What comes back |
+| --- | --- | --- |
+| A quick way out of a bad edit | **Save Checkpoint** | The current recovery point for **Reset to Clean**. |
+| A spot in the game | **Save States → Save Current Spot** | A named PS1 bookmark with a thumbnail. |
+| A combination of effects | **Circuit Lab → Glitch Recipes** | Rack modules, hardware settings, live feeds, bypass state and HUD exclusions. |
+| The game and the look together | **Studio → Scenes** | A bookmark, rack, camera, sliders, frequency bands, target, pinned image and seed. Keep referenced RAM dumps. Reconnect songs and microphones after recall. Deleting a scene leaves its bookmark intact. |
+| A sequence of edits | **Studio → Timeline** | Up to ten minutes or about 18,000 events. Recall a scene first if you need the same starting position. |
+| The actual pixels | **Capture** | A screenshot, replay, GIF or video file. |
+
+## Capture
+
+Open [Capture](docs/screenshots/capture.jpg) for a native-resolution PNG, silent WebM replay of the last 10, 15, 20 or 30 seconds, or a looping GIF. Replay uses up to 15 fps and a 64 MiB memory limit. Larger frames are scaled down and the available clip may be shorter. Turning replay off clears it.
+
+For longer takes press **V** to start and stop live video. The browser chooses a supported codec and saves the recording at about 256 MiB if left running. Start a song or demo beat in Synth or Patchbay and opt in to include it. The PS1 video stream carries no game audio.
+
+## Recovery and shortcuts
+
+| What happened | First thing to try |
+| --- | --- |
+| The last effect went too far | **Undo (U)** reverses a rack edit, grouped preset or one-shot texture effect. In the VRAM editor use **Undo write** for the last direct write. |
+| A loop is still corrupting the game | **Stop All (K)** ends active effects, timeline, synth and external audio. It clears rack undo history and can leave previously written bytes in memory. A recording using the stopped audio source finishes automatically. |
+| The game just went wrong | **Rewind 3s** tries a recent game state. Use **Reset to Clean (R)** for the checkpoint or load a named save for a specific location. |
+| The emulator froze or crashed | Give Auto-Rescue time to respond if enabled. If recovery fails, reopen the game and load a known good bookmark. Keep normal game saves backed up. |
+
+Change these defaults in **Settings**. Keyboard Play keeps **Z** for the PS1 Square button.
+
+| Key | Action | Key | Action |
+| --- | --- | --- | --- |
+| U | Undo | R | Reset to Clean |
+| B | Corrupt shapes or synth | F | Expand preview |
+| P | Save PNG | L | Save replay |
+| V | Start or stop video | K | Stop All |
+| T | Start or finish a take | Y | Play or stop a take |
+
+## Practice without a disc
+
+Choose **3D Test Scene**. Drag the monitor to look around. Turn **Stack** off to test the cabin presets separately. **Mirror House Feedback** paints the live view on the house, **RAM Mountain Texture** uses game memory for the mountain and **Twist 3D Mesh** changes geometry. Click **Reset to Clean** to restore the cabin.
 
 | Clean cabin used for preset previews | Corrupted cabin on the title screen |
 | :---: | :---: |
@@ -55,7 +234,7 @@ Press **B** or choose **Corrupt Synth** to try a random combination. Open **Effe
 
 **Undo** reverses the last edit. **Reset sliders** zeros the six glitch controls. **Clear FX** also removes routes to those controls, keeping motion routes and the current pattern. **Back to Cabin** keeps the audio available in Patchbay. **Stop All** exits the synth and stops its audio and effects.
 
-**Scenes** saves the pattern, controls and routing. Press **T** to record and finish a control sequence. For video with sound, start a song or demo beat, select **Capture → Include Circuit Lab song or demo beat**, then press **V** to start and stop recording. Microphone input drives the visuals but is excluded from recordings.
+Save a **Scene** to keep the pattern, controls and routing. Press **T** to record and finish a control sequence. For video with sound, start a song or demo beat, select **Capture → Include Circuit Lab song or demo beat**, then press **V** to start and stop recording. Microphone input drives the visuals but is excluded from recordings.
 
 ### Inspect synth video memory
 
@@ -63,91 +242,33 @@ Press **B** or choose **Corrupt Synth** to try a random combination. Open **Effe
 
 Choose **Video Memory → Synth buffers** to see both 320 × 240 pages side by side. The PS1 draws into one page while displaying the other, then swaps them. Click a buffer or drag a rectangle to select it for **Laboratory → VRAM**. The coordinates refer to physical memory in both layouts. **Full VRAM** shows all 1024 × 512 words, including any unused textures left over from the cabin. **Back to Cabin** restores the cabin map and target.
 
-**After an update**, save your work, close PCSX-Redux, stop the old host with Ctrl+C and run `launch.bat`. The launcher checks the running build before opening the studio. If an older PS1 save state brings back an incompatible executable, choose **Restart Video Synth…** to start a fresh session.
+### Perform with the synth
 
-## Screenshot walkthrough
-
-The examples below show independent tasks. The two synth views come from PCSX-Redux. The colored waves in Evolution and Capture come from the [isolated demo](http://127.0.0.1:17333), which you can start with `node test-support/demo.js 17333` without a disc or BIOS. Click a screenshot for the full view.
-
-| 1. Try a variation | 2. Blend two looks |
+| Play the six corruption pads | Mix two patterns |
 | --- | --- |
-| [![Evolution with Live 1 selected in a grid of nine variations beside the monitor](docs/screenshots/evolution.jpg)](docs/screenshots/evolution.jpg) | [![A/B Mix at 50/50 with Spiral Tunnel in A and Julia Bloom in B](docs/screenshots/performance.jpg)](docs/screenshots/performance.jpg) |
-| In **Studio → Effects**, click **TPage VRAM Hijack**. Open **Evolution**, choose **Capture parent** and click **Try 1**. The selected tile changes to **Live 1**. | With **Spiral Tunnel** running, choose **Performance → A/B Mix → Set A**. Change the pattern below the monitor to **Julia Bloom** and click **Set B**. Drag the fader to blend the settings. The pattern changes halfway. |
+| [![Spiral Tunnel with Live macros and effect pads](docs/screenshots/performance-live.jpg)](docs/screenshots/performance-live.jpg) | [![Spiral Tunnel and Julia Bloom in A/B Mix at 50/50](docs/screenshots/performance.jpg)](docs/screenshots/performance.jpg) |
+| In **Performance → Live**, try **Afterglow** and use the faders to change speed, warp and trails. | Start **Spiral Tunnel** and choose **Performance → A/B Mix → Set A**. Switch to **Julia Bloom** below the monitor and click **Set B**. The pattern changes halfway across the fader. |
 
-| 3. Inspect a synth buffer | 4. Save a clip |
+[Inspect Julia Bloom in Laboratory](docs/screenshots/laboratory.jpg) by choosing **Buffer A → Laboratory → VRAM → Read selection**. The preview holds the frame you read while the live buffers keep moving.
+
+## Updating and backing up
+
+1. Save your work, close PCSX-Redux and stop the old host with **Ctrl+C** in its terminal. Closing the browser leaves the host running.
+2. Keep your old installation as a backup. Extract the new ZIP into a fresh, writable folder. To bring over local data, copy the folders and files below if present. Leave the new program files in place.
+3. Run **`launch.bat`** from the new folder. The launcher checks the host version. If a PS1 save state restores an older synth executable, save your progress and choose **Restart Video Synth…**.
+
+| Location | Data |
 | --- | --- |
-| [![Laboratory with both Julia Bloom buffers visible and the 320 × 240 selection from Buffer A in the VRAM editor](docs/screenshots/laboratory.jpg)](docs/screenshots/laboratory.jpg) | [![Capture dialog with 15 seconds of replay buffered and a five-second GIF selected](docs/screenshots/capture.jpg)](docs/screenshots/capture.jpg) |
-| Open **Video Memory** and select **Buffer A**. In **Laboratory → VRAM** click **Read selection**. The preview holds the frame you read while the two buffers keep moving. | Switch back to **PS1 Screen**. Open **Capture…** below the monitor, choose a replay or GIF length and click **Save replay · WebM** or **Save animated GIF**. |
-
-Press **Enter** in the demo terminal to stop it. The demo simulates part of the emulator bridge and does not run the PS1 game code or Lua effects.
-
-## Workspaces
-
-Each workspace remembers the last tab you used while the studio stays open. The monitor, capture tools and recovery buttons stay in place when you switch.
-
-| Workspace | Tools |
-| --- | --- |
-| **Studio** | Shape the picture in **Effects** and **Synth**. Save looks in **Scenes**, create variations in **Evolution** and record controls in **Timeline**. |
-| **Performance** | Play effect pads and eight macros in **Live**. Store and blend looks in **A/B Mix**. Map a controller in **MIDI**. |
-| **Laboratory** | Scan the current game or synth in **Discover**. Inspect **RAM** and **VRAM** and manage saved targets in **Profile**. The synth keeps its own targets separate from the cabin. |
-
-[![Performance Live with Spiral Tunnel, six synth effect pads and eight macros](docs/screenshots/performance-live.jpg)](docs/screenshots/performance-live.jpg)
-
-Star presets in **Studio → Effects** to choose the pads on **Live**. The eight macros follow the current controls. Select a name to keep an assignment fixed. In **MIDI**, click **Connect MIDI**, select a destination, choose **Learn**, then move a CC knob or play a note. Leaving the MIDI tab cancels Learn. Existing mappings still work. Web MIDI requires a compatible browser and permission.
-
-In **Discover**, choose **Scan game** or **Scan synth**. Move through a scene to look for changes. The RAM heatmap, texture references and possible geometry or lighting data are estimates and can change by level.
-
-The RAM inspector highlights changes between reads. **Target RAM** selects a range for Glitch & Warp. In the VRAM editor, read a rectangle, paint or invert it, then click **Write changes**. Shift-click samples a color. **Undo write** reverses the last write. Indexed textures may look different in gameplay, and games can redraw over edits.
-
-### Save a look and perform it
-
-- **Scenes** save a gameplay bookmark and thumbnail with the rack, camera, sliders, FFT bands, texture target, pinned image and effect seed. **Recall** restores gameplay. Reconnect local songs or microphones when prompted. Deleting a scene leaves its bookmark intact. Keep the bookmark and any referenced RAM dumps available for recall.
-- **Evolution** generates nine variations of the captured settings. Lock parameters, adjust Mutation and regenerate. The same parent and seed repeat the settings. Gameplay and frame timing can still differ. Choosing **Try** replaces the illustration with a live frame. Use **Evolve selected** to continue from that variation.
-- **A/B Mix** blends two sets of controls in Performance. Choose **Set A** and **Set B** or send matching scenes to A and B without reloading gameplay. Shared faders interpolate, extra modules fade and switches change halfway through. Once both slots are filled, the same fader is available in **Live**.
-- **Timeline** records controls, effect triggers and transitions across workspaces for up to ten minutes or about 18,000 events. Press **T** to start and finish. Click the **REC** or **PLAY** indicator to return to Timeline from any workspace. Name and save the take. **Y** plays or stops it, and **Loop** repeats the controls from the current gameplay position. Recall a scene first to revisit a specific location.
-- **Recipes** store a reusable rack including hardware settings, live video and RAM feeds, bypass state and HUD exclusions. Use a scene when you also need the game state.
-
-### Capture
-
-Open **Capture** for a native-resolution PNG, silent WebM replay of the last 10, 15, 20 or 30 seconds, or a looping GIF. Replay uses up to 15 fps and a 64 MiB memory limit. Larger frames are scaled down and the available clip may be shorter. Turning replay off clears it.
-
-For longer takes press **V** to start and stop live video. The browser chooses a supported codec and saves the recording at about 256 MiB if left running. Start a song or demo beat in Synth or Patchbay and opt in to include it. The PS1 video stream carries no game audio.
-
-### Recovery and shortcuts
-
-Memory edits can freeze or crash a game. Start with a checkpoint. **Undo** reverses recent rack edits, grouped presets and one-shot texture effects. **Stop All** stops the timeline, active effects, synth and external audio. A video recording that uses the stopped audio source finishes automatically. **Rewind** returns to a recent game state, and **Reset to Clean** reloads a checkpoint. Save important moments as bookmarks.
-
-Change these defaults in **Settings**. Keyboard Play keeps **Z** for the PS1 Square button.
-
-| Key | Action | Key | Action |
-| --- | --- | --- | --- |
-| U | Undo | R | Reset to Clean |
-| B | Corrupt shapes | F | Expand preview |
-| P | Save PNG | L | Save replay |
-| V | Start or stop video | K | Stop All |
-| T | Start or finish a take | Y | Play or stop a take |
-
----
+| `savestates/` and `%APPDATA%\pcsx-redux` | SCPH-ROT's bookmark catalog and thumbnails live in the project. PCSX-Redux stores the corresponding states and memory cards in its own data folder. Back up both. |
+| `studio-data/`, `dumps/`, `organs/` | Scenes, timelines, RAM dumps and harvested samples. |
+| `config.json`, `recipes.json`, `user-profiles.json` | Launcher preferences, rack recipes and custom targets. |
+| Browser storage | Favorites, shortcuts, macros and MIDI mappings stay with the browser profile and local address. |
 
 ## Features
 
-- **Live 60 FPS PS1 Screen & Full 1024x512 VRAM Canvas** — Streams raw GPU frames from PCSX-Redux over TCP/WebSocket with interactive VRAM region targeting, custom image/GIF injection (with 15-bit PS1 Bayer dithering), and live texture feedback loops.
-- **Circuit Lab (Modular PS1 Bending)**
-  - **GPU Ordering Table Intercepts** — Real-time PS1 hardware packet corruption (`TPAGE` VRAM hijacking & 4/8/15-bit depth misreads, `CLUT` palette address rot, `UV` affine barcode tearing, polygon bit-crush & stray razor spikes, `abr=2` subtractive dark-matter blending, Z-order reversal/collapse, `GP0 0x02` void smears, `GP0 0x58` vector wireframes) executed inside PCSX-Redux.
-  - **SPU Audio Bending** — Live 24-channel PlayStation Sound Processing Unit pitch, reverb, echo feedback, and voice register manipulation.
-  - **Wave Lab & Modular Patchbay** — Route LFOs, oscillators, and audio bands directly into PS1 GPU, 3D geometry, VRAM, and SPU parameters.
-  - **Audio File FFT Spectrum Analyzer** — Load any local song/audio file and carve draggable frequency bands with live adjustable center frequency, bandwidth, and threshold controls.
-- **Organ Sampler** — Harvest live textures, CLUT color palettes, and memory chunks ("organs") from running PS1 games and transplant them into other scenes or games.
-- **Game-Aware 3D Engines & Profiles**
-  - **Tomb Raider (`SLUS_001.52`)** — Hardware-verified 3D room geometry, Lara skeletal mesh/head warping, lighting strobes, and exact VRAM/CLUT maps with live performance sliders.
-  - **Dead or Alive (`SLUS_006.06`)** — Exact `w4`-bounded P1/P2 fighter mesh & dynamic skeletal rig bending, GPU lighting/stage wave controls, and `512x480` VRAM targeting.
-  - **Germs: Nerawareta Machi (`SLPS_021.07`)** — Dynamic Sony PsyQ `.TMD` streaming city/interior, prop/car/mutant, and 144-quad 3D sky dome engine, real PS1 GTE `CP2C.r[26]` Camera FOV fisheye/telephoto warp, HUD-preserving GPU fog/lighting & sky dome shaders, and exact `320x240` VRAM/CLUT maps.
-  - **Built-in 3D PS1 Homebrew Scene (`homebrew/scene3d.exe`)** — Native MIPS R3000A + GTE 60 FPS 3D cottage, pine forest, and alpine mountain scene with photographic textures and live camera/vertex/UV sliders.
-- **Built-in Chapter / Level Warper & Portable Save-State Packs** — Jump straight to **12 Germs chapters** (invaded dungeons, nighttime streets, mutated Coal Mine form, Final Boss Lair) or **all 16 Tomb Raider 1 levels** (Croft Manor through Atlantis & Great Pyramid) directly on your own disc with zero save files required. Save unlimited local bookmarks with live thumbnails, and export/import portable `.scphrot-pack` bundles (local machine paths stripped, auto-linked to your own games folder).
-- **Recovery** — Automatic freeze detection, rolling rewind, multi-step undo and checkpoint restore.
-- **Zero External npm Dependencies** — Pure Node.js standard library backend (`server.js`), vanilla HTML/CSS/JS frontend (`public/`), and PCSX-Redux Lua bridge (`lua/glitch_bridge.lua`).
-
----
+- **PS1 graphics.** Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.
+- **Memory and audio.** Edit selected regions, route oscillators and frequency bands, or bend the 24 voices of the PS1 sound processor. Use the [game examples](#corrupting-games) to try these tools individually.
+- **Built-in PS1 software.** The cabin and six synth patterns run in `homebrew/scene3d.exe` on the emulated PS1. The host uses Node.js built-ins and the browser uses plain HTML, CSS and JavaScript.
 
 ## Architecture
 
@@ -160,33 +281,19 @@ Node.js Host Server (server.js)
         └── HTTP :8080 ◀──▶  PCSX-Redux WebServer API
 ```
 
----
-
 ## Local data and testing
 
-Scenes and timelines use `studio-data/`. Keep `savestates/`, `dumps/` and `organs/` with them when backing up. Game targets live in `user-profiles.json`, recipes in `recipes.json` and launcher preferences in `config.json`. JSON saves use verified file replacement and retain a previous revision in `.bak`. Favorites, shortcuts, macro assignments and MIDI mappings stay in the browser.
-
-Run `npm test` for the automated suite. For interactive testing without a disc or BIOS, follow the [screenshot walkthrough](#screenshot-walkthrough).
-
----
+See [Updating and backing up](#updating-and-backing-up) for saved data. Run `npm test` for the automated suite. For an isolated UI session without a BIOS or disc, run `node test-support/demo.js 17333`, open [the demo](http://127.0.0.1:17333) and press **Enter** in the terminal when finished. The demo simulates the emulator bridge with a synthetic video feed. The gameplay screenshots above come from PCSX-Redux.
 
 ## Rebuilding the 3D PS1 Homebrew Scene (Optional)
 
-A precompiled PS1 executable (`homebrew/scene3d.exe`) is included so you can run the 3D Test Scene out of the box. To rebuild it from `homebrew/src/main.c`:
-
-1. Place **PSn00bSDK 0.24 (win32)** at `toolchain/PSn00bSDK-0.24-win32/`.
-2. Run:
-   ```powershell
-   .\homebrew\build.ps1
-   ```
-
----
+A prebuilt `homebrew/scene3d.exe` is included. To rebuild it from `homebrew/src/main.c`, place **PSn00bSDK 0.24 (win32)** at `toolchain/PSn00bSDK-0.24-win32/` and run `.\homebrew\build.ps1`.
 
 ## Project Layout
 
 | Path | Description |
 | --- | --- |
-| `server.js` | Zero-dependency Node.js host server, WebSocket video streamer, REST API & PCSX-Redux launcher |
+| `server.js` | Local Node.js server, REST API and PCSX-Redux launcher |
 | `emulator-process.js` | Check emulator ownership and release the studio's emulator port on restart |
 | `video-stream.js` | Assemble incoming PSXF frames for WebSocket streaming |
 | `rack.js` | Rack validation, ordered edits, undo and JSON storage |
