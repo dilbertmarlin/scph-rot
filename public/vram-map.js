@@ -4,6 +4,21 @@
 // trails and RGB echo. Keep selections in physical VRAM coordinates in
 // both views so the Inspector always reads the same words.
 const VramMap = (() => {
+  // The screen and the VRAM inspector decode the same PS1 color words.
+  // Build once in native ImageData byte order, including both mask-bit states.
+  const colors = new Uint32Array(65536);
+  const rgba = new Uint8Array(colors.buffer);
+  for (let word = 0; word < colors.length; word++) {
+    rgba[word * 4] = (word & 31) << 3;
+    rgba[word * 4 + 1] = ((word >>> 5) & 31) << 3;
+    rgba[word * 4 + 2] = ((word >>> 10) & 31) << 3;
+    rgba[word * 4 + 3] = 255;
+  }
+  function unpack15(words, image) {
+    const pixels = new Uint32Array(image.buffer, image.byteOffset, image.byteLength / 4);
+    for (let i = 0; i < pixels.length; i++) pixels[i] = colors[words[i]];
+  }
+
   const buffers = ['A', 'B'].map((letter, i) => ({
     id: 'buffer' + letter,
     label: 'Buffer ' + letter,
@@ -47,7 +62,7 @@ const VramMap = (() => {
     };
   }
 
-  return { buffers, full, split, project, locate };
+  return { buffers, full, split, project, locate, unpack15 };
 })();
 
 if (typeof module !== 'undefined') module.exports = VramMap;

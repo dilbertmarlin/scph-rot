@@ -16,7 +16,9 @@ SCPH-ROT turns PCSX-Redux into a live audiovisual instrument. The Windows host c
 4. Once the cabin appears, click **Save Checkpoint** below the monitor. In **Studio → Effects**, choose **VHS Texture Tear** under **Instant Effects**. The textures shear sideways as the scene runs.
 5. Choose **Evolution → Capture parent**, then **Try 1** to apply a variation. Press **L** to download the buffered replay. Click **Reset to Clean** to restore your checkpoint.
 
-The browser, long-running Node host, local files and PCSX-Redux run together on the same PC. A static web deployment cannot run this setup. Launching the native file picker for the first time compiles `scripts/Picker.cs` with the Windows .NET Framework compiler.
+The browser, Node host, local files and PCSX-Redux run together on the same PC. A static web deployment cannot run this setup. Launching the native file picker for the first time compiles `scripts/Picker.cs` with the Windows .NET Framework compiler.
+
+If the emulator port is busy, SCPH-ROT checks which process owns the session. If it cannot identify the emulator as its own, it leaves the process running. Save your work and close the application using that port before retrying.
 
 | Clean cabin used for preset previews | Corrupted cabin on the title screen |
 | :---: | :---: |
@@ -65,27 +67,35 @@ Choose **Video Memory → Synth buffers** to see both 320 × 240 pages side by s
 
 ## Screenshot walkthrough
 
-To follow along without a disc or BIOS, run `node test-support/demo.js 17333` from the project folder and open the [isolated demo](http://127.0.0.1:17333). The colored waves below come from its synthetic video feed. Click any screenshot to open it at full size.
+The examples below show independent tasks. The two synth views come from PCSX-Redux. The colored waves in Evolution and Capture come from the [isolated demo](http://127.0.0.1:17333), which you can start with `node test-support/demo.js 17333` without a disc or BIOS. Click a screenshot for the full view.
 
 | 1. Try a variation | 2. Blend two looks |
 | --- | --- |
-| [![Evolution with Live 1 selected in a grid of nine variations beside the monitor](docs/screenshots/evolution.jpg)](docs/screenshots/evolution.jpg) | [![Performance showing eight live macros, effect pads and the A/B morph slider at 50/50](docs/screenshots/performance.jpg)](docs/screenshots/performance.jpg) |
-| In **Studio → Effects**, click **TPage VRAM Hijack**. Open **Evolution**, choose **Capture parent** and click **Try 1**. The selected tile changes to **Live 1**. | Choose **Performance → Set A**. Return to **Evolution**, click **Try 9**, then choose **Performance → Set B**. Drag the **A/B morph** slider to blend the two settings. |
+| [![Evolution with Live 1 selected in a grid of nine variations beside the monitor](docs/screenshots/evolution.jpg)](docs/screenshots/evolution.jpg) | [![A/B Mix at 50/50 with Spiral Tunnel in A and Julia Bloom in B](docs/screenshots/performance.jpg)](docs/screenshots/performance.jpg) |
+| In **Studio → Effects**, click **TPage VRAM Hijack**. Open **Evolution**, choose **Capture parent** and click **Try 1**. The selected tile changes to **Live 1**. | With **Spiral Tunnel** running, choose **Performance → A/B Mix → Set A**. Change the pattern below the monitor to **Julia Bloom** and click **Set B**. Drag the fader to blend the settings. The pattern changes halfway. |
 
-| 3. Inspect a texture | 4. Save a clip |
+| 3. Inspect a synth buffer | 4. Save a clip |
 | --- | --- |
-| [![Laboratory showing the Video Memory map and a 128 × 128 texture from coordinates 320, 0](docs/screenshots/laboratory.jpg)](docs/screenshots/laboratory.jpg) | [![Capture dialog with 15 seconds of replay buffered and a five-second GIF selected](docs/screenshots/capture.jpg)](docs/screenshots/capture.jpg) |
-| Switch the monitor to **Video Memory** and choose **Laboratory → VRAM**. Click **Read** to preview the demo texture at the default coordinates. Edits stay local until you choose **Write changes**. | Switch back to **PS1 Screen**. Open **Capture…** below the monitor, choose a replay or GIF length and click **Save replay · WebM** or **Save animated GIF**. |
+| [![Laboratory with both Julia Bloom buffers visible and the 320 × 240 selection from Buffer A in the VRAM editor](docs/screenshots/laboratory.jpg)](docs/screenshots/laboratory.jpg) | [![Capture dialog with 15 seconds of replay buffered and a five-second GIF selected](docs/screenshots/capture.jpg)](docs/screenshots/capture.jpg) |
+| Open **Video Memory** and select **Buffer A**. In **Laboratory → VRAM** click **Read selection**. The preview holds the frame you read while the two buffers keep moving. | Switch back to **PS1 Screen**. Open **Capture…** below the monitor, choose a replay or GIF length and click **Save replay · WebM** or **Save animated GIF**. |
 
 Press **Enter** in the demo terminal to stop it. The demo simulates part of the emulator bridge and does not run the PS1 game code or Lua effects.
 
 ## Workspaces
 
-| Workspace | What to do |
+Each workspace remembers the last tab you used while the studio stays open. The monitor, capture tools and recovery buttons stay in place when you switch.
+
+| Workspace | Tools |
 | --- | --- |
-| **Studio** | Choose a texture or drag on Video Memory. Stack presets, add modules in Circuit Lab and star favorites for performance. Preset pictures illustrate the effect. |
-| **Performance** | Play pinned effects on pads beside a larger monitor. Eight macros follow the active controls or can be assigned by name. Use **Connect MIDI**, select a destination, choose **Learn**, then move a CC knob or play a note. Web MIDI requires a compatible browser and permission. |
-| **Laboratory** | Choose **Discover → Scan game** and move through a scene. Inspect the RAM heatmap, texture references and possible geometry or lighting data. Results are estimates and can change by level. Save useful RAM ranges or VRAM rectangles to the game's local profile. |
+| **Studio** | Shape the picture in **Effects** and **Synth**. Save looks in **Scenes**, create variations in **Evolution** and record controls in **Timeline**. |
+| **Performance** | Play effect pads and eight macros in **Live**. Store and blend looks in **A/B Mix**. Map a controller in **MIDI**. |
+| **Laboratory** | Scan the current game or synth in **Discover**. Inspect **RAM** and **VRAM** and manage saved targets in **Profile**. The synth keeps its own targets separate from the cabin. |
+
+[![Performance Live with Spiral Tunnel, six synth effect pads and eight macros](docs/screenshots/performance-live.jpg)](docs/screenshots/performance-live.jpg)
+
+Star presets in **Studio → Effects** to choose the pads on **Live**. The eight macros follow the current controls. Select a name to keep an assignment fixed. In **MIDI**, click **Connect MIDI**, select a destination, choose **Learn**, then move a CC knob or play a note. Leaving the MIDI tab cancels Learn. Existing mappings still work. Web MIDI requires a compatible browser and permission.
+
+In **Discover**, choose **Scan game** or **Scan synth**. Move through a scene to look for changes. The RAM heatmap, texture references and possible geometry or lighting data are estimates and can change by level.
 
 The RAM inspector highlights changes between reads. **Target RAM** selects a range for Glitch & Warp. In the VRAM editor, read a rectangle, paint or invert it, then click **Write changes**. Shift-click samples a color. **Undo write** reverses the last write. Indexed textures may look different in gameplay, and games can redraw over edits.
 
@@ -93,8 +103,8 @@ The RAM inspector highlights changes between reads. **Target RAM** selects a ran
 
 - **Scenes** save a gameplay bookmark and thumbnail with the rack, camera, sliders, FFT bands, texture target, pinned image and effect seed. **Recall** restores gameplay. Reconnect local songs or microphones when prompted. Deleting a scene leaves its bookmark intact. Keep the bookmark and any referenced RAM dumps available for recall.
 - **Evolution** generates nine variations of the captured settings. Lock parameters, adjust Mutation and regenerate. The same parent and seed repeat the settings. Gameplay and frame timing can still differ. Choosing **Try** replaces the illustration with a live frame. Use **Evolve selected** to continue from that variation.
-- **A/B morph** blends two sets of controls in Performance. Choose **Set A** and **Set B** or send matching scenes to A and B without reloading gameplay. Shared faders interpolate, extra modules fade and switches change halfway through.
-- **Timeline** records controls, effect triggers and transitions across workspaces for up to ten minutes or about 18,000 events. Press **T** to start and finish. Name and save the take. **Y** plays or stops it, and **Loop** repeats the controls from the current gameplay position. Recall a scene first to revisit a specific location.
+- **A/B Mix** blends two sets of controls in Performance. Choose **Set A** and **Set B** or send matching scenes to A and B without reloading gameplay. Shared faders interpolate, extra modules fade and switches change halfway through. Once both slots are filled, the same fader is available in **Live**.
+- **Timeline** records controls, effect triggers and transitions across workspaces for up to ten minutes or about 18,000 events. Press **T** to start and finish. Click the **REC** or **PLAY** indicator to return to Timeline from any workspace. Name and save the take. **Y** plays or stops it, and **Loop** repeats the controls from the current gameplay position. Recall a scene first to revisit a specific location.
 - **Recipes** store a reusable rack including hardware settings, live video and RAM feeds, bypass state and HUD exclusions. Use a scene when you also need the game state.
 
 ### Capture
@@ -105,7 +115,7 @@ For longer takes press **V** to start and stop live video. The browser chooses a
 
 ### Recovery and shortcuts
 
-Memory edits can freeze or crash a game. Start with a checkpoint. **Undo** reverses recent rack edits, grouped presets and one-shot texture effects. **Stop All** stops active effects. **Rewind** returns to a recent game state, and **Reset to Clean** reloads a checkpoint. Save important moments as bookmarks.
+Memory edits can freeze or crash a game. Start with a checkpoint. **Undo** reverses recent rack edits, grouped presets and one-shot texture effects. **Stop All** stops the timeline, active effects, synth and external audio. A video recording that uses the stopped audio source finishes automatically. **Rewind** returns to a recent game state, and **Reset to Clean** reloads a checkpoint. Save important moments as bookmarks.
 
 Change these defaults in **Settings**. Keyboard Play keeps **Z** for the PS1 Square button.
 
@@ -177,6 +187,8 @@ A precompiled PS1 executable (`homebrew/scene3d.exe`) is included so you can run
 | Path | Description |
 | --- | --- |
 | `server.js` | Zero-dependency Node.js host server, WebSocket video streamer, REST API & PCSX-Redux launcher |
+| `emulator-process.js` | Check emulator ownership and release the studio's emulator port on restart |
+| `video-stream.js` | Assemble incoming PSXF frames for WebSocket streaming |
 | `rack.js` | Rack validation, ordered edits, undo and JSON storage |
 | `analyze.js` | Memory analysis worker, custom targets and VRAM edits |
 | `studio-store.js` | Scene and timeline libraries |

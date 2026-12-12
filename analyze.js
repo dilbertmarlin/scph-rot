@@ -1,16 +1,19 @@
 'use strict';
 
-// The lab only reads the emulator. Choosing or saving a region never mutates RAM.
+// Scans and profile operations are read-only for the emulator. Only the
+// explicit VRAM editor commit writes, and it never targets RAM.
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { setTimeout: delay } = require('node:timers/promises');
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+const { buffers } = require('./public/vram-map');
 
 const RAM = 0x200000;
 const PAGE = 4096;
 const PROFILE_FILE = path.join(__dirname, 'user-profiles.json');
 const hex = n => n.toString(16).toUpperCase().padStart(6, '0');
 const inRange = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
+const synthActive = scene => scene?.active && (scene.synth || scene.legacySynth)?.mode > 0;
 const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width &&
   a.y < b.y + b.height && b.y < a.y + a.height;
 
@@ -61,7 +64,8 @@ function activityScan(a, b, c) {
 // Require a varied run across at least two axes, then prioritize moving points.
 function geometryScan(a, b, c, scene) {
   const candidates = [];
-  if (scene?.active && inRange(scene.meshAddr, 0, RAM - 8) &&
+  const synth = synthActive(scene);
+  if (scene?.active && !synth && inRange(scene.meshAddr, 0, RAM - 8) &&
       inRange(scene.meshBytes, 8, RAM - scene.meshAddr)) {
     candidates.push(ramCandidate('geometry', 'Live scene mesh', scene.meshAddr,
       scene.meshAddr + scene.meshBytes - 1, 'Address reported by the 3D test scene', Infinity));
@@ -80,7 +84,7 @@ function geometryScan(a, b, c, scene) {
         }
         count++;
       } else {
-        if (count >= 8 && (varied & (varied - 1))) {
+        if (count >= 8 && (!synth || moved) && (varied & (varied - 1))) {
           candidates.push(ramCandidate('geometry', 'XYZ ' + hex(start), start, i - 1,
             count + ' padded XYZ triples · ' + moved + ' moved', count + moved * 4 + (moved ? 512 : 0)));
         }
@@ -161,14 +165,18 @@ function textureScan(vram, gpu = {}, targets = []) {
 }
 
 function analyze({ samples, vram, gpu, targets, scene }) {
-  if (samples.length !== 3 || samples.some(s => s.length < RAM) || vram.length < 1024 * 512 * 2) {
+  const synth = synthActive(scene);
+  if (samples.length !== 3 || samples.some(s => s.length < RAM) || (!synth && (!vram || vram.length < 1024 * 512 * 2))) {
     throw new Error('Incomplete emulator memory sample');
   }
   return {
     ...activityScan(...samples),
     geometry: geometryScan(...samples, scene),
     lighting: lightingScan(...samples),
-    texture: textureScan(vram, gpu, targets),
+    // The cabin atlas remains resident but isn't used by the synthesizer.
+    texture: synth ? buffers.map(({ label, rect }) => ({
+      kind: 'vram', category: 'texture', ...rect, name: label, evidence: 'Alternating display and drawing page',
+    })) : textureScan(vram, gpu, targets),
   };
 }
 
@@ -224,17 +232,25 @@ function editProfile(profile, body) {
   return next;
 }
 
-function createLab({ getRawRam, getRawVram, getCurrentGameIdentity, engine, readJsonStore, writeJsonStore, readJson, sendJson }) {
+function createLab({ getRawRam, getRawVram, getCurrentGameIdentity, engine, readJsonStore, writeJsonStore, readJson, sendJson,
+  postVramRect, extractVramRect, sendBin, readBody, ensureCheckpoint }) {
   let scanning = false;
-  function verifyGame(key) {
-    if (!key || key !== getCurrentGameIdentity().gameKey) fail('Game changed. Refresh the lab.', 409);
+  function identity() {
+    return synthActive(engine?.scene3d) ? { gameKey: 'scene3d:synth', gameTitle: 'Video Synth' } : getCurrentGameIdentity();
   }
   return async function labRoute(req, res, pathname, query) {
     try {
-      const { gameKey, gameTitle } = getCurrentGameIdentity();
+      const { gameKey, gameTitle } = identity();
+      const session = engine?.sessionId;
+      function verifyGame(key = gameKey) {
+        if (!key || key !== gameKey || gameKey !== identity().gameKey || session !== engine?.sessionId ||
+            (query.has('session') && query.get('session') !== String(session))) {
+          fail('The running session changed. Refresh the Laboratory.', 409);
+        }
+      }
       if (pathname === '/api/lab/profile' && ['GET', 'POST'].includes(req.method)) {
         const body = req.method === 'POST' ? await readJson(req) : null;
-        verifyGame(body ? body.gameKey : query.get('gameKey'));
+        verifyGame((body ? body.gameKey : query.get('gameKey')) || '');
         const list = readJsonStore(PROFILE_FILE, []);
         if (!Array.isArray(list)) throw new Error('Unrecognized user profile file');
         let profile = list.find(p => p.gameKey === gameKey) || { gameKey, name: gameTitle.slice(0, 64), regions: [] };
@@ -244,30 +260,66 @@ function createLab({ getRawRam, getRawVram, getCurrentGameIdentity, engine, read
         }
         return sendJson(res, { ok: true, profile });
       }
+      verifyGame(query.get('gameKey') || '');
+      const coordinate = name => /^\d+$/.test(query.get(name)) ? Number(query.get(name)) : NaN;
       if (pathname === '/api/lab/ram' && req.method === 'GET') {
-        verifyGame(query.get('gameKey'));
-        const start = Number(query.get('start'));
+        const start = coordinate('start');
         if (!inRange(start, 0, RAM - 1)) fail('Invalid RAM address.');
         const ram = await getRawRam();
-        verifyGame(gameKey);
+        verifyGame();
         if (ram.length < RAM) throw new Error('Incomplete RAM sample');
         return sendJson(res, { ok: true, gameKey, start, bytes: [...ram.subarray(start, Math.min(RAM, start + 192))] });
       }
+      if (pathname === '/api/lab/vram' && ['GET', 'POST'].includes(req.method)) {
+        const x = coordinate('x'), y = coordinate('y'), width = coordinate('width'), height = coordinate('height');
+        if (!validRect({ x, y, width, height })) fail('Invalid VRAM rectangle.');
+        const length = width * height * 2;
+        let edit;
+        if (req.method === 'POST') {
+          if (!query.has('session')) fail('Read VRAM in the current session before writing.', 409);
+          edit = await readBody(req, 2 * 1024 * 512 * 2);
+          if (edit.length !== length * 2) fail('Incomplete VRAM edit.');
+          verifyGame();
+          await ensureCheckpoint();
+          verifyGame();
+        }
+        const vram = await getRawVram();
+        verifyGame();
+        const before = extractVramRect(vram, x, y, width, height);
+        if (!edit) return sendBin(res, before);
+
+        // The request contains the original and painted word arrays. Merge
+        // *after* the checkpoint to preserve unrelated changes and mask bits.
+        const merged = Buffer.from(before);
+        let changed = false;
+        for (let i = 0; i < length; i += 2) {
+          const value = edit.readUInt16LE(i + length) & 0x7fff;
+          if (value === (edit.readUInt16LE(i) & 0x7fff)) continue;
+          const live = before.readUInt16LE(i);
+          if (value === (live & 0x7fff)) continue;
+          merged.writeUInt16LE((live & 0x8000) | value, i);
+          changed = true;
+        }
+        if (changed) await postVramRect(x, y, width, height, merged);
+        verifyGame();
+        return sendBin(res, Buffer.concat([before, merged]));
+      }
       if (pathname === '/api/lab/scan' && req.method === 'GET') {
-        verifyGame(query.get('gameKey'));
         if (scanning) fail('A scan is already in progress.', 409);
         scanning = true;
         try {
           const samples = [await getRawRam()];
           await delay(150);
+          verifyGame();
           samples.push(await getRawRam());
           await delay(150);
-          const [last, vram] = await Promise.all([getRawRam(), getRawVram()]);
+          verifyGame();
+          const [last, vram] = await Promise.all([getRawRam(), synthActive(engine.scene3d) ? null : getRawVram()]);
           samples.push(last);
-          verifyGame(gameKey);
+          verifyGame();
           const result = await scanWorker({ samples, vram, gpu: engine.gpuInfo || {},
             targets: engine.vramTargets || [], scene: engine.scene3d });
-          verifyGame(gameKey);
+          verifyGame();
           return sendJson(res, { ok: true, gameKey, ...result });
         } finally { scanning = false; }
       }

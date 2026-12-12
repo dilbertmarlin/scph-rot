@@ -50,6 +50,7 @@ const app = {
   circuitTabOpen: false,
   extAudio: {
     active: false,
+    starting: false,
     mode: 'off',
     ctx: null,
     analyser: null,
@@ -150,6 +151,7 @@ function notify(msg, level = 'ok') {
 }
 
 async function api(url, body = null, method = null) {
+  const session = app.sessionId;
   const opts = { method: method || (body !== null ? 'POST' : 'GET'), headers: {} };
   if (body !== null) {
     opts.headers['Content-Type'] = 'application/json';
@@ -158,7 +160,7 @@ async function api(url, body = null, method = null) {
   const res = await fetch(url, opts);
   const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
   if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
-  if (opts.method !== 'GET') window.Studio?.onAction(url, body, data);
+  if (opts.method !== 'GET' && session === app.sessionId) window.Studio?.onAction(url, body, data);
   return data;
 }
 
@@ -184,7 +186,8 @@ function renderRawPs1Frame(arrayBuf) {
   const h = dv.getUint16(6, true);
   const bpp = dv.getUint16(8, true);
   const dataLen = dv.getUint32(12, true);
-  if (w <= 0 || h <= 0 || w > 1024 || h > 512 || arrayBuf.byteLength < 16 + dataLen) return;
+  if (!w || !h || w > 1024 || h > 512 || arrayBuf.byteLength < 16 + dataLen ||
+      dataLen < w * h * (bpp === 0 ? 2 : 3)) return;
 
   if (screenCanvas.width !== w || screenCanvas.height !== h) {
     screenCanvas.width = w;
@@ -196,15 +199,7 @@ function renderRawPs1Frame(arrayBuf) {
   const pxCount = w * h;
 
   if (bpp === 0) {
-    // 16-bit ABGR1555 (2 bytes/px) — native PS1 GPU format!
-    const u16 = new Uint16Array(arrayBuf, 16, Math.min(pxCount, dataLen >> 1));
-    for (let i = 0, j = 0; i < u16.length; i++, j += 4) {
-      const p = u16[i];
-      dst[j]     = (p & 0x1F) << 3;
-      dst[j + 1] = ((p >> 5) & 0x1F) << 3;
-      dst[j + 2] = ((p >> 10) & 0x1F) << 3;
-      dst[j + 3] = 255;
-    }
+    VramMap.unpack15(new Uint16Array(arrayBuf, 16, pxCount), dst);
   } else {
     // 24-bit RGB888 (3 bytes/px)
     const u8 = new Uint8Array(arrayBuf, 16, Math.min(pxCount * 3, dataLen));
@@ -230,6 +225,7 @@ function connectVideoWebSocket() {
   const ws = new WebSocket(`${proto}//${location.host}/ws/video`);
   ws.binaryType = 'arraybuffer';
   app.ws = ws;
+  ws.onopen = () => { app.lastPadMask = -1; };
 
   ws.onmessage = (ev) => {
     if (ev.data instanceof ArrayBuffer) {
@@ -364,9 +360,17 @@ function sendPadMaskToPs1(mask) {
   }
 }
 
+let gamepadAvailable = !!navigator.getGamepads;
 function pollGamepadAndCamera() {
   // 1. Poll browser Gamepad API (Xbox / PlayStation / USB / Bluetooth controllers)
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let pads = [];
+  if (gamepadAvailable) {
+    try { pads = navigator.getGamepads(); }
+    catch {
+      gamepadAvailable = false;
+      $('padStatusSub').textContent = 'Gamepad access is unavailable. Keyboard controls are still available.';
+    }
+  }
   let gp = null;
   for (let i = 0; i < pads.length; i++) {
     if (pads[i] && pads[i].connected) { gp = pads[i]; break; }
@@ -833,22 +837,16 @@ function drawVramOverlay() {
 }
 
 async function pullVram() {
-  if (!app.connected || app.vramBusy || app.viewMode !== 'vram') return;
+  if (!app.connected || app.vramBusy || app.viewMode !== 'vram' || document.hidden) return;
   app.vramBusy = true;
+  const session = app.sessionId;
   try {
     const res = await fetch('/api/vram/raw');
     if (!res.ok) return;
     const buf = await res.arrayBuffer();
-    if (buf.byteLength !== VRAM_W * VRAM_H * 2) return;
-    const u16 = new Uint16Array(buf);
-    const dst = vramImgData.data;
-    for (let i = 0, j = 0; i < u16.length; i++, j += 4) {
-      const p = u16[i];
-      dst[j]     = (p & 0x1F) << 3;
-      dst[j + 1] = ((p >> 5) & 0x1F) << 3;
-      dst[j + 2] = ((p >> 10) & 0x1F) << 3;
-      dst[j + 3] = 255;
-    }
+    if (buf.byteLength !== VRAM_W * VRAM_H * 2 || !app.connected ||
+        session !== app.sessionId || app.viewMode !== 'vram') return;
+    VramMap.unpack15(new Uint16Array(buf), vramImgData.data);
     paintVram();
   } catch {} finally { app.vramBusy = false; }
 }
@@ -1462,7 +1460,7 @@ function updateExtAudioButtons() {
   if ($('btnAudioFile')) $('btnAudioFile').classList.toggle('on', m === 'file');
   if ($('btnAudioMic')) $('btnAudioMic').classList.toggle('on', m === 'mic');
   if ($('btnAudioSynth')) $('btnAudioSynth').classList.toggle('on', m === 'synth');
-  if ($('btnAudioStop')) $('btnAudioStop').classList.toggle('hidden', !ea.active);
+  if ($('btnAudioStop')) $('btnAudioStop').classList.toggle('hidden', !ea.active && !ea.starting);
   if ($('audioTrackBar')) $('audioTrackBar').classList.toggle('hidden', m !== 'file' || !ea.audioEl);
   if ($('btnAudioPlayPause') && ea.audioEl) {
     const playing = !ea.audioEl.paused;
@@ -1476,19 +1474,23 @@ function updateExtAudioButtons() {
       mic: 'Live Mic FFT → PS1 (60 Hz)',
       synth: 'Demo Beat 128 BPM → PS1 (60 Hz)',
     };
-    $('extAudioStatus').textContent = labels[m] || 'Audio Input: Active';
+    $('extAudioStatus').textContent = ea.starting ? 'Starting audio…' : labels[m] || 'Audio input active';
     $('extAudioStatus').title = labels[m] || '';
   }
 }
 
 function stopExtAudio(silent = false) {
   const ea = app.extAudio;
+  if (ea.analyser) window.CaptureStudio?.onAudioStop(ea.analyser);
+  ea.starting = false;
   ea.active = false;
   ea.mode = 'off';
   if (ea.rafId) { cancelAnimationFrame(ea.rafId); ea.rafId = 0; }
   if (ea.synthTimer) { clearInterval(ea.synthTimer); ea.synthTimer = null; }
   if (ea.audioEl) {
-    try { ea.audioEl.pause(); ea.audioEl.src = ''; } catch {}
+    ea.audioEl.pause();
+    ea.audioEl.removeAttribute('src');
+    ea.audioEl.load();
     ea.audioEl = null;
   }
   if (ea.objectUrl) {
@@ -1503,12 +1505,13 @@ function stopExtAudio(silent = false) {
     ea.stream = null;
   }
   if (ea.ctx) {
-    try { ea.ctx.close(); } catch {}
+    ea.ctx.close().catch(() => {});
     ea.ctx = null;
   }
   ea.analyser = null;
   ea.data = null;
   ea.beatEnv = 0;
+  ea.lastBeatAt = ea.lastSentAt = 0;
   setFftMeters(0, 0, 0, 0);
   updateExtAudioButtons();
   drawFftSpectrum();
@@ -1522,12 +1525,17 @@ function tickExtAudio() {
   const ea = app.extAudio;
   if (!ea.active || !ea.analyser || !ea.data) return;
 
-  if (ea.mode === 'file' && ea.audioEl && !ea.seeking) {
+  // Keep feeding the emulator when the analyser panel is closed, but don't
+  // repaint a hidden spectrum or update its transport every animation frame.
+  const visible = !$('synthWorkspace').hidden || !$('synthFxWorkspace').hidden ||
+    (app.circuitTabOpen && app.circuitSubtab === 'patch');
+  if (visible && ea.mode === 'file' && ea.audioEl && !ea.seeking) {
     const dur = ea.audioEl.duration;
     const cur = ea.audioEl.currentTime || 0;
     if (Number.isFinite(dur) && dur > 0) {
       if ($('audioSeek')) $('audioSeek').value = String(Math.round((cur / dur) * 1000));
-      if ($('audioTime')) $('audioTime').textContent = `${formatAudioTime(cur)} / ${formatAudioTime(dur)}`;
+      const time = `${formatAudioTime(cur)} / ${formatAudioTime(dur)}`;
+      if ($('audioTime').textContent !== time) $('audioTime').textContent = time;
     }
   }
 
@@ -1536,7 +1544,7 @@ function tickExtAudio() {
   const binHz = (ea.ctx ? ea.ctx.sampleRate : 48000) / ea.analyser.fftSize;
   const evalBand = (band) => {
     const { loHz, hiHz } = getBandBounds(band);
-    const lo = Math.max(1, Math.floor(loHz / binHz));
+    const lo = Math.min(ea.data.length - 1, Math.max(1, Math.floor(loHz / binHz)));
     const hi = Math.min(ea.data.length - 1, Math.max(lo, Math.ceil(hiHz / binHz)));
     let sum = 0;
     let peak = 0;
@@ -1570,11 +1578,13 @@ function tickExtAudio() {
   }
   const beat = Math.min(1, Math.max(ea.beatEnv, bass > 0.80 ? bass : 0));
 
-  setFftMeters(bass, mid, high, beat);
-  drawFftSpectrum(
-    { bass: bRes.raw, mid: mRes.raw, high: hRes.raw },
-    { bass, mid, high }
-  );
+  if (visible) {
+    setFftMeters(bass, mid, high, beat);
+    drawFftSpectrum(
+      { bass: bRes.raw, mid: mRes.raw, high: hRes.raw },
+      { bass, mid, high }
+    );
+  }
 
   if (app.ws && app.ws.readyState === WebSocket.OPEN && (now - ea.lastSentAt) >= 16) {
     ea.lastSentAt = now;
@@ -1586,18 +1596,25 @@ function tickExtAudio() {
 async function startExtAudio(mode, file = null) {
   stopExtAudio(true);
   const ea = app.extAudio;
+  let ctx = null;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    const ctx = new AudioCtx();
+    ctx = new AudioCtx();
+    // Claim the context before the first await. A later source or Stop All
+    // invalidates it, including while a microphone prompt is outstanding.
+    ea.ctx = ctx;
+    ea.starting = true;
+    updateExtAudioButtons();
     if (ctx.state === 'suspended') await ctx.resume();
+    if (ea.ctx !== ctx) return;
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 2048;
     analyser.smoothingTimeConstant = 0.68;
 
     if (mode === 'file') {
       if (!file) throw new Error('No audio file selected.');
-      const url = URL.createObjectURL(file);
-      const audioEl = new Audio();
+      const url = ea.objectUrl = URL.createObjectURL(file);
+      const audioEl = ea.audioEl = new Audio();
       audioEl.src = url;
       audioEl.loop = true;
       audioEl.preload = 'auto';
@@ -1609,19 +1626,27 @@ async function startExtAudio(mode, file = null) {
       src.connect(analyser);
       analyser.connect(gainNode);
       gainNode.connect(ctx.destination);
-      ea.audioEl = audioEl;
-      ea.objectUrl = url;
       ea.trackName = file.name;
       ea.gainNode = gainNode;
       await audioEl.play();
+      if (ea.ctx !== ctx) return;
     } else if (mode === 'mic') {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         throw new Error('Microphone input is not available in this browser view — use Load Song... or Demo Beat!');
       }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (ea.ctx !== ctx) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      ea.stream = stream;
+      for (const track of stream.getAudioTracks()) track.addEventListener('ended', () => {
+        if (ea.stream !== stream) return;
+        stopExtAudio(true);
+        notify('Microphone disconnected.', 'warn');
+      }, { once: true });
       const src = ctx.createMediaStreamSource(stream);
       src.connect(analyser);
-      ea.stream = stream;
     } else if (mode === 'synth') {
       // Built-in 128 BPM industrial/breakcore pulse synth -> AnalyserNode + gentle speaker monitor
       const bus = ctx.createGain();
@@ -1639,7 +1664,7 @@ async function startExtAudio(mode, file = null) {
 
       let step = 0;
       const fireStep = () => {
-        if (!ea.active || !ea.ctx) return;
+        if (ea.ctx !== ctx) return;
         const t = ctx.currentTime;
         const s = step % 16;
         // Punchy 4-on-the-floor + syncopated kick
@@ -1692,7 +1717,7 @@ async function startExtAudio(mode, file = null) {
       ea.synthTimer = setInterval(fireStep, 117); // 128 BPM 16th notes!
     }
 
-    ea.ctx = ctx;
+    ea.starting = false;
     ea.analyser = analyser;
     ea.data = new Uint8Array(analyser.frequencyBinCount);
     ea.active = true;
@@ -1707,6 +1732,7 @@ async function startExtAudio(mode, file = null) {
         ? `Playing "${ea.trackName}" — 60 Hz 3-Band FFT streaming straight into PS1 hardware!`
         : 'Live Microphone 3-Band FFT streaming straight into PS1 hardware!'));
   } catch (e) {
+    if (ea.ctx !== ctx) return;
     stopExtAudio(true);
     notify(`Audio input error: ${e.message}`, 'warn');
   }
@@ -1796,9 +1822,27 @@ function renderOrgans() {
   }
 }
 
+// Circuit Lab moves between the game effects card and the synth drawer.
+// The selected tab can survive navigation while its controls are hidden.
+function syncCircuitVisibility() {
+  const visible = !document.hidden && !document.querySelector('.studio').classList.contains('theater') &&
+    ((!$('studioWorkspace').hidden && $('tab-circuit').classList.contains('active')) ||
+     (!$('synthFxWorkspace').hidden && $('vsRack').open));
+  if (visible === app.circuitTabOpen) return;
+  app.circuitTabOpen = visible;
+  if (visible) {
+    if (app.connected) refreshCircuitStatus();
+    if (app.circuitSubtab === 'hw') fetchOrgans();
+  }
+}
+
+let circuitRequest = 0, circuitBusy = false;
 async function refreshCircuitStatus() {
+  const request = ++circuitRequest;
+  circuitBusy = true;
   try {
     const r = await api('/api/circuit/status');
+    if (request !== circuitRequest || !app.connected) return;
     app.circuitModules = r.modules || [];
     app.circuitTr1Modes = r.tr1Modes || [];
     app.circuitDoaModes = r.doaModes || [];
@@ -1840,7 +1884,13 @@ async function refreshCircuitStatus() {
 
     renderCircuitRack();
     renderCircuitRecipes();
-  } catch {}
+  } catch (error) {
+    if (request === circuitRequest && app.connected && app.circuitTabOpen) {
+      notify('Could not refresh Circuit Lab. ' + error.message, 'warn');
+    }
+  } finally {
+    if (request === circuitRequest) circuitBusy = false;
+  }
 }
 
 function updateRadarPills(rad) {
@@ -2189,10 +2239,14 @@ function renderCircuitRack() {
   }
 }
 
+let recipeSignature;
 function renderCircuitRecipes() {
   const listEl = $('circuitRecipeList');
   if (!listEl) return;
   const items = app.circuitRecipes || [];
+  const signature = JSON.stringify(items);
+  if (recipeSignature === signature) return;
+  recipeSignature = signature;
   if (items.length === 0) {
     listEl.innerHTML = '<div class="rack-empty">Build a wild multi-hardware stack and save it as a reusable 1-click Recipe!</div>';
     return;
@@ -2763,6 +2817,44 @@ function updateSceneLabel() {
       : 'PS1 Connected & Running';
 }
 
+// These controls can have keyboard focus while status arrives. Replacing
+// them once a second used to close the dump menu and lose focused buttons.
+let dumpSignature, layerSignature;
+function updateMemoryLists(dumps, layers) {
+  const names = JSON.stringify(dumps.map(d => d.name));
+  if (names !== dumpSignature) {
+    const sel = $('ramArtSource'), previous = sel.value;
+    sel.replaceChildren(new Option('Live Running PS1 Memory', 'live'),
+      ...dumps.map(d => new Option('Saved dump · ' + d.name, d.name)));
+    if (dumps.some(d => d.name === previous)) sel.value = previous;
+    dumpSignature = names;
+  }
+  const signature = JSON.stringify(layers);
+  if (signature === layerSignature) return;
+  const target = $('advLayers');
+  target.textContent = layers.length ? '' : 'None active';
+  for (const layer of layers) {
+    const row = document.createElement('div'), label = document.createElement('span');
+    row.className = 'adv-layer-row';
+    label.textContent = `${layer.name} (${layer.x},${layer.y} ${layer.width}×${layer.height})`;
+    const remove = document.createElement('button');
+    remove.className = 'btn btn-sm';
+    remove.textContent = 'Remove';
+    remove.onclick = async () => {
+      remove.disabled = true;
+      try {
+        await api('/api/vram/layers/' + encodeURIComponent(layer.id), null, 'DELETE');
+        $('chkImageLive').checked = false;
+        await pollStatus();
+      } catch (e) { notify(e.message, 'err'); }
+      finally { remove.disabled = false; }
+    };
+    row.append(label, remove);
+    target.append(row);
+  }
+  layerSignature = signature;
+}
+
 let statusRequest = 0, lastStatus = 0;
 async function pollStatus() {
   const request = ++statusRequest;
@@ -2775,6 +2867,13 @@ async function pollStatus() {
     const wasConnected = app.connected;
     const was3D = app.scene3dActive;
     app.connected = Boolean(data.connected);
+    if (app.sessionId !== data.sessionId || (wasConnected && !app.connected)) {
+      ++circuitRequest;
+      circuitBusy = false;
+      app.lastPadMask = -1;
+      app.keysDown.clear();
+    }
+    app.sessionId = data.sessionId;
     updatePlayback(data);
     app.scene3dActive = Boolean(app.connected && data.scene3d?.active);
     VideoSynth.onStatus(data, requestedAt);
@@ -2875,35 +2974,7 @@ async function pollStatus() {
       $('camHint').classList.add('hidden');
     }
 
-    const sel = $('ramArtSource');
-    const prev = sel.value;
-    sel.innerHTML = '<option value="live">Live Running PS1 Memory</option>';
-    for (const d of data.dumps || []) {
-      const opt = document.createElement('option');
-      opt.value = d.name;
-      opt.textContent = `Saved Dump: ${d.name}`;
-      sel.appendChild(opt);
-    }
-    if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
-
-    const layers = data.pinnedLayers || [];
-    const advL = $('advLayers');
-    if (layers.length === 0) {
-      advL.textContent = 'None active';
-    } else {
-      advL.innerHTML = '';
-      for (const l of layers) {
-        const div = document.createElement('div');
-        div.className = 'adv-layer-row';
-        div.innerHTML = `<span>${l.name} (${l.x},${l.y} ${l.width}x${l.height})</span><button class="btn btn-sm">Remove</button>`;
-        div.querySelector('button').addEventListener('click', async () => {
-          await api(`/api/vram/layers/${l.id}`, null, 'DELETE');
-          $('chkImageLive').checked = false;
-          pollStatus();
-        });
-        advL.appendChild(div);
-      }
-    }
+    updateMemoryLists(data.dumps || [], data.pinnedLayers || []);
   } catch (error) {
     if (request < lastStatus) return;
     lastStatus = request;
@@ -2914,7 +2985,12 @@ async function pollStatus() {
     }
     app.connected = false;
     app.scene3dActive = false;
+    app.keysDown.clear();
+    screenCanvas.classList.remove('loaded');
+    $('screenPlaceholder').classList.remove('hidden');
     VideoSynth.onStatus({ connected: false });
+    window.LabStudio?.onStatus({ connected: false });
+    window.Studio?.onStatus({ connected: false, autoRescue: $('chkAutoRescue').checked });
     updatePlayback({ connected: false });
     $('connDot').className = 'status-dot';
     $('connLabel').textContent = 'Controller Server Offline';
@@ -2925,6 +3001,7 @@ async function pollStatus() {
 // INIT
 // =========================================================================
 function init() {
+  document.addEventListener('visibilitychange', syncCircuitVisibility);
   syncSliderLabels();
   drawVramOverlay();
   generateStarterImage('plasma', false);
@@ -2951,6 +3028,7 @@ function init() {
   $('btnToggleTheater').addEventListener('click', () => {
     const studio = document.querySelector('.studio');
     const expanded = studio.classList.toggle('theater');
+    syncCircuitVisibility();
     const label = expanded ? 'Show Controls' : 'Expand';
     $('btnToggleTheater').setAttribute('aria-label', label);
     $('btnToggleTheater').title = label + ' (' + Studio.shortcutKey('expand') + ')';
@@ -3213,8 +3291,15 @@ function init() {
     } catch (e) { notify(e.message, 'err'); }
     finally { $('btnPlayPause').disabled = false; }
   });
-  $('btnRestart').addEventListener('click', () => api('/api/flow', { function: 'reset', type: 'soft' }).then(() => notify('PS1 restarted.', 'warn')));
-  $('chkAutoRescue').addEventListener('change', () => api('/api/settings', { autoRescue: $('chkAutoRescue').checked }));
+  $('btnRestart').addEventListener('click', () => api('/api/flow', { function: 'reset', type: 'soft' })
+    .then(() => notify('PS1 restarted.', 'warn')).catch(e => notify(e.message, 'err')));
+  $('chkAutoRescue').addEventListener('change', async (e) => {
+    const box = e.target, enabled = box.checked;
+    box.disabled = true;
+    try { await api('/api/settings', { autoRescue: enabled }); }
+    catch (error) { box.checked = !enabled; notify(error.message, 'err'); }
+    finally { box.disabled = false; }
+  });
   $('btnSaveCheckpoint').addEventListener('click', () => api('/api/checkpoint/save', {}).then((r) => {
     notify(r.diskSaved ? 'Checkpoint saved in memory and on disk.' : 'Checkpoint saved in memory.');
     pollStatus();
@@ -3291,6 +3376,7 @@ function init() {
   });
 
   $('btnStopAll').addEventListener('click', async () => {
+    stopExtAudio(true);
     try {
       await api('/api/stop-all', {});
       if (app.scene3dActive) {
@@ -3313,17 +3399,15 @@ function init() {
     } catch (e) { notify(e.message, 'err'); }
   });
 
-  document.querySelectorAll('.tab').forEach((tab) => {
+  const effectTabs = document.querySelectorAll('#studioWorkspace [data-tab]');
+  effectTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
-      document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
-      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
-      tab.classList.add('active');
-      $(`tab-${tab.dataset.tab}`).classList.add('active');
-      app.circuitTabOpen = (tab.dataset.tab === 'circuit');
-      if (app.circuitTabOpen) {
-        refreshCircuitStatus();
-        fetchOrgans();
+      for (const item of effectTabs) {
+        item.classList.toggle('active', item === tab);
+        item.setAttribute('aria-pressed', item === tab);
+        $('tab-' + item.dataset.tab).classList.toggle('active', item === tab);
       }
+      syncCircuitVisibility();
     });
   });
 
@@ -3431,12 +3515,17 @@ function init() {
   }
   $('btnAudioPlayPause').addEventListener('click', async () => {
     const ea = app.extAudio;
-    if (!ea.audioEl) return;
-    if (ea.audioEl.paused) {
-      if (ea.ctx && ea.ctx.state === 'suspended') await ea.ctx.resume();
-      await ea.audioEl.play().catch(() => {});
-    } else {
-      ea.audioEl.pause();
+    const player = ea.audioEl;
+    if (!player) return;
+    try {
+      if (player.paused) {
+        if (ea.ctx?.state === 'suspended') await ea.ctx.resume();
+        if (ea.audioEl === player) await player.play();
+      } else {
+        player.pause();
+      }
+    } catch (error) {
+      if (ea.audioEl === player) notify(error.message, 'err');
     }
     updateExtAudioButtons();
   });
@@ -3679,7 +3768,7 @@ function init() {
   $('inputRecipeName').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') $('btnSaveRecipe').click();
   });
-  setInterval(() => { if (app.connected && app.circuitTabOpen) refreshCircuitStatus(); }, 600);
+  setInterval(() => { if (app.connected && app.circuitTabOpen && !circuitBusy) refreshCircuitStatus(); }, 600);
 
   // Video FX
   document.querySelectorAll('#fxStyleChips .chip').forEach((c) => {
@@ -3799,7 +3888,8 @@ function init() {
   window.addEventListener('blur', () => { app.keysDown.clear(); sendPadMaskToPs1(0); });
 
   pollStatus();
-  setInterval(pollStatus, 1000);
+  // A slow emulator must not build up an unbounded queue of status calls.
+  setInterval(() => { if (statusRequest === lastStatus) pollStatus(); }, 1000);
   setInterval(pullVram, 250);
 }
 

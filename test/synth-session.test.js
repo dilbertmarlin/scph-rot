@@ -80,6 +80,64 @@ function panel() {
 }
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
+
+test('an old synth acknowledgement cannot switch a restarted session away from the cabin', async () => {
+  const { synth, $, writes } = panel();
+  synth.onStatus({ ...status(current), sessionId: 1 });
+  $('pattern3').click();
+  $('pattern5').click();
+  synth.onStatus({ ...status({ ...current, mode: 0 }), sessionId: 2 });
+  writes[0].confirm();
+  await tick();
+  assert.equal(synth.mode(), 0);
+  assert.equal(writes.length, 1);
+  assert.equal($('studioWorkspace').hidden, false);
+});
+
+test('the workspace switch hides Studio tools and restores the correct Effects panel', () => {
+  const { synth, $ } = panel();
+  const html = fs.readFileSync(require.resolve('../public/index.html'), 'utf8');
+  const sections = [...html.matchAll(/<section [^>]*id="(\w+Workspace)"/g)].map(([, id]) => id);
+  const buttons = key => [...html.matchAll(new RegExp('<button data-' + key + '="(\\w+)"', 'g'))]
+    .map(([, name]) => Object.assign($(key + name), { dataset: { [key]: name } }));
+  const work = buttons('workspace'), tools = buttons('tool');
+  const events = [], window = {};
+  const document = {
+    body: { dataset: {} },
+    querySelector: () => ({ classList: { contains: () => false } }),
+    querySelectorAll: selector => ({
+      '.side-workspace > section': sections.map($),
+      'button[data-workspace]': work,
+    }[selector] || []),
+  };
+  for (const id of sections) $(id).id = id;
+  $('studioTools').querySelectorAll = () => tools;
+  // Exercise the navigation and the real synth panel without starting the host.
+  vm.runInNewContext(fs.readFileSync(require.resolve('../public/studio.js'), 'utf8'), {
+    window, document, $, structuredClone, innerWidth: 1280, app: { connected: false },
+    Studio: { start() {} }, VideoSynth: synth, StudioCore: require('../public/studio-core'),
+    PerformanceDeck: { open: () => events.push('open deck'), leave: () => events.push('leave deck') },
+    LabStudio: { open: () => events.push('open lab'), close: () => events.push('close lab') },
+  });
+  function visit(workspace, tool, visible) {
+    window.Studio.show(workspace, tool);
+    assert.deepEqual(sections.filter(id => !$(id).hidden), [visible + 'Workspace']);
+    assert.equal($('studioTools').hidden, workspace !== 'studio');
+    assert.deepEqual(work.filter(b => b['aria-pressed']).map(b => b.dataset.workspace), [workspace]);
+    if (tool) assert.equal(tools.find(b => b['aria-pressed']).dataset.tool, tool);
+  }
+  visit('studio', 'synth', 'synth');
+  visit('performance', undefined, 'performance');
+  synth.onStatus(status(current));
+  assert.equal($('synthFxWorkspace').hidden, true);
+  visit('lab', undefined, 'lab');
+  visit('studio', undefined, 'synth');
+  visit('studio', 'main', 'synthFx');
+  synth.onStatus(status({ ...current, mode: 0 }));
+  assert.deepEqual(sections.filter(id => !$(id).hidden), ['studioWorkspace']);
+  assert.deepEqual(events, ['open deck', 'leave deck', 'open lab', 'close lab']);
+});
+
 test('reconnecting to a running legacy synth never opens cabin Effects or sends new controls', async () => {
   const { synth, $, writes, classes } = panel();
   synth.onStatus(status(original, true));

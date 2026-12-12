@@ -145,7 +145,7 @@ window.CaptureStudio = (() => {
     if (!worker || busy) return;
     const now = performance.now();
     if (now < next) return;
-    const game = app.currentGame?.gameKey;
+    const game = app.currentGame?.gameKey && [app.sessionId, app.currentGame.gameKey].join('|');
     if (game && lastGame && game !== lastGame) {
       worker.postMessage({ type: 'reset', seconds: 30 });
       previous = elapsed = buffered = 0;
@@ -195,6 +195,14 @@ window.CaptureStudio = (() => {
     recording.stopping = true;
     if (recording.recorder.state !== 'inactive') recording.recorder.stop();
     refresh();
+  }
+
+  function onAudioStop(analyser) {
+    // The recording is connected to this specific AudioContext. Finish the
+    // file before its track ends and never switch to a new source implicitly.
+    if (!recording || recording.stopping || recording.audio?.node !== analyser) return;
+    stopRecording();
+    report('Audio source stopped. Saving the recording with its original audio.');
   }
 
   function toggleRecording() {
@@ -323,6 +331,6 @@ window.CaptureStudio = (() => {
     setInterval(refresh, 500);
   }
 
-  return { init, onFrame, status, togglePanel, savePng, toggleRecording,
+  return { init, onFrame, onAudioStop, status, togglePanel, savePng, toggleRecording,
     saveReplay: () => exportReplay('webm'), saveGif: () => exportReplay('gif') };
 })();

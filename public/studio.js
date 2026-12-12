@@ -62,8 +62,9 @@ window.Studio = (() => {
   const defaults={undo:'U',reset:'R',warp:'B',expand:'F',png:'P',replay:'L',video:'V',record:'T',play:'Y',stop:'K'};
   const names={undo:'Undo',reset:'Reset',warp:'Corrupt',expand:'Expand',png:'PNG',replay:'Replay clip',video:'Video',record:'Timeline rec',play:'Play timeline',stop:'Stop All'};
   let keys={...defaults,...read('keys',{})};
-  let session='',workspace='studio',lastRack=null,lastLive=null,seed=0x1337beef,epoch=0;
+  let session='',workspace='studio',studioTab='main',lastRack=null,lastLive=null,seed=0x1337beef,epoch=0;
   let parent=null,children=[],chosen=-1,parentSource=null,busy=false;
+  let sessionGeneration=0;
   function ranges(synthMode) {
     const out={};
     const bars=synthMode?(VideoSynth.limited()?['vsSliders']:['vsSliders','vsFxSliders']):[profileBars[app.profileId]];
@@ -72,24 +73,31 @@ window.Studio = (() => {
     }
     return out;
   }
-  function show(work,tab='main') {
+  // The three workspaces own different tools. Visiting another workspace
+  // preserves the current Studio page and the controls inside it.
+  function show(work,tab) {
+    if(workspace!==work) {
+      if(workspace==='performance') PerformanceDeck.leave();
+      if(workspace==='lab') LabStudio.close();
+    }
     workspace=work;
     document.body.dataset.workspace=work;
-    const name=tab==='main'?work:tab;
+    const studio=work==='studio';
+    if(studio && tab) studioTab=tab;
+    $('studioTools').hidden=!studio;
+    const name=studio && studioTab!=='main'?studioTab:work;
     for(const n of document.querySelectorAll('.side-workspace > section')) n.hidden=n.id!==name+'Workspace';
     VideoSynth.show();
     for(const b of document.querySelectorAll('button[data-workspace]')) b.setAttribute('aria-pressed',b.dataset.workspace===work);
-    for(const b of document.querySelectorAll('button[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===tab);
-    $('mainTool').textContent={studio:'Effects',performance:'Perform',lab:'Inspector'}[work];
+    for(const b of $('studioTools').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===studioTab);
     if(document.querySelector('.studio').classList.contains('theater')) $('btnToggleTheater').click();
     if(name==='performance') {
-      PerformanceDeck.render();
-      if(app.connected) fetchRack().then(()=>PerformanceDeck.render()).catch(report);
+      PerformanceDeck.open(tab);
+      if(app.connected) fetchRack().then(()=>{ if(workspace==='performance') PerformanceDeck.render(); }).catch(report);
     }
-    if(name==='lab') window.LabStudio?.open?.();
+    if(name==='lab') LabStudio.open();
     if(name==='scenes'||name==='timeline') loadList(name==='scenes'?'scenes':'tracks').catch(report);
     if(name==='timeline') Automation.draw();
-    if(name==='studio' && app.connected && app.circuitTabOpen) refreshCircuitStatus();
     if(innerWidth<=900 && document.activeElement!==$('startSynth')) document.querySelector('.side-workspace').scrollIntoView({block:'nearest'});
   }
   function decoratePreset(btn,p) {
@@ -97,6 +105,7 @@ window.Studio = (() => {
     const star=button('☆',()=>{
       if(favorites.has(p.id)) favorites.delete(p.id); else favorites.add(p.id);
       store('favorites',[...favorites]);sync();
+      PerformanceDeck.render();
       notify(favorites.has(p.id)?'Pinned to Performance.':'Removed from favorites.');
     },'pin-btn');
     function sync() {
@@ -174,9 +183,9 @@ window.Studio = (() => {
   }
   function onStatus(data) {
     if(parent && !!parent.synthMode!==VideoSynth.active()) clearEvolution();
-    const next=(data.connected?game():'offline')+'|'+app.profileId;
+    const next=data.connected?[game(),app.profileId,data.sessionId].join('|'):'offline';
     if(next!==session || data.recovering || data.rescueCount>app.lastRescueCount) {
-      session=next;gestures.clear();++epoch;
+      session=next;gestures.clear();++epoch;++sessionGeneration;
       Automation.stop();PerformanceDeck.clear();clearEvolution();
       lastRack=null; lastLive=null;
       if(data.connected && !data.recovering) fetchRack().then(()=>PerformanceDeck.render()).catch(report);
@@ -185,7 +194,7 @@ window.Studio = (() => {
     if(Number.isFinite(data.seed)) seed=data.seed;
     if(document.activeElement!==$('seedInput')) $('seedInput').value=seed;
     if(!Automation.playing()) lastLive=data.lua?.live || null;
-    $('chkAutoRescue').checked=data.autoRescue;
+    if(!$('chkAutoRescue').disabled) $('chkAutoRescue').checked=data.autoRescue;
   }
   function reflectRack(rack) {
     if (!rack) return;
@@ -237,7 +246,12 @@ window.Studio = (() => {
   }
   async function snap() {
     needConnection();
+    const token=sessionGeneration;
     const [data]=await Promise.all([api('/api/status'),fetchRack()]);
+    if(!data.connected || token!==sessionGeneration || data.sessionId!==app.sessionId ||
+        (data.gameIdentity && data.gameIdentity.gameKey!==game())) {
+      throw Error('The PS1 session changed. Try again in the current session.');
+    }
     lastLive=data.lua?.live||null;
     return snapshot();
   }
@@ -272,11 +286,17 @@ window.Studio = (() => {
       const r=s.target;
       setTargetRect(r.x,r.y,r.width,r.height,s.kind,true);
     }
-    sendCamToPs1();sendTr1SlidersToPs1();sendDoaSlidersToPs1();sendGermsSlidersToPs1();
+    if(!VideoSynth.active()) {
+      sendCamToPs1();sendTr1SlidersToPs1();sendDoaSlidersToPs1();sendGermsSlidersToPs1();
+    }
   }
-  async function apply(s,{history=true,force=false,reseed=false}={}) {
+  async function apply(s,{history=true,force=false,reseed=false,valid=()=>true}={}) {
     needConnection();
     if(s.profile!==app.profileId) throw Error('The active game profile changed. Recall a matching scene first.');
+    // A reply sent before Stop All, a pattern switch or an emulator restart
+    // must not bring the previous picture or its live effects back.
+    const generation=sessionGeneration, mode=VideoSynth.mode();
+    const current=()=>generation===sessionGeneration && app.connected && mode===VideoSynth.mode() && valid();
     ++epoch;
     const rebuild=force || !lastRack || topology(lastRack)!==topology(s.rack);
     const gestureOnly=!rebuild && same(lastRack,s.rack);
@@ -285,27 +305,29 @@ window.Studio = (() => {
         rack:s.rack,replace:true,history,gestureOnly,gesture:history?remember(snapshot()):undefined,
         ...(rebuild && reseed?{seed:s.seed}:{})
       });
+      if(!current()) return false;
       reflectRack(data.rack || StudioCore.liveIds(s.rack,lastRack));
     }
     if(reseed && !rebuild) await api('/api/seed',{seed:s.seed});
+    if(!current()) return false;
     if(reseed) seed=s.seed;
     if(s.live?.enabled && (force || !same(lastLive,s.live))) {
       await api('/api/ram/live',{...s.live,target:'custom',start:s.live.startAddr,end:s.live.endAddr});
     } else if(lastLive?.enabled && !s.live?.enabled) await api('/api/ram/live',{enabled:false});
+    if(!current()) return false;
     lastLive=clone(s.live);
     $('chkShapeLoop').checked=!!lastLive?.enabled || [s.rack.tr1Modes,s.rack.doaModes,s.rack.germsModes].some(l=>l?.length);
     setUI(s);
     PerformanceDeck.sync();
+    return true;
   }
   function onAction(url,body,res) {
     if(url==='/api/seed') seed=body.seed;
     if(res.live) lastLive=res.live;
     if(url==='/api/preset/run' && body.stack===false && !res.live) lastLive=null;
     if(['/api/stop-all','/api/reset-clean','/api/rewind','/api/savestates/load'].includes(url)) lastLive=null;
-    if(url==='/api/rack' || url==='/api/rack/controls') {
-      if(res.rack) lastRack=clone(res.rack);
-      return;
-    }
+    // apply() reflects the rack only after validating the requesting gesture.
+    if(url==='/api/rack' || url==='/api/rack/controls') return;
     if(Automation.playing()) return;
     Automation.action(url,body,res);
     if(/^\/api\/(circuit\/(.+\/add|mod\/(remove|update)|recipes\/apply|clear|hw)|preset\/run|stop-all|reset-clean|rewind|undo|ram\/live|vram\/(glitch|ram-feed)|savestates\/load)$/.test(url) && app.connected) {
@@ -349,7 +371,7 @@ window.Studio = (() => {
     await api('/api/savestates/load',{id:data.bookmark});
     $('chkImageLive').checked=false;
     await pollStatus();match(data);
-    await apply(data.start,{force:true,reseed:true,history:false});
+    if(!await apply(data.start,{force:true,reseed:true,history:false})) return;
     if(data.overlay) {
       const bytes=Uint8Array.from(atob(data.overlay),c=>c.charCodeAt(0));
       const rect=data.overlayRect || data.start.target;
@@ -361,12 +383,7 @@ window.Studio = (() => {
       const canvas=$('imagePreview');
       canvas.width=rect.width;canvas.height=rect.height;
       const ctx=canvas.getContext('2d'), frame=ctx.createImageData(canvas.width,canvas.height);
-      app.imgBuffer.forEach((word,i)=>{
-        frame.data[4*i]=(word&31)<<3;
-        frame.data[4*i+1]=((word>>5)&31)<<3;
-        frame.data[4*i+2]=((word>>10)&31)<<3;
-        frame.data[4*i+3]=255;
-      });
+      VramMap.unpack15(app.imgBuffer,frame.data);
       ctx.putImageData(frame,0,0);
       app.imgSource=canvas.cloneNode();
       app.imgSource.getContext('2d').drawImage(canvas,0,0);
@@ -375,8 +392,14 @@ window.Studio = (() => {
     const needAudio=data.start.audio!=='off' && (data.start.audio!==app.extAudio.mode || data.start.trackName!==app.extAudio.trackName);
     notify('Restored '+data.name+(needAudio?' · Reconnect the original audio source in Patchbay.':''),needAudio?'warn':'ok');
   }
-  async function loadList(type) {renderList(type,(await api('/api/studio/'+type)).items);}
+  const listVersion={scenes:0,tracks:0};
+  async function loadList(type) {
+    const version=++listVersion[type];
+    const {items}=await api('/api/studio/'+type);
+    if(version===listVersion[type]) renderList(type,items);
+  }
   function renderList(type,items) {
+    ++listVersion[type];
     const scene=type==='scenes',target=$(type+'List');
     target.replaceChildren();
     if(!items.length) target.append(el('p','studio-note',scene?'Your saved scenes will appear here.':'Your saved timelines will appear here.'));
@@ -384,7 +407,7 @@ window.Studio = (() => {
       const row=el('div','library-line');
       if(scene) {
         const img=el('img','scene-thumb');
-        img.src='/api/savestates/thumb/'+entry.bookmark+'.png'; img.alt='';
+        img.loading='lazy';img.src='/api/savestates/thumb/'+entry.bookmark+'.png'; img.alt='';
         img.onerror=()=>img.replaceWith(Previews.preset({id:'fallback',name:'Preview'}));
         row.append(img);
       }
@@ -396,15 +419,14 @@ window.Studio = (() => {
       if(scene) {
         actions.append(button('Recall',async()=>recall(await get()),'btn-outline-teal'));
         for(const letter of ['A','B']) {
-          const b=button('→ '+letter,async()=>{
-            const s=await get();match(s);PerformanceDeck.capture(letter,s.start);
-            notify(entry.name+' assigned to morph '+letter+'.');
-          });
+          const b=button('→ '+letter,()=>PerformanceDeck.capture(letter,async()=>{
+            const scene=await get();match(scene);return scene;
+          }));
           b.title='Use the effects and sliders for morph '+letter+' without loading gameplay';
           actions.append(b);
         }
       } else {
-        info.append(el('small',null,(entry.duration/1000).toFixed(1)+' s · '+entry.count+' events'));
+        info.append(el('small',null,(entry.duration/1000).toFixed(1)+' s · '+eventCount(entry.count)));
         actions.append(button('Load',async()=>Automation.load(await get())));
       }
       const del=button('×',async()=>{
@@ -417,28 +439,50 @@ window.Studio = (() => {
   }
 
 
+  const eventCount=count=>count+(count===1?' event':' events');
   const Automation=(()=>{
     let recording=false,playing=false,take=null,startAt=0,timer,previous=null,position=0,generation=0;
+    let plot=null, plottedTake=null, plottedDuration=-1, lastDraw=-Infinity;
     const elapsed=()=>clamp(Math.round(performance.now()-startAt),0,600000);
     const clock=ms=>(ms/1000).toFixed(2)+' s';
-    function draw() {
+    function draw(force=true) {
+      const status=$('timelineStatus');
+      status.hidden=!recording && !playing;
+      if(!status.hidden) {
+        const text=(recording?'● REC ':'▶ PLAY ')+Math.floor(position/60000)+':'+String(Math.floor(position/1000)%60).padStart(2,'0');
+        if(status.textContent!==text) status.textContent=text;
+        status.classList.toggle('armed',recording);
+      }
+      // The transport remains available by keyboard from every workspace.
+      // Only the visible graph needs a redraw, independent of sample rate.
+      if(!force && ($('timelineWorkspace').hidden || performance.now()-lastDraw<80)) return;
+      lastDraw=performance.now();
       $('trackRecord').textContent=recording?'■ Finish':'● Record';
       $('trackPlay').textContent=playing?'■ Stop':'▶ Play';
-      $('timelineLight').className=recording?'armed':playing?'playing':'';
-      $('trackStats').textContent=(recording?'Recording':playing?'Playing':'Ready')+' · '+clock(position)+' / '+clock(take?.duration||0)+' · '+(take?.events.length||0)+' events';
+      $('trackStats').textContent=take
+        ? (recording?'Recording · ':playing?'Playing · ':'')+clock(position)+(recording?'':' / '+clock(take.duration))+' · '+eventCount(take.events.length)
+        : 'Ready to record';
       $('trackSave').disabled=recording||playing||!take;
+      if($('timelineWorkspace').hidden) return;
       const canvas=$('trackView'),ctx=canvas.getContext('2d');
-      ctx.clearRect(0,0,canvas.width,canvas.height);
-      ctx.fillStyle='#242f49';
-      for(let i=0;i<32;i++) ctx.fillRect(20*i,0,1,128);
-      if(!take) return;
-      const scale=638/Math.max(1,take.duration);
-      for(const ev of take.events) {
-        const x=Math.floor(ev.t*scale);
-        ctx.fillStyle=ev.type!=='state'?'#ffbe2e':ev.data.rack?'#c395ff':'#2ad6ca';
-        ctx.fillRect(x,ev.type!=='state'?90:ev.data.rack?48:6,3,32);
+      const scale=638/Math.max(1,take?.duration||1);
+      // Cache the event lanes so playback draws only a moving cursor.
+      if(!plot || take!==plottedTake || take?.duration!==plottedDuration || recording) {
+        plot ||= canvas.cloneNode();
+        const lanes=plot.getContext('2d');
+        lanes.clearRect(0,0,canvas.width,canvas.height);
+        lanes.fillStyle='#242f49';
+        for(let i=0;i<32;i++) lanes.fillRect(20*i,0,1,128);
+        for(const ev of take?.events||[]) {
+          const x=Math.floor(ev.t*scale);
+          lanes.fillStyle=ev.type!=='state'?'#ffbe2e':ev.data.rack?'#c395ff':'#2ad6ca';
+          lanes.fillRect(x,ev.type!=='state'?90:ev.data.rack?48:6,3,32);
+        }
+        plottedTake=take;plottedDuration=take?.duration;
       }
-      ctx.fillStyle='#fff';ctx.fillRect(position*scale,0,2,128);
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(plot,0,0);
+      if(take) {ctx.fillStyle='#fff';ctx.fillRect(position*scale,0,2,128);}
     }
     function push(type,data) {
       if(!recording) return;
@@ -470,15 +514,18 @@ window.Studio = (() => {
     async function record() {
       if(recording) {sample();stop();return;}
       if(playing) stop();
+      const token=++generation;
       const start=await snap();
+      if(token!==generation) return;
       take={...gameInfo(),start,duration:1,events:[]};
       previous=start;position=0;recording=true;startAt=performance.now();
       $('trackName').value='';
       timer=setInterval(()=>{
         sample();
+        if(!recording) return;
         position=take.duration=Math.max(1,elapsed());
         if(position>=600000) stop();
-        else draw();
+        else draw(false);
       },40);
       draw();notify('Recording controls. Switch panels and perform, then press '+keys.record+' to finish.');
     }
@@ -494,7 +541,7 @@ window.Studio = (() => {
       try {
         do {
           let state=clone(take.start);
-          await apply(state,{force:true,reseed:true,history:position===0});
+          if(!await apply(state,{force:true,reseed:true,history:position===0,valid})) return;
           if(!valid()) return;
           let index=0;
           startAt=performance.now();
@@ -508,14 +555,14 @@ window.Studio = (() => {
                 resetSeed ||= !!e.data.seed;
                 changed=true;
               } else {
-                if(changed) await apply(state,{history:false,reseed:resetSeed});
+                if(changed && !await apply(state,{history:false,reseed:resetSeed,valid})) return;
                 if(!valid()) return;
                 changed=resetSeed=false;
                 await api(actions[e.type],e.data);
               }
             }
-            if(changed && valid()) await apply(state,{history:false,reseed:resetSeed});
-            draw();
+            if(changed && valid() && !await apply(state,{history:false,reseed:resetSeed,valid})) return;
+            draw(false);
             if(position>=take.duration) break;
             await new Promise(resolve=>requestAnimationFrame(resolve));
           }
@@ -546,8 +593,19 @@ window.Studio = (() => {
       // Playback is long-lived. Keep its transport available as a stop button.
       $('trackPlay').addEventListener('click',()=>play().catch(report));
       click('trackSave',save);draw();
-      for(const id of ['btnStopAll','btnResetClean','btnUndoGlitch','btnRewind','btnRestart','btnLaunch3D','startSynth','vsPlay']) {
-        $(id).addEventListener('click',()=>{if(playing || id==='btnLaunch3D') stop();},true);
+      for(const id of ['btnStopAll','btnResetClean','btnUndoGlitch','btnRewind','btnRestart','btnLaunch3D','startSynth','vsPlay','vsReload']) {
+        $(id).addEventListener('click',()=>{
+          ++sessionGeneration;
+          PerformanceDeck.cancelInput();
+          if(playing || !recording || !['startSynth','vsPlay'].includes(id)) stop();
+        },true);
+      }
+      for(const b of document.querySelectorAll('[data-pattern], #vsPattern')) {
+        b.addEventListener(b.id==='vsPattern'?'change':'click',()=>{
+          ++sessionGeneration;
+          PerformanceDeck.cancelInput();
+          if(playing) stop();
+        },true);
       }
     }
     return {init,draw,stop,action,sample,load,playing:()=>playing};
@@ -594,7 +652,7 @@ window.Studio = (() => {
         if(busy) return;
         busy=true;
         try {
-          await apply(s,{reseed:true});
+          if(!await apply(s,{reseed:true})) return;
           chosen=i;$('nextGen').disabled=false;
           for(const tile of area.children) tile.setAttribute('aria-pressed',tile===b);
           setTimeout(()=>{
@@ -638,7 +696,7 @@ window.Studio = (() => {
     click('setSeed',async()=>{
       needConnection();await api('/api/seed',{seed:getSeed('seedInput')});notify('Effect seed set to '+seed+'.');
     });
-    click('toScenes',()=>show(workspace,'scenes'));
+    click('toScenes',()=>show('studio','scenes'));
   }
 
 
@@ -679,7 +737,8 @@ window.Studio = (() => {
     initSplitter();
     VideoSynth.init(recordGesture);
     for(const b of document.querySelectorAll('button[data-workspace]')) b.onclick=()=>show(b.dataset.workspace);
-    for(const b of document.querySelectorAll('button[data-tool]')) b.onclick=()=>show(workspace,b.dataset.tool);
+    for(const b of $('studioTools').querySelectorAll('[data-tool]')) b.onclick=()=>show('studio',b.dataset.tool);
+    $('timelineStatus').onclick=()=>show('studio','timeline');
     $('startDemo').onclick=()=>$('btnLaunch3D').click();
     $('startLibrary').onclick=()=>$('btnOpenLauncher').click();
     function showInfo(about) {
@@ -715,7 +774,7 @@ window.Studio = (() => {
       <p class="studio-note">Save a game bookmark with your current rack, sliders, camera, FFT bands, texture target and effect seed. Local songs and microphones need to be reconnected.</p>
       <div class="studio-row"><input type="text" id="sceneName" maxlength="64" placeholder="Name this scene" aria-label="Scene name"><button class="btn btn-teal" id="saveScene">Save scene</button></div>
       <h3>Scene library</h3>
-      <p class="studio-note">Recall loads gameplay. Send settings to A or B to morph in Performance without jumping back.</p>
+      <p class="studio-note">Recall restores the saved PS1 state. Send settings to A or B to blend them in Performance → A/B Mix.</p>
       <div id="scenesList"></div>`;
     click('saveScene',saveScene);
     $('sceneName').onkeydown=e=>{if(e.key==='Enter') $('saveScene').click();};

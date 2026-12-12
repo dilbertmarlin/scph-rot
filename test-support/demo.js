@@ -28,7 +28,7 @@ Object.assign(process.env, {
   PORT: base, STREAM_PORT: base + 1, PCSX_PORT: base + 2, PCSX_HOST: host,
   PSX_BIOS: '', APPDATA: dir, HOME: dir, USERPROFILE: dir,
 });
-for (const name of ['server.js', 'synth-bridge.js', 'studio-store.js', 'profiles.js', 'rack.js', 'analyze.js']) {
+for (const name of require('../studio-build').hostModules) {
   fs.copyFileSync(path.join(src, name), path.join(dir, name));
 }
 fs.mkdirSync(path.join(dir, 'public'));
@@ -38,7 +38,17 @@ function copyPublic(name) {
   if (fs.existsSync(file) && fs.lstatSync(file).isFile()) fs.copyFileSync(file, path.join(dir, 'public', name));
 }
 fs.readdirSync(path.join(src, 'public')).forEach(copyPublic);
-fs.watch(path.join(src, 'public'), (_, name) => copyPublic(name));
+// Editors on Windows can briefly lock a file between writes and renames.
+// Retry just that file instead of taking down the active test session.
+function refreshPublic(name, attempt = 0) {
+  try { copyPublic(name); }
+  catch (error) {
+    if (attempt < 4 && ['EBUSY', 'EPERM', 'ENOENT'].includes(error.code)) {
+      setTimeout(() => refreshPublic(name, attempt + 1), 60);
+    } else console.warn('Could not refresh', name, error.message);
+  }
+}
+fs.watch(path.join(src, 'public'), (_, name) => refreshPublic(name));
 const saveDir = path.join(dir, process.platform === 'win32' ? '' :
   process.platform === 'darwin' ? 'Library/Application Support' : '.config', 'pcsx-redux');
 fs.mkdirSync(saveDir, { recursive: true });

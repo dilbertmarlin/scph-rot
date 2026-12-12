@@ -24,11 +24,16 @@
       <div class="help-content" id="quickContent">
         <p><b>Getting started</b></p>
         <p>Choose 3D Test Scene to explore the cabin, Video Synth to play with patterns, or Load Game / BIOS to select a disc.</p>
-        <p>In Synth, pick a pattern and drag on the PS1 screen to change hue and warp. Try Demo Beat or drop a song onto Audio input.</p>
+        <p><b>Studio</b> builds a look. Use Effects and Synth, save Scenes, try variations in Evolution or record moves on the Timeline.</p>
+        <p><b>Performance</b> puts pads and macros on Live. Store two looks in A/B Mix and connect a controller in MIDI.</p>
+        <p><b>Laboratory</b> scans for targets in Discover. Inspect RAM or VRAM and keep useful targets in Profile.</p>
+        <p><b>Video Synth</b></p>
+        <p>Pick a pattern and drag on the PS1 screen to change hue and warp. Try Demo Beat or drop a song onto Audio input.</p>
         <p>While the synth runs, open Effects to corrupt the picture. Use Map Audio to send a frequency band to a picture control or glitch. Negative depth reverses the movement. Set Auto response to zero to see just your own routes.</p>
         <p>In Video Memory, the synth’s two buffers swap between display and drawing. Click either buffer or drag to select part of it for the Laboratory inspector.</p>
-        <p>Click Save Checkpoint before experimenting. In the cabin or a game, choose a target below the monitor and click an effect.</p>
-        <p>Undo reverses the last change. Stop All turns off active effects. Reset to Clean restores the checkpoint.</p>
+        <p><b>Recovery</b></p>
+        <p>Click Save Checkpoint before experimenting. Undo reverses the last change. Reset to Clean restores the checkpoint.</p>
+        <p>Stop All ends the synth, audio input, active effects and timeline. Use Capture to finish a video recording.</p>
         <p><b>Keyboard shortcuts</b></p>
         <div id="keyReference"></div>
         <p>Change shortcut keys in Settings under Studio shortcuts.</p>
@@ -505,12 +510,12 @@
         <button data-workspace="performance" id="workPerformance" aria-pressed="false"><i class="pix p19" aria-hidden="true"></i>Performance</button>
         <button data-workspace="lab" id="workLab" aria-pressed="false"><i class="pix p20" aria-hidden="true"></i>Laboratory</button>
       </nav>
-      <nav class="tool-switch" aria-label="Creative tools">
-        <button data-tool="main" aria-pressed="true" id="mainTool">Effects</button>
-        <button data-tool="synth" aria-pressed="false" title="PS1 Video Synth">Synth</button>
-        <button data-tool="scenes" aria-pressed="false">Scenes</button>
-        <button data-tool="evolve" aria-pressed="false">Evolution</button>
-        <button data-tool="timeline" aria-pressed="false">Timeline <i id="timelineLight"></i></button>
+      <nav class="tool-switch" id="studioTools" aria-label="Studio tools">
+        <button data-tool="main" aria-pressed="true" aria-controls="studioWorkspace synthFxWorkspace" id="mainTool">Effects</button>
+        <button data-tool="synth" aria-pressed="false" aria-controls="synthWorkspace" title="PS1 Video Synth">Synth</button>
+        <button data-tool="scenes" aria-pressed="false" aria-controls="scenesWorkspace">Scenes</button>
+        <button data-tool="evolve" aria-pressed="false" aria-controls="evolveWorkspace">Evolution</button>
+        <button data-tool="timeline" aria-pressed="false" aria-controls="timelineWorkspace">Timeline</button>
       </nav>
       <div id="vsUpgrade" role="status" hidden>
         <span id="vsUpgradeText"></span>
@@ -538,11 +543,11 @@
 
       <!-- 4 CREATIVE TABS (INCLUDING UNIQUE PS1 CIRCUIT LAB!) -->
       <div class="card deck-card">
-        <nav class="tabs tabs-four">
-          <button class="tab active" data-tab="glitch">Glitch &amp; Warp</button>
-          <button class="tab" data-tab="images">Images</button>
-          <button class="tab" data-tab="ramart">RAM Art</button>
-          <button class="tab tab-circuit" data-tab="circuit">Circuit Lab</button>
+        <nav class="tabs tabs-four" aria-label="Effect controls">
+          <button class="tab active" data-tab="glitch" aria-pressed="true" aria-controls="tab-glitch">Glitch &amp; Warp</button>
+          <button class="tab" data-tab="images" aria-pressed="false" aria-controls="tab-images">Images</button>
+          <button class="tab" data-tab="ramart" aria-pressed="false" aria-controls="tab-ramart">RAM Art</button>
+          <button class="tab tab-circuit" data-tab="circuit" aria-pressed="false" aria-controls="tab-circuit">Circuit Lab</button>
         </nav>
 
         <!-- TAB 1: GLITCH & WARP -->
@@ -592,7 +597,7 @@
             <div class="section-head">
               <div>
                 <div class="section-title">Live Texture &amp; Video FX</div>
-                <div class="section-sub">Glitches whichever target you picked below the screen (House, Trees, Mountain, Screen...).</div>
+                <div class="section-sub">Apply the effect to the target selected below the monitor.</div>
               </div>
               <label class="toggle-pill">
                 <input type="checkbox" id="chkVideoLive" />
@@ -628,7 +633,7 @@
             <div class="dropzone" id="imageDropzone">
               <input type="file" id="imageFileInput" accept="image/*" hidden />
               <div class="drop-title">Drop any PNG, JPG, or GIF here</div>
-              <div class="drop-sub">Applies straight onto your selected target (e.g. House, Mountain, Ground, or Screen!)</div>
+              <div class="drop-sub">Fit the image to the selected video memory region.</div>
             </div>
 
             <div class="starter-row">
@@ -692,7 +697,7 @@
             <div class="section-head">
               <div>
                 <div class="section-title">Paint PS1 Game Memory as Art</div>
-                <div class="section-sub">Streams raw PS1 game RAM onto the House, Trees, Mountain, Ground, or Screen at 60 FPS!</div>
+                <div class="section-sub">Use live PS1 memory or a saved dump as a texture.</div>
               </div>
               <label class="toggle-pill">
                 <input type="checkbox" id="chkRamStream" />
@@ -1264,6 +1269,7 @@
 
   <footer class="status-strip" id="statusStrip" role="status">
     <span class="status-msg"><i class="status-pill-dot" id="toastDot"></i><span id="toastMsg">Ready. Use OpenBIOS for the built-in scene.</span></span>
+    <button id="timelineStatus" aria-controls="timelineWorkspace" title="Open Studio Timeline" hidden></button>
     <span id="activeTargetBadge">Targeting: Screen</span>
     <span class="status-hint" id="checkpointBadge">Auto-Checkpoint Ready</span>
     <span class="fps-badge" id="fpsBadge">-- FPS</span>

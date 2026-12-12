@@ -109,14 +109,9 @@ const SynthEffects = (() => {
   }
 
   function show(visible) {
-    if (visible) {
-      rack.append(circuit);
-      app.circuitTabOpen = rack.open;
-      if (rack.open) refreshCircuitStatus();
-    } else if (circuit.parentNode === rack) {
-      circuitHome.append(circuit);
-      app.circuitTabOpen = circuit.classList.contains('active');
-    }
+    const parent = visible ? rack : circuitHome;
+    if (circuit.parentNode !== parent) parent.append(circuit);
+    syncCircuitVisibility();
   }
   function init(remember, transmit) {
     beforeEdit = remember;
@@ -155,7 +150,7 @@ const SynthEffects = (() => {
       $('vsRouteTitle').scrollIntoView({block: 'start'});
     }
     $('vsMap').onclick = () => {
-      Studio.show('studio');
+      Studio.show('studio', 'main');
       revealRouting();
       $('vsAddRoute').focus({preventScroll: true});
     };
@@ -170,11 +165,7 @@ const SynthEffects = (() => {
     $('vsBeatMap').onclick = () => { replaceRoutes(SynthRouting.damage); revealRouting(); };
     $('vsMotionMap').onclick = () => { replaceRoutes(SynthRouting.motion); revealRouting(); };
     $('vsFxSliders').oninput = send;
-    rack.ontoggle = () => {
-      if (circuit.parentNode !== rack) return;
-      app.circuitTabOpen = rack.open;
-      if (rack.open) { refreshCircuitStatus(); fetchOrgans(); }
-    };
+    rack.ontoggle = syncCircuitVisibility;
     drawRoutes();
   }
   return {init, show, preview, preset, lights, setRoutes, meters, faders, routes: () => routes.slice()};

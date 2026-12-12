@@ -8,16 +8,19 @@ window.LabStudio = (() => {
   const hex = (n, width = 6) => n.toString(16).toUpperCase().padStart(width, '0');
   const rangeText = r => r.kind === 'ram' ? hex(r.start) + ' – ' + hex(r.end) :
     r.x + ', ' + r.y + '  /  ' + r.width + ' × ' + r.height;
-  const shown = () => !$('labWorkspace').hidden && !document.hidden;
-  const sub = (id, value) => { $(id).textContent = value; };
+  const shown = () => !$('labWorkspace').hidden && !document.hidden && !document.querySelector('.studio.theater');
+  const sub = (id, value) => {
+    const el = $(id);
+    if (el.textContent !== String(value)) el.textContent = value;
+  };
   const on = (id, handler) => $(id).addEventListener('click', handler);
-  const gameQuery = () => 'gameKey=' + encodeURIComponent(gameKey);
+  const gameQuery = () => new URLSearchParams({ gameKey, session }).toString();
   const showVram = () => document.querySelector('#viewSwitch [data-view="vram"]').click();
 
-  let gameKey, profile, lastStatus, lastRead, edit, undoEdit, results;
+  let gameKey, session, profile, lastStatus, lastRead, edit, undoEdit, draft, results;
   let panel = 'discover', currentCategory = 'texture';
   let scanning = false, reading = false, saving = false, writing = false, loading = false;
-  let generation = 0, manualBounds = false;
+  let generation = 0, manualBounds = false, liveTimer, queuedRead = false, editingAddress = false;
 
   function message(text, issue = false) {
     sub('labMessage', text);
@@ -29,6 +32,12 @@ window.LabStudio = (() => {
     const root = $('labWorkspace');
     if (!root || root.childElementCount) return;
     root.innerHTML = `
+      <nav class="tool-switch" aria-label="Laboratory tools">
+        <button data-lab="discover" aria-pressed="true">Discover</button>
+        <button data-lab="ram" aria-pressed="false">RAM</button>
+        <button data-lab="vram" aria-pressed="false">VRAM</button>
+        <button data-lab="profile" aria-pressed="false">Profile <span id="labCount"></span></button>
+      </nav>
       <header>
         <div class="lab-line">
           <strong id="labIdentity">No game connected</strong>
@@ -38,27 +47,21 @@ window.LabStudio = (() => {
           <summary>Hardware <span id="labStats">—</span></summary>
           <dl id="labDiagnostic"></dl>
         </details>
-        <nav aria-label="Laboratory tools">
-          <button data-lab="discover" aria-pressed="true">Discover</button>
-          <button data-lab="ram">RAM</button>
-          <button data-lab="vram">VRAM</button>
-          <button data-lab="profile">Profile <span id="labCount"></span></button>
-        </nav>
       </header>
-      <p id="labMessage" role="status">Launch a game or the 3D Test Scene to sample memory.</p>
+      <p id="labMessage" role="status">Start a game, the cabin or Video Synth to sample memory.</p>
       <div id="labScroll">
         <section data-page="discover">
           <div class="lab-line">
             <h3>Memory activity</h3>
             <button class="btn btn-teal" id="labScan" disabled>Scan game</button>
           </div>
-          <p>Move through the scene during the scan. Three RAM samples reveal changing bytes. Each block covers 4 KiB.</p>
+          <p>Each block covers 4 KiB. Scan while the picture is moving, then select a block to inspect its bytes.</p>
           <canvas id="labMap" width="512" height="176" aria-label="2 MiB RAM heatmap. Select a block to inspect it or enter a hex address in RAM."></canvas>
           <div class="lab-line lab-scale"><span>000000</span><span>Still <i></i> Active</span><span>1FFFFF</span></div>
-          <p id="labSummary">Packet references and memory patterns suggest targets. Results can vary by level and camera position.</p>
+          <p id="labSummary"></p>
           <nav id="labFilters" aria-label="Scan results"></nav>
           <div id="labResults" class="lab-list"></div>
-          <p>Inspect candidates before using them. RAM effects can disrupt gameplay. Save a checkpoint first.</p>
+          <p class="lab-game-only">Inspect targets and save a checkpoint before applying RAM effects.</p>
         </section>
         <section data-page="ram" hidden>
           <div class="lab-line">
@@ -82,11 +85,11 @@ window.LabStudio = (() => {
           <div class="lab-row"><input type="text" id="labRamName" aria-label="RAM target name" placeholder="Target name" maxlength="64">
             <button class="btn btn-sm" id="labSaveRam">Save</button><button class="btn btn-sm btn-teal" id="labUseRam">Target RAM</button>
           </div>
-          <p>Target RAM sets the range in Glitch &amp; Warp. No bytes change until you apply an effect in Studio.</p>
+          <p id="labRamHint"></p>
         </section>
         <section data-page="vram" hidden>
           <div class="lab-line"><h3>VRAM editor</h3><button class="btn btn-sm" id="labShow">Show VRAM</button></div>
-          <p>Drag a region on the VRAM monitor, then choose Selection. Or enter a rectangle in 16-bit words and press Read.</p>
+          <p>Drag a rectangle in Video Memory and choose Read selection. Or enter coordinates below and click Read.</p>
           <div class="lab-row" id="labBounds">
             <label>X<input type="number" id="labX" min="0" max="1023" value="320"></label>
             <label>Y<input type="number" id="labY" min="0" max="511" value="0"></label>
@@ -94,7 +97,7 @@ window.LabStudio = (() => {
             <label>Height<input type="number" id="labHeight" min="1" max="512" value="128"></label>
           </div>
           <div class="lab-row">
-            <button class="btn btn-sm" id="labSelection">Selection</button>
+            <button class="btn btn-sm" id="labSelection">Read selection</button>
             <button class="btn btn-sm btn-teal" id="labReadVram">Read</button>
             <button class="btn btn-sm" id="labUseVram">Target VRAM</button>
           </div>
@@ -121,9 +124,9 @@ window.LabStudio = (() => {
           <p>Drag to paint. Shift-click picks a color. Raw RGB555 words preserve the mask bit. Indexed textures may show different colors in-game. Games can overwrite live edits.</p>
         </section>
         <section data-page="profile" hidden>
-          <h3>Game profile</h3>
+          <h3 id="labProfileTitle">Game profile</h3>
           <div class="lab-row"><input type="text" maxlength="64" id="labName" aria-label="Profile name" placeholder="Name this profile"><button class="btn btn-sm" id="labRename">Rename</button></div>
-          <p>Save a RAM range or VRAM selection to recall it in Studio. Targets stay local and load automatically with this game.</p>
+          <p id="labProfileHint"></p>
           <div id="labSaved" class="lab-list"></div>
           <form id="labEdit" hidden>
             <h3>Edit target</h3>
@@ -151,6 +154,9 @@ window.LabStudio = (() => {
     });
     root.querySelectorAll('[data-lab]').forEach(b => b.onclick = () => showPanel(b.dataset.lab));
     on('labScan', scan);
+    $('labDiagnostic').parentNode.ontoggle = () => { if (lastStatus && shown()) renderStatus(lastStatus); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) close(); else if (shown()) open(); });
+    on('btnToggleTheater', () => { if (shown()) open(); else close(); });
     bindRam();
     bindVram();
     bindProfile();
@@ -160,51 +166,114 @@ window.LabStudio = (() => {
   }
 
   function showPanel(name) {
+    if (panel !== name && gameKey) message('');
     panel = name;
     document.querySelectorAll('#labWorkspace [data-page]').forEach(el => { el.hidden = el.dataset.page !== name; });
     document.querySelectorAll('#labWorkspace [data-lab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lab === name));
     $('labScroll').scrollTop = 0;
     if (name !== 'ram') $('labLive').checked = false;
+    syncLive();
+  }
+
+  function close() {
+    if (liveTimer) clearInterval(liveTimer);
+    liveTimer = null;
+    queuedRead = false;
+  }
+  function open() {
+    if (lastStatus) renderStatus(lastStatus);
+    syncLive();
+  }
+  function syncLive() {
+    if (panel !== 'ram' || !$('labLive').checked || !gameKey || !shown()) {
+      if (liveTimer) close();
+      return;
+    }
+    if (liveTimer) return;
+    liveTimer = setInterval(() => {
+      if (!shown()) return close();
+      if (!reading && !editingAddress) readRam();
+    }, 500);
+    readRam();
+  }
+
+  function syncMode() {
+    // An acknowledged switch can precede the next poll. Immediately retire
+    // requests, targets and editor contents belonging to the previous mode.
+    if (lastStatus) onStatus(lastStatus);
   }
 
   function onStatus(data) {
     lastStatus = data;
     if (!$('labIdentity')) return;
-    const connected = data.connected;
-    const gpu = data.gpuInfo;
-    const key = data.gameIdentity?.gameKey;
-    if (key && key !== gameKey) {
+    const synth = VideoSynth.active();
+    const nativeSynth = Boolean((data.scene3d?.synth || data.scene3d?.legacySynth)?.mode);
+    const key = data.connected && !data.recovering && nativeSynth === synth
+      ? (synth ? 'scene3d:synth' : data.gameIdentity?.gameKey) : null;
+    if (key !== gameKey || data.sessionId !== session) {
+      if (edit?.dirty) draft = { gameKey, session, edit };
       gameKey = key;
-      generation++;
+      session = data.sessionId;
+      const token = ++generation;
+      close();
+      scanning = reading = loading = writing = saving = queuedRead = editingAddress = false;
       profile = results = lastRead = edit = undoEdit = null;
+      currentCategory = 'texture';
+      categories.texture = synth ? 'Buffers' : 'Textures';
       manualBounds = false;
       syncVramBounds();
       $('labEdit').hidden = true;
       $('labLive').checked = false;
       $('labName').value = $('labRamName').value = $('labVramName').value = '';
+      for (const id of ['labAddr', 'labStart', 'labEnd']) $(id).value = $(id).defaultValue;
+      for (const id of ['labScan', 'labLive', 'labRead', 'labNext', 'labPrev', 'labSaveRam', 'labUseRam',
+        'labUseVram', 'labSaveVram', 'labRename']) $(id).disabled = !key;
+      $('labHere').disabled = true;
+      $('labUseRam').hidden = synth;
+      sub('labScan', synth ? 'Scan synth' : 'Scan game');
+      sub('labUseVram', synth ? 'Show region' : 'Target VRAM');
+      sub('labRamHint', synth ? 'Save a range to inspect it again from the synth profile.' :
+        'Target RAM sets the range in Studio. Apply an effect there to change the selected bytes.');
+      sub('labProfileTitle', synth ? 'Synth profile' : 'Game profile');
+      sub('labProfileHint', synth ? 'Save ranges and buffers here to inspect them across synth patterns.' :
+        'Recall a saved range or rectangle in Studio. Targets stay local to this game.');
       sub('labHex', 'Read an address from 000000 to 1FFFFF.');
       sub('labDiff', 'Changed bytes appear in amber between reads.');
-      sub('labSummary', 'Packet references and memory patterns suggest targets. Results can vary by level and camera position.');
+      sub('labSummary', '');
+      message(key ? '' : data.connected ? 'Waiting for the current session…' : 'Start a game, the cabin or Video Synth to sample memory.');
+      // A missed poll is not a reason to discard unsaved brush strokes.
+      if (key && draft) {
+        if (draft.session === session && draft.gameKey === key) {
+          edit = draft.edit;
+          for (const field of ['X', 'Y', 'Width', 'Height']) $('lab' + field).value = edit.region[field.toLowerCase()];
+          if (panel === 'vram') message('Local VRAM changes restored.');
+        }
+        draft = null;
+      }
       drawMap();
       renderResults();
       renderSaved();
       paintView();
-      api('/api/lab/profile?' + gameQuery()).then(r => {
-        if (r.profile.gameKey !== gameKey || profile) return;
+      if (key) api('/api/lab/profile?' + gameQuery()).then(r => {
+        if (token !== generation || r.profile.gameKey !== gameKey || profile) return;
         profile = r.profile;
         renderSaved();
-      }).catch(report);
+      }).catch(err => { if (token === generation) report(err); });
     }
-    const prior = $('labBridge').textContent;
+    if (shown()) open();
+  }
+
+  function renderStatus(data) {
+    const connected = data.connected;
+    const gpu = data.gpuInfo;
     const state = !connected ? 'Offline' : data.streamConnected ? 'Streaming' : 'Connected';
     sub('labBridge', state);
-    if (prior !== state && !scanning) message(connected ? 'Scan the current scene or inspect memory directly.' : 'Launch a game or the 3D Test Scene to sample memory.');
-    $('labScan').disabled = !connected || scanning;
     sub('labIdentity', !connected ? 'No game connected' : VideoSynth.active()
       ? 'Video Synth · ' + VideoSynth.name() : profile?.name || data.gameIdentity?.gameTitle || 'PS1');
     sub('labStats', connected ? [data.streamFps + ' fps', (gpu?.totalPolys ?? '—') + ' polygons', Number.isInteger(data.lua?.rawPC) ? 'PC ' + hex(data.lua.rawPC, 8) : 'No PC'].join(' · ') : 'Waiting for PCSX-Redux');
+    if (!$('labDiagnostic').parentNode.open) return;
     const info = {
-      Game: connected ? key : '—',
+      Profile: gameKey || '—',
       Display: connected && gpu ? gpu.dispW + ' × ' + gpu.dispH : '—',
       'Texture pages': connected ? gpu?.tpages?.length ?? '—' : '—',
       'Lua frames': data.lua?.frameCount ?? '—',
@@ -213,23 +282,23 @@ window.LabStudio = (() => {
       'Undo / rewind': connected ? data.undoDepth + ' / ' + data.rewindDepth : '—',
       'Auto-rescue': data.autoRescue ? 'On · ' + data.rescueCount + ' rescues' : 'Off',
     };
-    if ($('labDiagnostic').parentNode.open || !$('labDiagnostic').childElementCount || prior !== state) {
-      $('labDiagnostic').replaceChildren();
-      for (const [label, value] of Object.entries(info)) {
+    const list = $('labDiagnostic');
+    for (const [i, [label, value]] of Object.entries(info).entries()) {
+      if (!list.children[2 * i]) {
         const dt = document.createElement('dt'), dd = document.createElement('dd');
         dt.textContent = label;
-        dd.textContent = value;
-        $('labDiagnostic').append(dt, dd);
+        list.append(dt, dd);
       }
+      list.children[2 * i + 1].textContent = value;
     }
   }
 
   async function scan() {
-    if (scanning || !app.connected) return;
+    if (scanning || !gameKey) return;
     const token = generation;
     scanning = $('labScan').disabled = true;
     sub('labScan', 'Scanning…');
-    message('Sampling RAM and VRAM. Keep the scene moving.');
+    message('Sampling memory. Keep the scene moving.');
     try {
       const data = await api('/api/lab/scan?' + gameQuery());
       if (token !== generation) return;
@@ -240,12 +309,13 @@ window.LabStudio = (() => {
       const count = Object.keys(categories).reduce((n, key) => n + data[key].length, 0);
       sub('labSummary', data.changed.toLocaleString() + ' bytes changed across three samples. ' +
         (data.changed ? 'Select a block to open RAM.' : 'Resume gameplay or move, then rescan.'));
-      message(count + ' candidate targets · ' + new Date().toLocaleTimeString() + ' · Read only');
+      if (panel === 'discover') message(count + ' candidate targets · ' + new Date().toLocaleTimeString() + ' · Read only');
     } catch (err) { if (token === generation) report(err); }
     finally {
-      scanning = false;
-      $('labScan').disabled = !app.connected;
-      sub('labScan', 'Scan game');
+      if (token === generation) {
+        scanning = $('labScan').disabled = false;
+        sub('labScan', VideoSynth.active() ? 'Scan synth' : 'Scan game');
+      }
     }
   }
 
@@ -288,21 +358,20 @@ window.LabStudio = (() => {
     const filters = $('labFilters'), list = $('labResults');
     filters.replaceChildren();
     list.replaceChildren();
+    filters.hidden = !results;
+    if (!results) {
+      list.textContent = VideoSynth.active() ? 'Scan for frame buffers, moving geometry, lighting and RAM activity.' :
+        'Scan for textures, geometry, lighting and RAM activity.';
+      return;
+    }
     for (const [key, label] of Object.entries(categories)) {
       const btn = document.createElement('button');
-      btn.textContent = label + (results ? ' ' + results[key].length : '');
+      btn.textContent = label + ' ' + results[key].length;
       btn.setAttribute('aria-pressed', key === currentCategory);
       btn.onclick = () => { currentCategory = key; renderResults(); };
       filters.append(btn);
     }
-    if (!results) {
-      list.textContent = ({
-        texture: 'Looks for texture pages, palettes and populated tiles outside display buffers.',
-        geometry: 'Looks for runs of padded 3D coordinates, prioritizing moving vertices.',
-        lighting: 'Looks for RGB tints in flat and Gouraud polygon commands. These can change every frame.',
-        activity: 'Ranks small ranges by changes between RAM samples.',
-      })[currentCategory];
-    } else if (!results[currentCategory].length) {
+    if (!results[currentCategory].length) {
       list.textContent = 'No matching candidates. Try a different scene and rescan.';
     } else {
       for (const item of results[currentCategory]) list.append(row(item, { Inspect: inspect, Save: saveRegion }));
@@ -325,6 +394,14 @@ window.LabStudio = (() => {
 
   function applyTarget(r) {
     const stop = text => { message(text, true); notify(text, 'warn'); };
+    if (!gameKey) return stop('Connect a game or synth first.');
+    if (VideoSynth.active()) {
+      if (r.kind === 'ram') return inspect(r);
+      setTargetRect(r.x, r.y, r.width, r.height, 'custom', true);
+      showVram();
+      if (r.x + r.width > 320 || r.y + r.height > 480) $('vramFull').click();
+      return message('Selected ' + rangeText(r) + ' in Video Memory.');
+    }
     if (r.kind === 'ram') {
       if ($('chkShapeLoop').checked) return stop('Stop Auto-Loop before changing the RAM range.');
       $('advRamStart').value = '0x' + hex(r.start);
@@ -355,17 +432,24 @@ window.LabStudio = (() => {
   }
 
   async function readRam() {
-    if (reading || !app.connected) {
-      if (!app.connected) message('Connect an emulator to read memory.', true);
-      return;
-    }
+    if (!gameKey) return message('Connect an emulator to read memory.', true);
+    if (reading) { queuedRead = true; return; }
     reading = true;
     const token = generation;
     try {
-      const start = address($('labAddr').value);
+      const typed = $('labAddr').value;
+      const start = address(typed);
+      $('labHere').disabled = lastRead?.start !== start;
       const r = await api('/api/lab/ram?' + gameQuery() + '&start=' + start);
-      if (token !== generation || address($('labAddr').value) !== start) return;
+      if (token !== generation || queuedRead || $('labAddr').value !== typed) return;
+      if (panel === 'ram' && $('labMessage').classList.contains('lab-error')) message('');
+      $('labHere').disabled = false;
       const previous = lastRead?.start === start ? lastRead.bytes : null;
+      if (previous && r.bytes.every((byte, i) => previous[i] === byte)) {
+        for (const el of $('labHex').querySelectorAll('.lab-change')) el.classList.remove('lab-change');
+        sub('labDiff', r.bytes.length + ' bytes at ' + hex(start) + ' · 0 changed');
+        return;
+      }
       const fragment = document.createDocumentFragment();
       let diff = 0;
       for (let n = 0; n < r.bytes.length; n += 16) {
@@ -386,8 +470,18 @@ window.LabStudio = (() => {
       $('labHex').replaceChildren(fragment);
       sub('labDiff', r.bytes.length + ' bytes at ' + hex(start) + (previous ? ' · ' + diff + ' changed' : ' · First sample'));
       lastRead = r;
-    } catch (err) { $('labLive').checked = false; report(err); }
-    finally { reading = false; }
+    } catch (err) {
+      if (token === generation && !queuedRead) {
+        $('labLive').checked = false;
+        close();
+        report(err);
+      }
+    } finally {
+      if (token === generation) {
+        reading = false;
+        if (queuedRead) { queuedRead = false; readRam(); }
+      }
+    }
   }
 
   function bindRam() {
@@ -405,7 +499,12 @@ window.LabStudio = (() => {
       inspect({ kind: 'ram', start, end: start + 4095, name: 'Page ' + hex(start) });
     };
     on('labRead', readRam);
-    $('labAddr').onkeydown = e => { if (e.key === 'Enter') readRam(); };
+    $('labLive').onchange = syncLive;
+    $('labAddr').oninput = () => { editingAddress = $('labHere').disabled = true; };
+    $('labAddr').onblur = () => { editingAddress = false; };
+    $('labAddr').onkeydown = e => {
+      if (e.key === 'Enter') { editingAddress = false; readRam(); }
+    };
     for (const [id, delta] of [['labPrev', -192], ['labNext', 192]]) {
       on(id, () => {
         try {
@@ -422,9 +521,6 @@ window.LabStudio = (() => {
     });
     on('labUseRam', () => { try { applyTarget(ramTarget()); } catch (err) { report(err); } });
     on('labSaveRam', () => { try { saveRegion(ramTarget()); } catch (err) { report(err); } });
-    setInterval(() => {
-      if (panel === 'ram' && shown() && $('labLive').checked && app.connected && !reading) readRam();
-    }, 500);
   }
 
   // Suggest the selected frame on the synth. Don't overwrite a rectangle
@@ -444,60 +540,77 @@ window.LabStudio = (() => {
     return { kind: 'vram', x, y, width, height, name: $('labVramName').value.trim() || 'VRAM ' + x + ', ' + y };
   }
 
-  async function readRect({ x, y, width, height }) {
-    if (!app.connected) throw new Error('Connect an emulator to edit VRAM.');
-    const res = await fetch('/api/vram/raw');
-    if (!res.ok) throw new Error('Could not read VRAM.');
-    const words = new Uint16Array(await res.arrayBuffer());
-    if (words.length !== 1024 * 512) throw new Error('Incomplete VRAM read.');
-    const buffer = new Uint16Array(width * height);
-    for (let j = 0; j < height; j++) {
-      const start = (y + j) * 1024 + x;
-      buffer.set(words.subarray(start, start + width), j * width);
+  async function requestRect({ x, y, width, height }, editWords) {
+    if (!gameKey) throw new Error('Connect an emulator to edit VRAM.');
+    const qs = new URLSearchParams({ gameKey, session, x, y, width, height });
+    const res = await fetch('/api/lab/vram?' + qs, editWords ? {
+      method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: new Blob(editWords),
+    } : {});
+    if (!res.ok) {
+      const reply = await res.json().catch(() => null);
+      throw new Error(reply?.error || 'Could not access VRAM.');
     }
-    return buffer;
+    const words = new Uint16Array(await res.arrayBuffer());
+    if (words.length !== width * height * (editWords ? 2 : 1)) throw new Error('Incomplete VRAM response.');
+    return words;
   }
 
   async function loadRect(rect) {
-    if (loading || writing) return;
+    if (writing) return;
     if (edit?.dirty) return message('Write or discard this edit before reading another region.', true);
     const token = generation;
-    loading = true;
+    // A newer selection supersedes a slow fetch. Do not let the first
+    // response replace a later choice, even within a single session.
+    const request = loading = {};
+    edit = null;
+    paintView();
     try {
       for (const key of ['X', 'Y', 'Width', 'Height']) $('lab' + key).value = rect[key.toLowerCase()];
       const region = vramTarget();
-      const original = await readRect(region);
-      if (token !== generation) return;
+      const original = await requestRect(region);
+      if (token !== generation || request !== loading) return;
       edit = { region, original, pixels: original.slice(), dirty: false };
-      paintView();
-      message('Editing ' + rangeText(region) + ' · Changes stay local until written.');
-    } catch (err) { report(err); }
-    finally { loading = false; }
+      if (panel === 'vram') message('Editing ' + rangeText(region) + ' · Changes stay local until written.');
+    } catch (err) { if (token === generation && loading === request) report(err); }
+    finally { if (loading === request) { loading = false; paintView(); } }
   }
 
-  function paintView() {
+  function paintControls() {
+    const busy = !!loading || writing;
+    $('labWrite').disabled = !edit?.dirty || busy;
+    $('labUndo').disabled = !undoEdit || busy || !!edit?.dirty;
+    $('labDiscard').disabled = !edit?.dirty || busy;
+    $('labInvert').disabled = !edit || busy;
+    $('labReadVram').disabled = $('labSelection').disabled = !gameKey || writing;
+    $('labBounds').inert = writing;
+    sub('labEmpty', loading ? 'Reading VRAM…' : 'Read a rectangle to start painting');
+  }
+
+  function paintView(area) {
     const canvas = $('labPaint');
     canvas.hidden = !edit;
     $('labEmpty').hidden = !!edit;
-    $('labWrite').disabled = !edit?.dirty || writing;
-    $('labUndo').disabled = !undoEdit || writing || !!edit?.dirty;
+    paintControls();
     if (!edit) return;
     const { width, height } = edit.region;
-    canvas.style.width = 'min(100%, ' + Math.max(12, 230 * width / height) + 'px)';
+    if (!area) canvas.style.width = 'min(100%, ' + Math.max(12, 230 * width / height) + 'px)';
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
     const ctx = canvas.getContext('2d');
-    const image = ctx.createImageData(width, height);
-    for (let i = 0; i < edit.pixels.length; i++) {
-      const value = edit.pixels[i];
-      image.data[i * 4] = (value & 31) << 3;
-      image.data[i * 4 + 1] = (value >> 5 & 31) << 3;
-      image.data[i * 4 + 2] = (value >> 10 & 31) << 3;
-      image.data[i * 4 + 3] = 255;
+    const image = edit.image ||= ctx.createImageData(width, height);
+    const { left, top, right, bottom } = area || { left: 0, top: 0, right: width, bottom: height };
+    for (let y = top; y < bottom; y++) {
+      for (let i = y * width + left; i < y * width + right; i++) {
+        const value = edit.pixels[i];
+        image.data[i * 4] = (value & 31) << 3;
+        image.data[i * 4 + 1] = (value >> 5 & 31) << 3;
+        image.data[i * 4 + 2] = (value >> 10 & 31) << 3;
+        image.data[i * 4 + 3] = 255;
+      }
     }
-    ctx.putImageData(image, 0, 0);
+    ctx.putImageData(image, 0, 0, left, top, right - left, bottom - top);
   }
 
   async function commit(undo = false) {
@@ -506,45 +619,37 @@ window.LabStudio = (() => {
     const target = undo ? undoEdit : edit;
     const { region, original, pixels } = target;
     writing = true;
-    paintView();
+    paintControls();
     try {
-      const { x, y, width, height } = region;
       if (!undo && rangeText(vramTarget()) !== rangeText(region)) {
         throw new Error('Restore the loaded bounds ' + rangeText(region) + ' to write this edit, or discard it and read the new region.');
       }
-      const before = await readRect(region);
+      const result = await requestRect(region, undo ? [pixels, original] : [original, pixels]);
       if (token !== generation) return;
-      const merged = before.slice();
+      const before = result.subarray(0, original.length), merged = result.subarray(original.length);
       let count = 0;
-      for (let i = 0; i < pixels.length; i++) {
-        // Preserve words updated by the game outside the painted strokes.
-        if (pixels[i] === original[i]) continue;
-        merged[i] = undo ? original[i] : pixels[i];
-        count++;
-      }
+      for (let i = 0; i < merged.length; i++) if (merged[i] !== before[i]) count++;
       if (!count) {
         if (undo) undoEdit = null;
         else edit.dirty = false;
         return message('No words changed.');
       }
-      const qs = new URLSearchParams({ x, y, width, height, mirror: 0, pin: 0 });
-      const res = await fetch('/api/vram/inject?' + qs, {
-        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: merged,
-      });
-      const reply = await res.json();
-      if (!res.ok || !reply.ok) throw new Error(reply.error || 'VRAM write failed.');
-      if (token !== generation) return;
       undoEdit = undo ? null : { region, original: before, pixels: merged };
       edit = { region, original: merged, pixels: merged.slice(), dirty: false };
       for (const key of ['X', 'Y', 'Width', 'Height']) $('lab' + key).value = region[key.toLowerCase()];
-      message((undo ? 'Restored ' : 'Wrote ') + count + ' VRAM words at ' + region.x + ', ' + region.y + '.');
+      const summary = (undo ? 'Restored ' : 'Wrote ') + count + ' VRAM words at ' + region.x + ', ' + region.y + '.';
+      if (panel === 'vram') message(summary);
+      else notify(summary);
       pullVram();
-    } catch (err) { report(err); }
-    finally { writing = false; paintView(); }
+    } catch (err) { if (token === generation) report(err); }
+    finally { if (token === generation) { writing = false; paintView(); } }
   }
 
   function bindVram() {
-    $('labBounds').oninput = () => { manualBounds = true; };
+    $('labBounds').oninput = () => {
+      manualBounds = true;
+      if (loading) { loading = false; paintView(); }
+    };
     on('labShow', showVram);
     on('labSelection', () => loadRect(app.targetRect));
     on('labReadVram', () => { try { loadRect(vramTarget()); } catch (err) { report(err); } });
@@ -594,11 +699,17 @@ window.LabStudio = (() => {
           }
         }
       }
-      prev = { x, y };
       edit.dirty = true;
-      paintView();
+      paintView({
+        left: Math.max(0, Math.min(prev.x, x) - size), top: Math.max(0, Math.min(prev.y, y) - size),
+        right: Math.min(width, Math.max(prev.x, x) + size + 1), bottom: Math.min(height, Math.max(prev.y, y) + size + 1),
+      });
+      prev = { x, y };
     }
-    canvas.onpointerdown = e => { prev = null; canvas.setPointerCapture(e.pointerId); brush(e); };
+    canvas.onpointerdown = e => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      prev = null; canvas.setPointerCapture(e.pointerId); brush(e);
+    };
     canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) brush(e); };
   }
 
@@ -607,12 +718,12 @@ window.LabStudio = (() => {
     list.replaceChildren();
     picker.replaceChildren(new Option('Saved targets', ''));
     const regions = profile?.regions || [];
-    picker.hidden = !regions.length;
+    picker.hidden = !regions.length || VideoSynth.active();
     sub('labCount', regions.length || '');
-    if (!regions.length) list.textContent = 'No targets saved for this game.';
+    if (!regions.length) list.textContent = 'No saved targets.';
     if (profile) $('labName').value = profile.name;
     for (const r of regions) {
-      list.append(row(r, { Use: applyTarget, Edit: editRegion }));
+      list.append(row(r, VideoSynth.active() ? { Inspect: inspect, Edit: editRegion } : { Use: applyTarget, Edit: editRegion }));
       picker.append(new Option(r.kind.toUpperCase() + ' · ' + r.name, r.id));
     }
   }
@@ -623,18 +734,18 @@ window.LabStudio = (() => {
     saving = true;
     const token = generation;
     try {
-      const result = await api('/api/lab/profile', { gameKey, ...update });
+      const result = await api('/api/lab/profile?' + gameQuery(), { gameKey, ...update });
       if (token !== generation) return;
       profile = result.profile;
       renderSaved();
       $('labEdit').hidden = true;
-      sub('labIdentity', profile.name);
+      if (shown()) renderStatus(lastStatus);
       message(success);
-    } catch (err) { report(err); }
-    finally { saving = false; }
+    } catch (err) { if (token === generation) report(err); }
+    finally { if (token === generation) saving = false; }
   }
   function saveRegion(region) {
-    return saveProfile({ region }, 'Saved ' + region.name + ' to this game’s profile.');
+    return saveProfile({ region }, 'Saved ' + region.name + ' to this profile.');
   }
 
   const fields = kind => kind === 'ram' ? ['start', 'end'] : ['x', 'y', 'width', 'height'];
@@ -658,7 +769,7 @@ window.LabStudio = (() => {
     $('labEdit').scrollIntoView({ block: 'nearest' });
   }
   function bindProfile() {
-    on('labRename', () => saveProfile({ name: $('labName').value }, 'Game profile renamed.'));
+    on('labRename', () => saveProfile({ name: $('labName').value }, 'Profile renamed.'));
     on('labCancel', () => { $('labEdit').hidden = true; });
     on('labRemove', () => {
       if (confirm('Remove this saved target from your game profile?')) saveProfile({ removeId: $('labId').value }, 'Removed saved target.');
@@ -678,5 +789,5 @@ window.LabStudio = (() => {
     };
   }
 
-  return { init, onStatus, syncVramBounds };
+  return { init, onStatus, syncVramBounds, syncMode, open, close };
 })();

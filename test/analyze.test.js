@@ -113,9 +113,72 @@ test('lab endpoints allow scoped profile recall and reject stale game reads and 
   assert.equal((await call('profile')).profile.regions[0].name, 'Spark');
   assert.deepEqual((await call('ram', null, { start: 0x1ffffe })).bytes, [0x21, 0x21]);
   assert.equal((await call('ram', null, { start: -1 })).code, 400);
+  assert.equal((await call('ram')).code, 400);
+  assert.equal((await call('profile', { name: 'Missing key' })).code, 409);
   active = 'Second game';
   assert.equal((await call('profile')).profile.regions.length, 0);
   assert.equal((await call('profile', { gameKey: 'Demo', name: 'Old edit' })).code, 409);
   assert.equal((await call('ram', null, { gameKey: 'Demo' })).code, 409);
   assert.equal(store[0].name, 'Demo');
+});
+
+test('synth discovery ignores the resident cabin mesh and textures and isolates saved regions', async () => {
+  const fixture = emptySamples();
+  const engine = { sessionId: 27, scene3d: { active: true, meshAddr: 0x12340, meshBytes: 4040, synth: { mode: 3 } } };
+  const scan = analyze({ ...fixture, scene: engine.scene3d, vram: null });
+  assert.deepEqual(scan.geometry, []);
+  assert.deepEqual(scan.texture.map(r => [r.x, r.y, r.width, r.height]), [[0, 0, 320, 240], [0, 240, 320, 240]]);
+  let store = [{ gameKey: 'scene3d', name: 'Cabin', regions: [] }];
+  const route = createLab({
+    engine, getCurrentGameIdentity: () => ({ gameKey: 'scene3d', gameTitle: '3D scene' }),
+    readJsonStore: () => store, writeJsonStore: (_, list) => { store = list; },
+    readJson: async req => req.body, sendJson: (_, data, code = 200) => ({ ...data, code }),
+  });
+  const save = (key, session = 27) => route({ method: 'POST', body: { gameKey: key, region: scan.texture[0] } },
+    null, '/api/lab/profile', new URLSearchParams({ session }));
+  assert.equal((await save('scene3d')).code, 409);
+  assert.equal((await save('scene3d:synth', 26)).code, 409);
+  assert.equal((await save('scene3d:synth')).profile.regions.length, 1);
+  engine.scene3d.synth.mode = 0;
+  assert.equal((await save('scene3d:synth')).code, 409);
+  assert.equal(store.find(r => r.gameKey === 'scene3d').regions.length, 0);
+});
+
+test('VRAM edits use only the requested rectangle, preserve live words and mask bits, and reject stale writes', async () => {
+  const engine = { sessionId: 42 };
+  const writes = [];
+  const live = Buffer.alloc(8);
+  const route = createLab({
+    engine, getCurrentGameIdentity: () => ({ gameKey: 'demo', gameTitle: 'Demo' }),
+    readBody: async req => req.body, getRawVram: async () => live,
+    ensureCheckpoint: async () => {
+      live.writeUInt16LE(0x8000, 0);
+      live.writeUInt16LE(0x4545, 2);
+    },
+    extractVramRect(raw, x, y, w, h) {
+      assert.deepEqual([x, y, w, h], [10, 14, 2, 2]);
+      return Buffer.from(raw);
+    },
+    postVramRect: async (x, y, w, h, data) => { writes.push(data); live.set(data); },
+    sendBin: (_, bytes) => bytes,
+    sendJson: (_, data, code) => ({ ...data, code }),
+  });
+  const call = (body, params) => route({ method: body ? 'POST' : 'GET', body }, null, '/api/lab/vram',
+    new URLSearchParams({ gameKey: 'demo', session: 42, x: 10, y: 14, width: 2, height: 2, ...params }));
+  const before = Buffer.from(await call());
+  const painted = Buffer.from(before);
+  painted.writeUInt16LE(0x1234, 0);
+  const change = Buffer.concat([before, painted]);
+  assert.equal((await call(change, { x: 1023 })).code, 400);
+  assert.equal((await call(change, { session: 41 })).code, 409);
+  assert.equal((await call(before)).code, 400);
+  const first = await call(change);
+  assert.equal(first.readUInt16LE(0), 0x8000);
+  assert.equal(first.readUInt16LE(8), 0x9234);
+  assert.equal(first.readUInt16LE(10), 0x4545);
+  assert.equal(writes.length, 1);
+  const slow = call(change);
+  engine.sessionId++;
+  assert.equal((await slow).code, 409);
+  assert.equal(writes.length, 1);
 });

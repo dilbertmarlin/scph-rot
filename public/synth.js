@@ -21,7 +21,7 @@ window.VideoSynth = (() => {
   const stage = $('screenStage');
   const cabinHint = $('camHint').textContent;
   let selected = 1, mode = 0, ready = false, streaming = false;
-  let session = { upgrade: '' }, queued = false;
+  let session = { upgrade: '' }, sessionId, queued = false;
   let bootTimer = 0, busy = false, pendingFrame = 0, revision = 0;
   let editedAt = -Infinity, dragStart = null;
   const active = () => mode !== 0;
@@ -56,6 +56,7 @@ window.VideoSynth = (() => {
     inputs.forEach((n, i) => {
       if (labels[i].textContent !== n.value) labels[i].textContent = n.value;
     });
+    PerformanceDeck.syncSynth?.();
   }
 
   function display() {
@@ -64,7 +65,10 @@ window.VideoSynth = (() => {
     const changedSupport = document.body.classList.contains('synth-limited') !== limited();
     document.body.classList.toggle('synth-running', active());
     document.body.classList.toggle('synth-limited', limited());
-    if (changed) syncVideoMemory();
+    if (changed) {
+      syncVideoMemory();
+      window.LabStudio?.syncMode?.();
+    }
     if (changed || changedSupport) {
       show();
       PerformanceDeck.render();
@@ -227,12 +231,17 @@ window.VideoSynth = (() => {
   }
 
   function onStatus(data, requestedAt = performance.now()) {
+    // A new emulator session invalidates pending pattern acknowledgements.
+    // An explicit synth launch is waiting for that new session to arrive.
+    const replaced = sessionId != null && data.sessionId != null && data.sessionId !== sessionId;
+    if (data.sessionId != null) sessionId = data.sessionId;
+    if (replaced && !bootTimer) cancel();
     // The video connection can survive a slow Lua status read. It is not
     // evidence that the user switched to the cabin.
-    if (active() && data.streamConnected && !data.lua && !data.scene3d?.active) return;
+    if (!replaced && active() && data.streamConnected && !data.lua && !data.scene3d?.active) return;
     if (!bootTimer && (busy || requestedAt < editedAt)) return;
     const next = data.ok || data.connected ? SynthSession.read(data) : { mode: 0, upgrade: '' };
-    const changed = session.upgrade !== next.upgrade || session.basic !== next.basic || session.full !== next.full;
+    const changed = replaced || session.upgrade !== next.upgrade || session.basic !== next.basic || session.full !== next.full;
     session = next;
     const synth = next.patch;
     ready = !!(next.full || next.basic);
@@ -292,9 +301,6 @@ window.VideoSynth = (() => {
     };
     for (const id of ['btnStopAll', 'btnResetClean', 'btnLaunch3D', 'btnRestart']) {
       $(id).addEventListener('click', () => {
-        if (id === 'btnStopAll' && app.extAudio.active && (active() || bootTimer || !$('synthWorkspace').hidden)) {
-          stopExtAudio(true);
-        }
         cancel();
         mode = 0;
         SynthEffects.faders.forEach(n => { n.value = 0; });

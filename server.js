@@ -14,6 +14,9 @@ const path = require('path');
 const os = require('os');
 const zlib = require('zlib');
 const { spawn, execFileSync } = require('child_process');
+const { once } = require('node:events');
+const { releaseEmulatorPort, findStudioPair } = require('./emulator-process');
+const { allocateFrame, createVideoDecoder } = require('./video-stream');
 const { PROFILES, resolveProfile, buildDynamicVramTargets } = require('./profiles');
 const { readJsonStore, writeJsonStore, createRackController, countRack } = require('./rack');
 const { createSynthBridge } = require('./synth-bridge');
@@ -30,6 +33,7 @@ const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const LUA_SCRIPT = path.join(ROOT_DIR, 'lua', 'glitch_bridge.lua');
 const EMULATOR_DIR = path.join(ROOT_DIR, 'emulator');
 const PCSX_EXE = path.join(EMULATOR_DIR, 'pcsx-redux.exe');
+const emulatorConfig = { exe: PCSX_EXE, lua: LUA_SCRIPT, port: PCSX_PORT };
 const SCENE3D_EXE = path.join(ROOT_DIR, 'homebrew', 'scene3d.exe');
 const DUMPS_DIR = path.join(ROOT_DIR, 'dumps');
 const SAVESTATES_DIR = path.join(ROOT_DIR, 'savestates');
@@ -173,7 +177,7 @@ function openNativeWindowsDialog(mode, initialDir = '') {
       return reject(new Error('Native Picker.exe not found (and could not auto-compile scripts/Picker.cs)'));
     }
     if (activeDialogProc && !activeDialogProc.killed) {
-      try { execFileSync('taskkill', ['/F', '/IM', 'Picker.exe'], { stdio: 'ignore' }); } catch {}
+      activeDialogProc.kill();
       activeDialogProc = null;
     }
 
@@ -230,6 +234,7 @@ const MIME_TYPES = {
 };
 
 const engine = {
+  sessionId: Date.now(),
   emulatorProc: null,
   lastLaunchConfig: {
     bios: savedConfig.bios || (fs.existsSync(DEFAULT_BIOS) ? DEFAULT_BIOS : ''),
@@ -271,7 +276,7 @@ const engine = {
   },
   // Live 60 FPS video stream state
   luaSocket: null,
-  latestFrame: null, // { width, height, bpp, frameNum, packet: Buffer, pixels: Buffer }
+  latestFrame: null, // Immutable frame shared between browser tabs and the VRAM effects.
   streamFps: 0,
   _fpsCounter: 0,
   wsClients: new Set(),
@@ -349,31 +354,8 @@ function clampRect(x, y, width, height) {
 // =========================================================================
 // PURE-NODE NATIVE WEBSOCKET FRAMING (ZERO DEPENDENCIES, 60 FPS BINARY PUSH)
 // =========================================================================
-function encodeWsFrame(payloadBuf, opcode = 0x02) {
-  const len = payloadBuf.length;
-  let header;
-  if (len < 126) {
-    header = Buffer.allocUnsafe(2);
-    header[0] = 0x80 | opcode;
-    header[1] = len;
-  } else if (len < 65536) {
-    header = Buffer.allocUnsafe(4);
-    header[0] = 0x80 | opcode;
-    header[1] = 126;
-    header.writeUInt16BE(len, 2);
-  } else {
-    header = Buffer.allocUnsafe(10);
-    header[0] = 0x80 | opcode;
-    header[1] = 127;
-    header.writeUInt32BE(0, 2);
-    header.writeUInt32BE(len, 6);
-  }
-  return Buffer.concat([header, payloadBuf]);
-}
-
-function broadcastVideoPacket(packetBuf) {
+function broadcastVideoPacket(frame) {
   if (engine.wsClients.size === 0) return;
-  const frame = encodeWsFrame(packetBuf, 0x02);
   for (const sock of engine.wsClients) {
     if (sock.destroyed || !sock.writable) {
       engine.wsClients.delete(sock);
@@ -401,7 +383,7 @@ function attachWsClient(socket) {
 
   // Immediately push latest frame if available so tab shows video in < 5ms
   if (engine.latestFrame) {
-    socket.write(encodeWsFrame(engine.latestFrame.packet, 0x02));
+    socket.write(engine.latestFrame.frame);
   }
 
   let rx = Buffer.alloc(0);
@@ -442,7 +424,9 @@ function attachWsClient(socket) {
         engine.wsClients.delete(socket);
         return;
       } else if (opcode === 0x09) {
-        socket.write(encodeWsFrame(payload, 0x0A)); // Pong
+        const pong = allocateFrame(payload.length, 0x0A);
+        payload.copy(pong.payload);
+        socket.write(pong.frame);
       } else if (opcode === 0x01) {
         const msg = synthBridge.forwardControl(payload.toString('utf8'));
         if (msg) {
@@ -486,8 +470,6 @@ function attachWsClient(socket) {
 // =========================================================================
 // 60 FPS TCP RECEIVER SERVER (:3334) FROM PCSX-REDUX LUA
 // =========================================================================
-const MAGIC_BUF = Buffer.from('PSXF');
-
 const tcpServer = net.createServer((sock) => {
   sock.setNoDelay(true);
   if (engine.luaSocket && !engine.luaSocket.destroyed) {
@@ -495,46 +477,21 @@ const tcpServer = net.createServer((sock) => {
   }
   engine.luaSocket = sock;
 
-  let buf = Buffer.alloc(0);
-  sock.on('data', (chunk) => {
-    buf = buf.length === 0 ? chunk : Buffer.concat([buf, chunk]);
-    while (buf.length >= 16) {
-      // Align to 'PSXF' magic
-      if (buf[0] !== 0x50 || buf[1] !== 0x53 || buf[2] !== 0x58 || buf[3] !== 0x46) {
-        const idx = buf.indexOf(MAGIC_BUF);
-        if (idx === -1) { buf = Buffer.alloc(0); return; }
-        buf = buf.subarray(idx);
-        if (buf.length < 16) return;
-      }
-      const width = buf.readUInt16LE(4);
-      const height = buf.readUInt16LE(6);
-      const bpp = buf.readUInt16LE(8);
-      const frameNum = buf.readUInt16LE(10);
-      const dataLen = buf.readUInt32LE(12);
-      if (dataLen > 4 * 1024 * 1024) {
-        buf = buf.subarray(4);
-        continue;
-      }
-      const total = 16 + dataLen;
-      if (buf.length < total) return;
-
-      const packet = Buffer.from(buf.subarray(0, total));
-      const pixels = packet.subarray(16);
-      buf = buf.subarray(total);
-
-      engine.latestFrame = { width, height, bpp, frameNum, packet, pixels };
-      engine._fpsCounter++;
-      updateVideoFreezeMetrics(pixels, bpp);
-      broadcastVideoPacket(packet);
-    }
-  });
-
-  sock.on('close', () => {
-    if (engine.luaSocket === sock) engine.luaSocket = null;
-  });
-  sock.on('error', () => {
-    if (engine.luaSocket === sock) engine.luaSocket = null;
-  });
+  engine.latestFrame = null;
+  sock.on('data', createVideoDecoder(frame => {
+    if (engine.luaSocket !== sock) return;
+    engine.latestFrame = frame;
+    engine._fpsCounter++;
+    updateVideoFreezeMetrics(frame.pixels, frame.bpp);
+    broadcastVideoPacket(frame.frame);
+  }));
+  function disconnect() {
+    if (engine.luaSocket !== sock) return;
+    engine.luaSocket = null;
+    engine.latestFrame = null;
+  }
+  sock.on('close', disconnect);
+  sock.on('error', disconnect);
 });
 
 tcpServer.listen(STREAM_PORT, '127.0.0.1');
@@ -609,6 +566,7 @@ function pcsxHttp(urlPath, method = 'GET', body = null, timeoutMs = 2000) {
       timeout: timeoutMs,
     }, (res) => {
       const chunks = [];
+      res.on('error', reject);
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => resolve({
         ok: res.statusCode >= 200 && res.statusCode < 300,
@@ -774,7 +732,7 @@ async function rebirthEmulator(preferredSlot = 1, reason = 'PCSX-Redux crashed')
     engine.pinnedLayers = [];
     engine.userPaused = false;
 
-    launchPCSX(cfg, { preserveDiskState: true });
+    await launchPCSX(cfg, { preserveDiskState: true });
     const online = await waitForPcsxOnline(10000);
     if (!online) {
       return { ok: false, error: 'PCSX-Redux did not come back online in time' };
@@ -1193,7 +1151,6 @@ function matchLocalIsoForEntry(entry) {
 }
 
 async function loadNamedSavestate(id) {
-  rackController.clear();
   const catalog = loadSavestateCatalog();
   const entry = catalog.find((s) => s.id === id);
   if (!entry) throw new Error('Save state bookmark not found');
@@ -1225,7 +1182,7 @@ async function loadNamedSavestate(id) {
       entry.iso = targetIso;
       saveSavestateCatalog(catalog);
     }
-    launchPCSX({ bios: (entry.bios && fs.existsSync(entry.bios)) ? entry.bios : (loadConfig().bios || engine.lastLaunchConfig.bios), iso: targetIso, exe: entry.exe });
+    await launchPCSX({ bios: (entry.bios && fs.existsSync(entry.bios)) ? entry.bios : (loadConfig().bios || engine.lastLaunchConfig.bios), iso: targetIso, exe: entry.exe });
     const online = await waitForPcsxOnline(10000);
     if (!online) throw new Error('PCSX-Redux did not boot in time to load this save state');
     await new Promise((r) => setTimeout(r, 450));
@@ -1236,6 +1193,8 @@ async function loadNamedSavestate(id) {
 
   const loadRes = await pcsxHttp(`/api/v1/state/load?name=${encodeURIComponent(entry.stateName)}`, 'GET', null, 4000);
   if (!loadRes.ok) throw new Error(`Could not load state "${entry.name}" (HTTP ${loadRes.status})`);
+  rackController.clear();
+  if (!relaunched) engine.sessionId++;
 
   await pcsxHttp('/api/v1/execution-flow?function=resume', 'POST', null, 1500).catch(() => {});
   engine.userPaused = false;
@@ -1823,21 +1782,36 @@ function deleteGameOrgan(id) {
 // =========================================================================
 // HARDWARE-ACCURATE GPU PACKET AUTO-DETECTION & GAME PROFILE SYNC
 // =========================================================================
+let pendingAnalysis = null;
 async function refreshGameProfileAndVram(force = false) {
+  const session = engine.sessionId;
   const now = Date.now();
-  if (!force && engine.gpuInfo && (now - engine.lastGpuAnalyzeAt) < 4000) {
-    return { profile: engine.activeProfile, vramTargets: engine.vramTargets, gpuInfo: engine.gpuInfo };
+  const current = () => ({ profile: engine.activeProfile, vramTargets: engine.vramTargets, gpuInfo: engine.gpuInfo });
+  const sameScene = Boolean(engine.scene3d?.active) === (engine.activeProfile.id === 'scene3d');
+  if (!force && sameScene && engine.gpuInfo && (now - engine.lastGpuAnalyzeAt) < 4000) {
+    return current();
   }
   let gpuInfo = engine.gpuInfo;
   try {
-    const r = await pcsxLua('gpu_analyze', {}, 'GET');
+    // Auto-detect and status often arrive together at launch. Share the
+    // expensive GPU scan, but never reuse an old session's response.
+    if (pendingAnalysis?.session !== session) {
+      const request = pcsxLua('gpu_analyze', {}, 'GET').finally(() => {
+        if (pendingAnalysis?.request === request) pendingAnalysis = null;
+      });
+      pendingAnalysis = { session, request };
+    }
+    const r = await pendingAnalysis.request;
+    if (engine.sessionId !== session) return current();
     if (r.ok && r.data && r.data.ok) {
       gpuInfo = r.data;
       engine.gpuInfo = gpuInfo;
       engine.lastGpuAnalyzeAt = now;
       if (gpuInfo.discSerial) engine.discSerial = gpuInfo.discSerial;
     }
-  } catch {}
+  } catch {
+    if (engine.sessionId !== session) return current();
+  }
 
   const profile = resolveProfile({
     scene3dActive: Boolean(engine.scene3d && engine.scene3d.active),
@@ -1938,6 +1912,7 @@ async function runVramGlitchOnce(opts) {
   const canUseLiveFrame =
     engine.latestFrame &&
     engine.latestFrame.bpp === 0 &&
+    engine.latestFrame.pixels.length === width * height * 2 &&
     x === 0 && y === 0 &&
     width === engine.latestFrame.width &&
     height === engine.latestFrame.height;
@@ -1952,7 +1927,7 @@ async function runVramGlitchOnce(opts) {
   const pxCount = width * height;
 
   if (mode === 'feedback') {
-    const srcBuf = canUseLiveFrame ? Buffer.from(engine.latestFrame.pixels) : null;
+    const srcBuf = canUseLiveFrame ? engine.latestFrame.pixels : null;
     const mixRatio = amount / 100;
     const srcX = clamp(Math.floor(Number(opts.srcX ?? 0)), 0, VRAM_W - 1);
     const srcY = clamp(Math.floor(Number(opts.srcY ?? 0)), 0, VRAM_H - 1);
@@ -2427,7 +2402,18 @@ async function executeAutoRescue(reason) {
   }
 }
 
+// A delayed health probe must not launch two recoveries or undo a newer
+// edit. Serialize recovery with rack mutations, leaving ordinary probes free.
+let probing = false;
 setInterval(async () => {
+  if (probing) return;
+  probing = true;
+  try { await probeEmulator(); }
+  catch (err) { console.warn('Emulator recovery failed:', err.message); }
+  finally { probing = false; }
+}, 500);
+
+async function probeEmulator() {
   if (!engine.autoRescue || engine.recovering) return;
   if (engine.scene3d && engine.scene3d.active) return; // 3D scene mesh corruption is already crash-proof!
 
@@ -2439,20 +2425,28 @@ setInterval(async () => {
   // Watch hard crashes whenever a game session is active AND either RAM was touched or we have a disk checkpoint
   const canWatchHardCrash = engine.launchedSession && (wd.ramTouched || engine.hasDiskCheckpoint || engine.hasDiskUndo);
   if (!canWatchHardCrash && !wd.ramTouched) return;
+  const session = engine.sessionId, blast = wd.lastBlastAt;
+  const stale = () => session !== engine.sessionId || blast !== wd.lastBlastAt || !engine.autoRescue || engine.recovering;
+  const rescue = reason => rackController.serial(() => {
+    if (stale()) return;
+    if (!reason) return rebirthEmulator(1, 'PCSX-Redux crashed or hung');
+    if (wd.ramTouched && !engine.userPaused) return executeAutoRescue(reason);
+  });
 
   let flow = null;
   try {
     const flowRes = await pcsxHttp('/api/v1/execution-flow', 'GET', null, 600);
+    if (stale()) return;
     if (!flowRes.ok) throw new Error('HTTP ' + flowRes.status);
     flow = JSON.parse(flowRes.buffer.toString('utf8'));
     wd.unreachableTicks = 0;
   } catch {
-    if (canWatchHardCrash) {
+    if (canWatchHardCrash && !stale()) {
       wd.unreachableTicks++;
       // ~1.8s-2.4s unreachable -> PCSX-Redux crashed to desktop or hung! Auto-Rebirth!
       if (wd.unreachableTicks >= 3) {
         wd.unreachableTicks = 0;
-        await rebirthEmulator(1, 'PCSX-Redux crashed or hung').catch(() => {});
+        await rescue();
       }
     }
     return;
@@ -2466,7 +2460,7 @@ setInterval(async () => {
 
   // Signal 1: Unexpected pause (PCSX-Redux auto-paused on an unhandled CPU exception / illegal op)
   if (!flow.running) {
-    await executeAutoRescue('Auto-Rescue caught an unexpected PS1 crash/pause');
+    await rescue('Auto-Rescue caught an unexpected PS1 crash/pause');
     return;
   }
 
@@ -2477,13 +2471,13 @@ setInterval(async () => {
   } catch {
     return;
   }
-  if (!lua) return;
+  if (!lua || stale()) return;
   wd.lastLuaStaticRam = lua.staticRamFrames || 0;
   if (lua.rawPC) wd.lastRawPC = lua.rawPC;
 
   // Signal 2: MIPS CPU Exception Trap (PC stuck in BIOS exception handler or wild address)
   if ((lua.badPcFrames || 0) >= 12) {
-    await executeAutoRescue('Auto-Rescue caught a PS1 CPU exception crash');
+    await rescue('Auto-Rescue caught a PS1 CPU exception crash');
     return;
   }
 
@@ -2493,7 +2487,7 @@ setInterval(async () => {
     wd.stalledTicks++;
     if (wd.stalledTicks >= 3) {
       wd.stalledTicks = 0;
-      await executeAutoRescue('Auto-Rescue caught a complete PS1 freeze');
+      await rescue('Auto-Rescue caught a complete PS1 freeze');
       return;
     }
   } else {
@@ -2511,19 +2505,19 @@ setInterval(async () => {
     const longBlackCrash = !wd.wasSolidBeforeBlast && wd.solidScreenFrames >= 270;             // ~4.5s stuck black (ignores normal 1-2s loading fades!)
 
     if (ramFrozen && videoFrozen && (!wd.wasRamStaticBeforeBlast || !wd.wasStaticBeforeBlast)) {
-      await executeAutoRescue('Auto-Rescue caught a soft game freeze');
+      await rescue('Auto-Rescue caught a soft game freeze');
       return;
     }
     if (fastBlackCrash || longBlackCrash) {
-      await executeAutoRescue('Auto-Rescue caught a black-screen crash');
+      await rescue('Auto-Rescue caught a black-screen crash');
       return;
     }
     if (!wd.wasStaticBeforeBlast && longVideoFrozen) {
-      await executeAutoRescue('Auto-Rescue caught a frozen game screen');
+      await rescue('Auto-Rescue caught a frozen game screen');
       return;
     }
   }
-}, 500);
+}
 
 // =========================================================================
 // HTTP ROUTER + WEBSOCKET UPGRADE
@@ -2563,8 +2557,10 @@ function sendBin(res, buf, contentType = 'application/octet-stream', status = 20
   res.end(buf);
 }
 
-function focusPCSXWindow() {
+async function focusPCSXWindow() {
   if (process.platform !== 'win32') return false;
+  const pair = await findStudioPair(emulatorConfig);
+  if (!pair) return false;
   try {
     const ps = `
 Add-Type @"
@@ -2575,8 +2571,8 @@ public static class WinBring {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
 }
 "@
-$p = Get-Process -Name "pcsx-redux.main" -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-if ($p) {
+$p = Get-Process -Id ${pair.window} -ErrorAction SilentlyContinue
+if ($p -and $p.ProcessName -eq 'pcsx-redux.main' -and $p.MainWindowHandle -ne 0) {
   [void][WinBring]::ShowWindow($p.MainWindowHandle, 9)
   [void][WinBring]::SetForegroundWindow($p.MainWindowHandle)
   Write-Output "OK"
@@ -2589,21 +2585,7 @@ if ($p) {
   }
 }
 
-function killExistingPCSX() {
-  if (process.platform === 'win32') {
-    for (const img of ['pcsx-redux.main', 'pcsx-redux.exe']) {
-      try { execFileSync('taskkill', ['/F', '/IM', img], { stdio: 'ignore' }); } catch {}
-    }
-  } else if (engine.emulatorProc && !engine.emulatorProc.killed) {
-    try { process.kill(engine.emulatorProc.pid); } catch {}
-  }
-  if (engine.luaSocket && !engine.luaSocket.destroyed) {
-    try { engine.luaSocket.destroy(); } catch {}
-    engine.luaSocket = null;
-  }
-}
-
-function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
+async function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
   if (!fs.existsSync(PCSX_EXE)) throw new Error(`PCSX-Redux not found at ${PCSX_EXE}`);
   const args = ['-webserver', '-webserver-port', String(PCSX_PORT), '-dofile', LUA_SCRIPT, '-run'];
   const chosenBios = bios !== undefined ? String(bios).trim() : engine.lastLaunchConfig.bios;
@@ -2631,10 +2613,18 @@ function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
   }
 
   // Check the replacement files before interrupting the current session.
-  if (chosenBios && chosenExe !== SCENE3D_EXE) saveConfig({ bios: chosenBios });
-  killExistingPCSX();
+  await releaseEmulatorPort(emulatorConfig, engine.emulatorProc);
+  engine.emulatorProc = null;
+  engine.luaSocket?.destroy();
+  engine.luaSocket = null;
+  engine.latestFrame = null;
+  engine._fpsCounter = engine.streamFps = 0;
+  engine.sessionId++;
+  cachedLiveRam = null;
+  engine.circuitVram.telemetry = { spuEnergy: 0, padEnergy: 0, motionEnergy: 0 };
+  engine.circuitVram.tick = 0;
   engine.lastLaunchConfig = { bios: chosenBios, iso: chosenIso, exe: chosenExe };
-  engine.launchedSession = true;
+  engine.launchedSession = false;
   rackController.clear();
   rackController.random.reset(0x1337BEEF);
   engine.userPaused = false;
@@ -2645,6 +2635,7 @@ function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
   engine.circuitVram.vramCables = [];
   engine.circuitVram.origBackups.clear();
   if (!opts.preserveDiskState) {
+    engine.lastVramSnapshot = null;
     engine.hasCheckpoint = false;
     engine.hasDiskCheckpoint = false;
     engine.hasDiskUndo = false;
@@ -2668,8 +2659,11 @@ function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
   engine.vramTargets = buildDynamicVramTargets(engine.activeProfile, null);
 
   const child = spawn(PCSX_EXE, args, { cwd: EMULATOR_DIR, detached: true, stdio: 'ignore', windowsHide: false });
+  await once(child, 'spawn');
   child.unref();
   engine.emulatorProc = child;
+  engine.launchedSession = true;
+  if (chosenBios && chosenExe !== SCENE3D_EXE) saveConfig({ bios: chosenBios });
   return { pid: child.pid, args };
 }
 
@@ -2681,11 +2675,12 @@ const rackController = createRackController({
 });
 const analyze = require('./analyze')({
   getRawRam, getRawVram, getCurrentGameIdentity, engine, readJsonStore, writeJsonStore, readJson, sendJson,
+  postVramRect, extractVramRect, sendBin, readBody, ensureCheckpoint,
 });
 
 // Serialize rack operations so quick taps and automation cannot interleave a
 // capture, replacement and undo. Keep status, video and unrelated reads live.
-const rackRoutes = /^\/api\/(?:rack(?:\/controls)?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|savestates\/load|emulator\/launch(?:-3d)?)$/;
+const rackRoutes = /^\/api\/(?:rack(?:\/controls)?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|lab\/vram|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|rebirth|warp\/jump|savestates\/load|emulator\/launch(?:-3d)?)$/;
 const trackEdits = /^\/api\/(?:circuit\/(?:(?:gpu|wave|spu|vram|cable)\/add|hw|mod\/(?:update|remove)|clear)|(?:tr1|doa|germs)\/loop|vram\/(?:glitch|ram-feed))$/;
 
 function beforeFaderGesture(before, body) {
@@ -2702,6 +2697,8 @@ function beforeFaderGesture(before, body) {
 }
 
 async function handleRackRequest(req, res, pathname, query) {
+  // Binary VRAM edits must not interleave with a launch or state restore.
+  if (pathname === '/api/lab/vram') return analyze(req, res, pathname, query);
   const body = req.method === 'POST' ? await readJson(req) : {};
   if (pathname === '/api/rack') {
     if (req.method === 'GET') return sendJson(res, { ok: true, ...await rackController.capture() });
@@ -2749,6 +2746,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
     if (pathname.startsWith('/api/studio/')) return await require('./studio-store').handle({ req, res, pathname, query, readJson, sendJson, root: ROOT_DIR });
 
     if (pathname === '/api/status' && req.method === 'GET') {
+      const session = engine.sessionId;
       let connected = false;
       let flow = null;
       let lua = null;
@@ -2758,7 +2756,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
           connected = true;
           flow = JSON.parse(flowRes.buffer.toString('utf8'));
           const luaRes = await pcsxLua('glitch_status', {}, 'GET');
-          if (luaRes.ok && luaRes.data && luaRes.data.ok) {
+          if (engine.sessionId === session && luaRes.ok && luaRes.data && luaRes.data.ok) {
             lua = luaRes.data;
             // An old emulator or save can still be displaying a synth. Keep
             // that information distinct from permission to write SYN2 controls.
@@ -2777,6 +2775,10 @@ async function handleRequest(req, res, pathname, query, sendJson) {
       } catch {
         connected = false;
       }
+      if (engine.sessionId !== session) {
+        connected = false;
+        flow = lua = null;
+      }
 
       return sendJson(res, {
         ok: true,
@@ -2785,6 +2787,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
         streamConnected: Boolean(engine.luaSocket && !engine.luaSocket.destroyed),
         scene3dBuilt: fs.existsSync(SCENE3D_EXE),
         synthSupported: 2,
+        sessionId: engine.sessionId,
         studioBuild: buildAtStartup,
         scene3d: connected && lua ? engine.scene3d : { active: false },
         discSerial: engine.discSerial,
@@ -2863,13 +2866,13 @@ async function handleRequest(req, res, pathname, query, sendJson) {
     }
 
     if (pathname === '/api/emulator/focus' && req.method === 'POST') {
-      const focused = focusPCSXWindow();
+      const focused = await focusPCSXWindow();
       return sendJson(res, { ok: focused, error: focused ? undefined : 'PCSX-Redux window not found — launch a game or 3D scene first.' }, focused ? 200 : 404);
     }
 
     if (pathname === '/api/emulator/launch' && req.method === 'POST') {
       const body = await readJson(req);
-      return sendJson(res, { ok: true, ...launchPCSX(body) });
+      return sendJson(res, { ok: true, ...await launchPCSX(body) });
     }
 
     if (pathname === '/api/emulator/launch-3d' && req.method === 'POST') {
@@ -2879,7 +2882,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
       const body = await readJson(req);
       return sendJson(res, {
         ok: true,
-        ...launchPCSX({
+        ...await launchPCSX({
           bios: body.bios !== undefined ? body.bios : (fs.existsSync(DEFAULT_BIOS) ? DEFAULT_BIOS : 'OPENBIOS'),
           exe: SCENE3D_EXE,
         }),

@@ -2,7 +2,23 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buffers, full, split, locate, project } = require('../public/vram-map');
+const { buffers, full, split, locate, project, unpack15 } = require('../public/vram-map');
+
+test('the monitor and inspector preserve all PS1 colors regardless of the mask bit', () => {
+  const words = Uint16Array.from({ length: 65536 }, (_, i) => i);
+  const expected = new Uint8ClampedArray(words.length * 4);
+  for (const word of words) {
+    expected[word * 4] = (word & 31) * 8;
+    expected[word * 4 + 1] = (word >> 5 & 31) * 8;
+    expected[word * 4 + 2] = (word >> 10 & 31) * 8;
+    expected[word * 4 + 3] = 255;
+  }
+  const storage = new Uint8ClampedArray(expected.length + 8);
+  const image = storage.subarray(4, -4);
+  unpack15(words, image);
+  assert.deepEqual(image, expected);
+  assert.equal(storage[3] + storage.at(-1), 0);
+});
 
 test('synth layout reads only the two real 320 × 240 VRAM pages', () => {
   assert.deepEqual(buffers.map(b => b.rect), [
