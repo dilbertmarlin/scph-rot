@@ -1,8 +1,8 @@
-# SCPH-ROT 2.0
+# SCPH-ROT 2.1
 
 Corrupt a running PlayStation game, dial in the effect and save the moment. SCPH-ROT connects a local Windows studio to PCSX-Redux. You can bend polygons, swap textures, scramble palettes, change sound and edit the PS1's memory while you play.
 
-**[Download for Windows](https://github.com/dilbertmarlin/scph-rot/releases/download/v2.0.0/scph-rot-v2.0.0-windows.zip)** · [Release notes](https://github.com/dilbertmarlin/scph-rot/releases/tag/v2.0.0) · [Quick start](#quick-start-on-windows) · [Screenshot walkthrough](#screenshot-walkthrough)
+**[Download for Windows](https://github.com/dilbertmarlin/scph-rot/releases/latest/download/scph-rot-windows.zip)** · [Release notes](https://github.com/dilbertmarlin/scph-rot/releases/latest) · [Quick start](#quick-start-on-windows) · [Screenshot walkthrough](#screenshot-walkthrough)
 
 [Game corruption](#corrupting-games) · [Memory tools](#inspect-and-edit-memory) · [Workspaces](#workspaces) · [Capture](#capture) · [Recovery and shortcuts](#recovery-and-shortcuts) · [PS1 Video Synth](#ps1-video-synth)
 
@@ -289,7 +289,7 @@ Node.js Host Server (server.js)
 
 See [Updating and backing up](#updating-and-backing-up) for saved data. Run `npm test` for the automated suite. For an isolated UI session without a BIOS or disc, run `node test-support/demo.js 17333`, open [the demo](http://127.0.0.1:17333) and press **Enter** in the terminal when finished. The demo simulates the emulator bridge with a synthetic video feed. The gameplay screenshots above come from PCSX-Redux.
 
-## Rebuilding the 3D PS1 Homebrew Scene (Optional)
+## Rebuilding the PS1 programs (optional)
 
 Both PS1 executables are included. To rebuild them, place **PSn00bSDK 0.24 (win32)** at `toolchain/PSn00bSDK-0.24-win32/` and run `.\homebrew\build.ps1`. Use `-Target synth` or `-Target scene3d` to build either program independently.
 
