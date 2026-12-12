@@ -207,9 +207,8 @@ window.LabStudio = (() => {
     lastStatus = data;
     if (!$('labIdentity')) return;
     const synth = VideoSynth.active();
-    const nativeSynth = Boolean((data.scene3d?.synth || data.scene3d?.legacySynth)?.mode);
-    const key = data.connected && !data.recovering && nativeSynth === synth
-      ? (synth ? 'scene3d:synth' : data.gameIdentity?.gameKey) : null;
+    const key = data.connected && !data.recovering && (data.gameIdentity?.gameKey === 'synth') === synth
+      ? data.gameIdentity?.gameKey : null;
     if (key !== gameKey || data.sessionId !== session) {
       if (edit?.dirty) draft = { gameKey, session, edit };
       gameKey = key;

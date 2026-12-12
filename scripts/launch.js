@@ -30,7 +30,7 @@ async function ensureStudio(port, build, startHost) {
   if (status?.ok !== true || typeof status.streamConnected !== 'boolean' || typeof status.scene3dBuilt !== 'boolean') {
     throw new Error(`Could not verify SCPH-ROT on port ${port}. Check for another application or an unresponsive studio, then run launch.bat again.`);
   }
-  if (status.synthSupported !== 2 || !build || status.studioBuild !== build) {
+  if (status.synthSupported !== 3 || !build || status.studioBuild !== build) {
     throw new Error([
       `A different version of SCPH-ROT is running on port ${port}.`,
       'Save your work and close PCSX-Redux. Press Ctrl+C in the old studio terminal,',

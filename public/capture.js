@@ -166,7 +166,7 @@ window.CaptureStudio = (() => {
   }
 
   function savePng() {
-    if (!hasFrame()) return report('Start a game or the 3D test scene first.', 'warn');
+    if (!hasFrame()) return report('Start a PS1 session first.', 'warn');
     source.toBlob((blob) => download(blob, 'screen', 'png'), 'image/png');
   }
 
@@ -207,7 +207,7 @@ window.CaptureStudio = (() => {
 
   function toggleRecording() {
     if (recording) return stopRecording();
-    if (!hasFrame()) return report('Start a game or the 3D test scene first.', 'warn');
+    if (!hasFrame()) return report('Start a PS1 session first.', 'warn');
     if (!videoAvailable()) return report('This browser does not support canvas recording.', 'warn');
     const rec = { canvas: document.createElement('canvas'), bytes: 0, parts: [], start: performance.now() };
     try {

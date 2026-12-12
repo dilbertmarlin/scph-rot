@@ -28,12 +28,12 @@
         <p><b>Performance</b> puts pads and macros on Live. Store two looks in A/B Mix and connect a controller in MIDI.</p>
         <p><b>Laboratory</b> scans for targets in Discover. Inspect RAM or VRAM and keep useful targets in Profile.</p>
         <p><b>Video Synth</b></p>
-        <p>Pick a pattern and drag on the PS1 screen to change hue and warp. Try Demo Beat or drop a song onto Audio input.</p>
+        <p>Video Synth is a separate PS1 program. Save your current session before launching it. Pick a pattern and drag on the PS1 screen to change hue and warp. Try Demo Beat or drop a song onto Audio input.</p>
         <p>While the synth runs, open Effects to corrupt the picture. Use Map Audio to send a frequency band to a picture control or glitch. Negative depth reverses the movement. Set Auto response to zero to see just your own routes.</p>
         <p>In Video Memory, the synth’s two buffers swap between display and drawing. Click either buffer or drag to select part of it for the Laboratory inspector.</p>
         <p><b>Recovery</b></p>
         <p>Click Save Checkpoint before experimenting. Undo reverses the last change. Reset to Clean restores the checkpoint.</p>
-        <p>Stop All ends the synth, audio input, active effects and timeline. Use Capture to finish a video recording.</p>
+        <p>Stop All stops audio input, effects and timeline playback. Video Synth keeps drawing the current pattern with its effects and audio routes cleared. Use Capture to finish a video recording.</p>
         <p><b>Keyboard shortcuts</b></p>
         <div id="keyReference"></div>
         <p>Change shortcut keys in Settings under Studio shortcuts.</p>
@@ -52,8 +52,11 @@
         <button class="window-key" id="btnCloseLauncher" aria-label="Close">×</button>
       </div>
       <div class="row-between">
-        <p class="sub">Choose your games folder to scan it and its subfolders for PS1 discs.</p>
-        <button class="btn" id="btnLaunch3D" title="Start the built-in 3D PS1 test scene"><i class="pix p1" aria-hidden="true"></i>3D Test Scene</button>
+        <p class="sub">Choose a games folder to scan for PS1 discs or start a built-in program.</p>
+        <div class="row-gap">
+          <button class="btn" id="btnLaunch3D" title="Start the built-in 3D PS1 test scene"><i class="pix p1" aria-hidden="true"></i>3D Test Scene</button>
+          <button class="btn" id="btnLaunchSynth" title="Start standalone PS1 Video Synth"><i class="pix p19" aria-hidden="true"></i>Video Synth</button>
+        </div>
       </div>
 
       <!-- GAMES FOLDER PICKER + SEARCH -->
@@ -490,7 +493,7 @@
 
     <div class="session-actions" role="group" aria-label="Session">
       <div class="action-group" id="sessionFiles">
-        <button id="btnOpenLauncher" aria-haspopup="dialog" title="Open a disc, BIOS or the built-in 3D test scene"><i class="pix p0" aria-hidden="true"></i>Load Game / BIOS</button>
+        <button id="btnOpenLauncher" aria-haspopup="dialog" title="Open a disc, BIOS, 3D Test Scene or Video Synth"><i class="pix p0" aria-hidden="true"></i>Load Game / BIOS</button>
         <button id="btnOpenSavestates" aria-haspopup="dialog" title="Save states and chapter bookmarks"><i class="pix p2" aria-hidden="true"></i>Save States<span class="undo-count hidden" id="savestateCountBadge">0</span></button>
         <button id="btnSaveCheckpoint" title="Save a clean checkpoint in memory and request a disk backup" hidden><i class="pix p7" aria-hidden="true"></i>Save Checkpoint</button>
         <button id="capOpen" aria-haspopup="dialog" aria-controls="captureDialog" title="Record video, save replays and configure capture"><i class="pix p12" aria-hidden="true"></i>Capture...</button>

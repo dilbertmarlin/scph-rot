@@ -13,7 +13,6 @@ const PAGE = 4096;
 const PROFILE_FILE = path.join(__dirname, 'user-profiles.json');
 const hex = n => n.toString(16).toUpperCase().padStart(6, '0');
 const inRange = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
-const synthActive = scene => scene?.active && (scene.synth || scene.legacySynth)?.mode > 0;
 const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width &&
   a.y < b.y + b.height && b.y < a.y + a.height;
 
@@ -62,9 +61,8 @@ function activityScan(a, b, c) {
 
 // A common SVECTOR layout has three signed 16-bit values and a padding word.
 // Require a varied run across at least two axes, then prioritize moving points.
-function geometryScan(a, b, c, scene) {
+function geometryScan(a, b, c, scene, synth) {
   const candidates = [];
-  const synth = synthActive(scene);
   if (scene?.active && !synth && inRange(scene.meshAddr, 0, RAM - 8) &&
       inRange(scene.meshBytes, 8, RAM - scene.meshAddr)) {
     candidates.push(ramCandidate('geometry', 'Live scene mesh', scene.meshAddr,
@@ -164,16 +162,15 @@ function textureScan(vram, gpu = {}, targets = []) {
   return best(candidates, 12);
 }
 
-function analyze({ samples, vram, gpu, targets, scene }) {
-  const synth = synthActive(scene);
+function analyze({ samples, vram, gpu, targets, scene, synth = false }) {
   if (samples.length !== 3 || samples.some(s => s.length < RAM) || (!synth && (!vram || vram.length < 1024 * 512 * 2))) {
     throw new Error('Incomplete emulator memory sample');
   }
   return {
     ...activityScan(...samples),
-    geometry: geometryScan(...samples, scene),
+    geometry: geometryScan(...samples, scene, synth),
     lighting: lightingScan(...samples),
-    // The cabin atlas remains resident but isn't used by the synthesizer.
+    // Synth feedback uses two known pages and has no texture atlas.
     texture: synth ? buffers.map(({ label, rect }) => ({
       kind: 'vram', category: 'texture', ...rect, name: label, evidence: 'Alternating display and drawing page',
     })) : textureScan(vram, gpu, targets),
@@ -235,15 +232,13 @@ function editProfile(profile, body) {
 function createLab({ getRawRam, getRawVram, getCurrentGameIdentity, engine, readJsonStore, writeJsonStore, readJson, sendJson,
   postVramRect, extractVramRect, sendBin, readBody, ensureCheckpoint }) {
   let scanning = false;
-  function identity() {
-    return synthActive(engine?.scene3d) ? { gameKey: 'scene3d:synth', gameTitle: 'Video Synth' } : getCurrentGameIdentity();
-  }
   return async function labRoute(req, res, pathname, query) {
     try {
-      const { gameKey, gameTitle } = identity();
+      const { gameKey, gameTitle } = getCurrentGameIdentity();
+      const synth = gameKey === 'synth';
       const session = engine?.sessionId;
       function verifyGame(key = gameKey) {
-        if (!key || key !== gameKey || gameKey !== identity().gameKey || session !== engine?.sessionId ||
+        if (!key || key !== gameKey || gameKey !== getCurrentGameIdentity().gameKey || session !== engine?.sessionId ||
             (query.has('session') && query.get('session') !== String(session))) {
           fail('The running session changed. Refresh the Laboratory.', 409);
         }
@@ -253,10 +248,13 @@ function createLab({ getRawRam, getRawVram, getCurrentGameIdentity, engine, read
         verifyGame((body ? body.gameKey : query.get('gameKey')) || '');
         const list = readJsonStore(PROFILE_FILE, []);
         if (!Array.isArray(list)) throw new Error('Unrecognized user profile file');
-        let profile = list.find(p => p.gameKey === gameKey) || { gameKey, name: gameTitle.slice(0, 64), regions: [] };
+        // Keep regions saved by the combined executable. Migrate on first edit.
+        const previous = list.find(p => p.gameKey === gameKey) ||
+          (synth && list.find(p => p.gameKey === 'scene3d:synth'));
+        let profile = previous ? { ...previous, gameKey } : { gameKey, name: gameTitle.slice(0, 64), regions: [] };
         if (body) {
           profile = editProfile(profile, body);
-          writeJsonStore(PROFILE_FILE, [profile, ...list.filter(p => p.gameKey !== gameKey)]);
+          writeJsonStore(PROFILE_FILE, [profile, ...list.filter(p => p !== previous)]);
         }
         return sendJson(res, { ok: true, profile });
       }
@@ -314,11 +312,11 @@ function createLab({ getRawRam, getRawVram, getCurrentGameIdentity, engine, read
           samples.push(await getRawRam());
           await delay(150);
           verifyGame();
-          const [last, vram] = await Promise.all([getRawRam(), synthActive(engine.scene3d) ? null : getRawVram()]);
+          const [last, vram] = await Promise.all([getRawRam(), synth ? null : getRawVram()]);
           samples.push(last);
           verifyGame();
           const result = await scanWorker({ samples, vram, gpu: engine.gpuInfo || {},
-            targets: engine.vramTargets || [], scene: engine.scene3d });
+            targets: engine.vramTargets || [], scene: engine.scene3d, synth });
           verifyGame();
           return sendJson(res, { ok: true, gameKey, ...result });
         } finally { scanning = false; }

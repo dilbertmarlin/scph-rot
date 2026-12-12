@@ -181,7 +181,7 @@ For longer takes press **V** to start and stop live video. The browser chooses a
 | What happened | First thing to try |
 | --- | --- |
 | The last effect went too far | **Undo (U)** reverses a rack edit, grouped preset or one-shot texture effect. In the VRAM editor use **Undo write** for the last direct write. |
-| A loop is still corrupting the game | **Stop All (K)** ends active effects, timeline, synth and external audio. It clears rack undo history and can leave previously written bytes in memory. A recording using the stopped audio source finishes automatically. |
+| A loop is still corrupting the game | **Stop All (K)** ends active effects, timeline playback and external audio. It clears rack undo history and can leave previously written bytes in memory. Video Synth keeps drawing the current pattern. A recording using the stopped audio source finishes automatically. |
 | The game just went wrong | **Rewind 3s** tries a recent game state. Use **Reset to Clean (R)** for the checkpoint or load a named save for a specific location. |
 | The emulator froze or crashed | Give Auto-Rescue time to respond if enabled. If recovery fails, reopen the game and load a known good bookmark. Keep normal game saves backed up. |
 
@@ -205,11 +205,11 @@ Choose **3D Test Scene**. Drag the monitor to look around. Turn **Stack** off to
 
 ## PS1 Video Synth
 
-Choose **Video Synth** on the title screen, then **Demo Beat** for a 128 BPM pulse. From the cabin, open **Synth** and click any pattern to play it immediately. Save your progress first if you're playing a disc game, since starting the built-in scene replaces that session.
+Choose **Video Synth** on the title screen, then **Demo Beat** for a 128 BPM pulse. If another program is running, save your progress and choose **Load Game / BIOS → Video Synth**. Confirm to replace the current PS1 session. Once the synth starts, click any of the six patterns to switch instantly.
 
-[![Crystal Grove with the six synth patterns, Demo Beat and live spectrum](docs/screenshots/synth.jpg)](docs/screenshots/synth.jpg)
+[![Crystal Grove with the six synth patterns and live Demo Beat levels](docs/screenshots/synth.jpg)](docs/screenshots/synth.jpg)
 
-The included `homebrew/scene3d.exe` draws the geometry, shading, feedback and corruption on the emulated PS1 GPU. These are 320 × 240 frames from PCSX-Redux.
+Video Synth boots its own PS1 program, `homebrew/synth.exe`. It draws the geometry, shading, feedback and corruption on the emulated PS1 GPU at 320 × 240. It has its own profile, bookmarks and recovery saves. The cabin executable and textures stay unloaded.
 
 | Julia Bloom | Crystal Grove | Hypercube |
 | :---: | :---: | :---: |
@@ -232,15 +232,17 @@ Press **B** or choose **Corrupt Synth** to try a random combination. Open **Effe
 3. Use **+ Add route** to create up to eight connections. Each can drive any of the six glitches or speed, warp, symmetry, hue or trails. Multiple bands can drive one control. Negative depth pulls a control down as the band gets louder.
 4. Adjust center frequency, width and threshold for each band below the spectrum. Set **Synth → Auto response** to zero to isolate your custom routes.
 
-**Undo** reverses the last edit. **Reset sliders** zeros the six glitch controls. **Clear FX** also removes routes to those controls, keeping motion routes and the current pattern. **Back to Cabin** keeps the audio available in Patchbay. **Stop All** exits the synth and stops its audio and effects.
+**Undo** reverses the last edit. **Reset sliders** zeros the six glitch controls. **Clear FX** also removes routes to those controls, keeping motion routes and the current pattern. **Stop All** stops the audio and clears all effects and routes while the current pattern keeps running. **Reset to Clean** restores the checkpoint if available and clears corruption and routes. To switch programs, save your work and choose **Load Game / BIOS → 3D Test Scene** or open a disc.
 
 Save a **Scene** to keep the pattern, controls and routing. Press **T** to record and finish a control sequence. For video with sound, start a song or demo beat, select **Capture → Include Circuit Lab song or demo beat**, then press **V** to start and stop recording. Microphone input drives the visuals but is excluded from recordings.
 
 ### Inspect synth video memory
 
-[![Ribbon Orbit in the two PS1 frame buffers alongside the synth corruption controls](docs/screenshots/synth-memory.jpg)](docs/screenshots/synth-memory.jpg)
+| Synth buffers | Full VRAM |
+| --- | --- |
+| [![Ribbon Orbit in the two PS1 frame buffers alongside the synth corruption controls](docs/screenshots/synth-memory.jpg)](docs/screenshots/synth-memory.jpg) | [![The same two pages in physical memory with the remaining VRAM empty](docs/screenshots/synth-full-vram.jpg)](docs/screenshots/synth-full-vram.jpg) |
 
-Choose **Video Memory → Synth buffers** to see both 320 × 240 pages side by side. The PS1 draws into one page while displaying the other, then swaps them. Click a buffer or drag a rectangle to select it for **Laboratory → VRAM**. The coordinates refer to physical memory in both layouts. **Full VRAM** shows all 1024 × 512 words, including any unused textures left over from the cabin. **Back to Cabin** restores the cabin map and target.
+Choose **Video Memory → Synth buffers** to see both 320 × 240 pages side by side. The PS1 draws into one page while displaying the other, then swaps them. Click a buffer or drag a rectangle to select it for **Laboratory → VRAM**. The coordinates refer to physical memory in both layouts. **Full VRAM** shows all 1024 × 512 words. The synth clears VRAM on startup and uses only Buffer A at (0, 0) and Buffer B at (0, 240).
 
 ### Perform with the synth
 
@@ -255,7 +257,9 @@ Choose **Video Memory → Synth buffers** to see both 320 × 240 pages side by s
 
 1. Save your work, close PCSX-Redux and stop the old host with **Ctrl+C** in its terminal. Closing the browser leaves the host running.
 2. Keep your old installation as a backup. Extract the new ZIP into a fresh, writable folder. To bring over local data, copy the folders and files below if present. Leave the new program files in place.
-3. Run **`launch.bat`** from the new folder. The launcher checks the host version. If a PS1 save state restores an older synth executable, save your progress and choose **Restart Video Synth…**.
+3. Run **`launch.bat`** from the new folder. The launcher checks the host version. Older save states can restore the combined cabin and synth program. Its synth controls are read-only. Choose **Restart Video Synth…** to start the standalone program.
+
+Older synth-only timelines can play in Video Synth. Takes that switch between programs, edit the cabin’s memory, or use the retired Wave Terrain pattern stop with a warning before playback. To view an older combined scene, open its bookmark in **Save States**.
 
 | Location | Data |
 | --- | --- |
@@ -268,7 +272,7 @@ Choose **Video Memory → Synth buffers** to see both 320 × 240 pages side by s
 
 - **PS1 graphics.** Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.
 - **Memory and audio.** Edit selected regions, route oscillators and frequency bands, or bend the 24 voices of the PS1 sound processor. Use the [game examples](#corrupting-games) to try these tools individually.
-- **Built-in PS1 software.** The cabin and six synth patterns run in `homebrew/scene3d.exe` on the emulated PS1. The host uses Node.js built-ins and the browser uses plain HTML, CSS and JavaScript.
+- **Built-in PS1 software.** PCSX-Redux runs the cabin in `homebrew/scene3d.exe` and Video Synth in `homebrew/synth.exe`. The host uses Node.js built-ins and the browser uses plain HTML, CSS and JavaScript.
 
 ## Architecture
 
@@ -287,7 +291,7 @@ See [Updating and backing up](#updating-and-backing-up) for saved data. Run `npm
 
 ## Rebuilding the 3D PS1 Homebrew Scene (Optional)
 
-A prebuilt `homebrew/scene3d.exe` is included. To rebuild it from `homebrew/src/main.c`, place **PSn00bSDK 0.24 (win32)** at `toolchain/PSn00bSDK-0.24-win32/` and run `.\homebrew\build.ps1`.
+Both PS1 executables are included. To rebuild them, place **PSn00bSDK 0.24 (win32)** at `toolchain/PSn00bSDK-0.24-win32/` and run `.\homebrew\build.ps1`. Use `-Target synth` or `-Target scene3d` to build either program independently.
 
 ## Project Layout
 
@@ -302,7 +306,7 @@ A prebuilt `homebrew/scene3d.exe` is included. To rebuild it from `homebrew/src/
 | `profiles.js` | Hardware-verified PS1 game profiles, exact VRAM zones & stackable presets |
 | `lua/glitch_bridge.lua` | 60 FPS PCSX-Redux Lua engine (GPU OT hooks, RAM/VRAM/SPU bending, 3D engines, undo/rewind) |
 | `public/` | Studio, Performance, Laboratory, automation and capture UI plus the replay worker |
-| `homebrew/` | Native PS1 MIPS R3000A 3D test scene (`src/main.c`, textures, `build.ps1`, prebuilt `scene3d.exe`) |
+| `homebrew/` | Native PS1 programs for the cabin (`src/main.c`) and Video Synth (`src/synth.c`), shared GPU setup, build script and prebuilt executables |
 | `launch.bat` | One-click Windows launcher (auto-installs PCSX-Redux on first run & opens the studio) |
 | `scripts/setup-emulator.ps1` | Fetches the latest official PCSX-Redux Win64 build into `emulator/` |
 | `scripts/Picker.cs` | Native Win32 folder & BIOS file picker source |

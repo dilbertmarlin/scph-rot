@@ -35,6 +35,12 @@ const EMULATOR_DIR = path.join(ROOT_DIR, 'emulator');
 const PCSX_EXE = path.join(EMULATOR_DIR, 'pcsx-redux.exe');
 const emulatorConfig = { exe: PCSX_EXE, lua: LUA_SCRIPT, port: PCSX_PORT };
 const SCENE3D_EXE = path.join(ROOT_DIR, 'homebrew', 'scene3d.exe');
+const SYNTH_EXE = path.join(ROOT_DIR, 'homebrew', 'synth.exe');
+function builtinExe(id) {
+  if (id === 'synth') return SYNTH_EXE;
+  if (id === 'scene3d') return SCENE3D_EXE;
+  return '';
+}
 const DUMPS_DIR = path.join(ROOT_DIR, 'dumps');
 const SAVESTATES_DIR = path.join(ROOT_DIR, 'savestates');
 const SAVESTATES_CATALOG = path.join(SAVESTATES_DIR, 'catalog.json');
@@ -212,18 +218,6 @@ const VRAM_W = 1024;
 const VRAM_H = 512;
 const VRAM_BYTES = VRAM_W * VRAM_H * 2;
 
-// Known 15-bit VRAM regions for our native 3D scene (homebrew/scene3d.exe)
-const SCENE3D_REGIONS = {
-  screen:     { x: 0,   y: 0, width: 320, height: 240 },
-  ground:     { x: 320, y: 0, width: 128, height: 128 },
-  house:      { x: 448, y: 0, width: 128, height: 128 },
-  trees:      { x: 576, y: 0, width: 128, height: 128 },
-  mountain:   { x: 704, y: 0, width: 256, height: 128 },
-  textures:   { x: 320, y: 0, width: 640, height: 128 },
-  palettes:   { x: 0,   y: 480, width: 1024, height: 32 },
-  everything: { x: 0,   y: 0, width: 1024, height: 512 },
-};
-
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -281,6 +275,7 @@ const engine = {
   _fpsCounter: 0,
   wsClients: new Set(),
   scene3d: { active: false },
+  synth: null,
   discSerial: '',
   gpuInfo: null,
   lastGpuAnalyzeAt: 0,
@@ -375,7 +370,9 @@ function sendControlToLua(line) {
   return false;
 }
 
-const synthBridge = createSynthBridge({ sendControlToLua, pcsxLua, stopAllEffects, resetToClean });
+const synthBridge = createSynthBridge({
+  sendControlToLua, pcsxLua, stopAllEffects, resetToClean, isActive: () => !!engine.synth,
+});
 
 function attachWsClient(socket) {
   socket.setNoDelay(true);
@@ -626,10 +623,16 @@ async function postRamSlice(offset, buf) {
 // =========================================================================
 // 4-LAYER CRASH PROTECTION: DISK SAVESTATES, UNDO, REWIND & AUTO-REBIRTH
 // =========================================================================
+// Programs without a disc serial share Redux's numbered slots. Loading a
+// cabin checkpoint would replace the synth program itself, including RAM.
+function diskSlot(slot) {
+  return engine.activeProfile.id === 'synth' ? 'name=scphrot_synth_' + encodeURIComponent(slot) : 'slot=' + slot;
+}
+
 async function saveDiskState(slot = 0) {
   try {
     // PCSX-Redux WebServer /api/v1/state/save uses HTTP GET
-    const r = await pcsxHttp(`/api/v1/state/save?slot=${slot}`, 'GET', null, 3000);
+    const r = await pcsxHttp(`/api/v1/state/save?${diskSlot(slot)}`, 'GET', null, 3000);
     if (r.ok) {
       if (slot === 0) engine.hasDiskCheckpoint = true;
       if (slot === 1) {
@@ -644,7 +647,8 @@ async function saveDiskState(slot = 0) {
 
 async function loadDiskState(slot = 0) {
   try {
-    const r = await pcsxHttp(`/api/v1/state/load?slot=${slot}`, 'GET', null, 3500);
+    if (engine.activeProfile.id === 'synth' && !(slot === 1 ? engine.hasDiskUndo : engine.hasDiskCheckpoint)) return false;
+    const r = await pcsxHttp(`/api/v1/state/load?${diskSlot(slot)}`, 'GET', null, 3500);
     if (r.ok) {
       await pcsxHttp('/api/v1/execution-flow?function=resume', 'POST', null, 1500).catch(() => {});
       return true;
@@ -691,9 +695,22 @@ async function stopAllEffects() {
   await pcsxLua('circuit_clear', { restore: 1 }).catch(() => {});
 }
 
+async function readExecutionFlow(timeoutMs) {
+  const stream = engine.luaSocket;
+  try {
+    return await pcsxHttp('/api/v1/execution-flow', 'GET', null, timeoutMs);
+  } catch (err) {
+    // During a normal shutdown Redux closes HTTP first and can wait for
+    // its Lua video socket to disconnect before exiting. Leave slow reads
+    // and any newer emulator connection alone.
+    if (err.code === 'ECONNREFUSED' && stream && stream === engine.luaSocket) stream.destroy();
+    throw err;
+  }
+}
+
 async function isPcsxResponsive(timeoutMs = 700) {
   try {
-    const r = await pcsxHttp('/api/v1/execution-flow', 'GET', null, timeoutMs);
+    const r = await readExecutionFlow(timeoutMs);
     return r.ok;
   } catch {
     return false;
@@ -704,7 +721,7 @@ async function waitForPcsxOnline(maxMs = 10000) {
   const deadline = Date.now() + maxMs;
   while (Date.now() < deadline) {
     try {
-      const r = await pcsxHttp('/api/v1/execution-flow', 'GET', null, 500);
+      const r = await readExecutionFlow(500);
       if (r.ok) {
         const lua = await pcsxLua('glitch_status', {}, 'GET');
         if (lua.ok && lua.data && lua.data.ok) return true;
@@ -1008,8 +1025,9 @@ function saveSavestateCatalog(list) {
 }
 
 function getCurrentGameIdentity() {
-  if (engine.scene3d && engine.scene3d.active) {
-    return { gameKey: 'scene3d', gameTitle: 'Built-in 3D PS1 Scene' };
+  const profile = engine.activeProfile;
+  if (builtinExe(profile.id)) {
+    return { gameKey: profile.id, gameTitle: profile.name };
   }
   const isoPath = engine.lastLaunchConfig.iso || '';
   const isoTitle = isoPath ? path.basename(isoPath).replace(/\.[^.]+$/, '') : '';
@@ -1106,7 +1124,7 @@ function getTargetSstatePath(stateName, gameKey, preferredSerialDir) {
   fs.mkdirSync(root, { recursive: true });
   const filename = `${path.basename(String(stateName || ''))}.sstate`;
   const rawDir = preferredSerialDir || normalizeSerialDir(gameKey);
-  if (!rawDir || rawDir.toLowerCase() === 'scene3d' || rawDir.toLowerCase() === 'ps1bios') {
+  if (!rawDir || builtinExe(rawDir.toLowerCase()) || rawDir.toLowerCase() === 'ps1bios') {
     return path.join(root, filename);
   }
   // Reuse existing directory casing on disk if present (e.g., slus00152 vs SLUS00152)
@@ -1123,6 +1141,7 @@ function getTargetSstatePath(stateName, gameKey, preferredSerialDir) {
 }
 
 function matchLocalIsoForEntry(entry) {
+  if (builtinExe(entry.profileId)) return '';
   // 1. If the currently running game matches by serial or profileId, use its ISO directly!
   const curId = getCurrentGameIdentity();
   const curProfileId = engine.activeProfile ? engine.activeProfile.id : '';
@@ -1136,7 +1155,7 @@ function matchLocalIsoForEntry(entry) {
   if (!cfg.gamesDir || !fs.existsSync(cfg.gamesDir)) return '';
   const games = scanGamesFolder(cfg.gamesDir);
   const wantProf = entry.profileId || '';
-  if (wantProf && wantProf !== 'generic' && wantProf !== 'scene3d') {
+  if (wantProf && wantProf !== 'generic') {
     for (const g of games) {
       const p = resolveProfile({ scene3dActive: false, discSerial: '', isoPath: g.path });
       if (p && p.id === wantProf) return g.path;
@@ -1158,9 +1177,12 @@ async function loadNamedSavestate(id) {
   const responsive = await isPcsxResponsive(700);
   const curId = getCurrentGameIdentity();
   const curProf = engine.activeProfile ? engine.activeProfile.id : '';
+  // Portable packs omit machine paths and a local installation may have moved.
+  const program = builtinExe(entry.profileId);
+  const targetExe = program || entry.exe || '';
   const entryHasIso = Boolean(entry.iso && fs.existsSync(entry.iso));
   const sameExactPath = (engine.lastLaunchConfig.iso || '') === (entry.iso || '')
-    && (engine.lastLaunchConfig.exe || '') === (entry.exe || '');
+    && (engine.lastLaunchConfig.exe || '') === targetExe;
   const sameGameById = Boolean(
     (!entryHasIso || !entry.iso)
     && (
@@ -1168,21 +1190,22 @@ async function loadNamedSavestate(id) {
       || (entry.profileId && entry.profileId !== 'generic' && entry.profileId === curProf)
     )
   );
-  const sameGame = responsive && (sameExactPath || sameGameById);
+  const sameGame = responsive && (program ? entry.profileId === curProf : sameExactPath || sameGameById);
 
   let relaunched = false;
   if (!sameGame) {
-    let targetIso = entryHasIso ? entry.iso : matchLocalIsoForEntry(entry);
-    if (!targetIso && !entry.exe) {
+    const targetIso = program ? '' : entryHasIso ? entry.iso : matchLocalIsoForEntry(entry);
+    if (!targetIso && !targetExe) {
       throw new Error(`Please load your copy of "${entry.gameTitle || entry.gameKey}" first (or set your PS1 Games Folder in Load Game / BIOS) so this portable save state can load onto it.`);
     }
-    if (entry.exe && !fs.existsSync(entry.exe)) throw new Error(`PS-EXE missing: ${entry.exe}`);
     // Remember auto-matched local disc path for future clicks
     if (targetIso && targetIso !== entry.iso) {
       entry.iso = targetIso;
       saveSavestateCatalog(catalog);
     }
-    await launchPCSX({ bios: (entry.bios && fs.existsSync(entry.bios)) ? entry.bios : (loadConfig().bios || engine.lastLaunchConfig.bios), iso: targetIso, exe: entry.exe });
+    const bios = entry.bios && fs.existsSync(entry.bios) ? entry.bios :
+      program ? 'OPENBIOS' : loadConfig().bios || engine.lastLaunchConfig.bios;
+    await launchPCSX({ bios, iso: targetIso, exe: targetExe });
     const online = await waitForPcsxOnline(10000);
     if (!online) throw new Error('PCSX-Redux did not boot in time to load this save state');
     await new Promise((r) => setTimeout(r, 450));
@@ -1203,8 +1226,10 @@ async function loadNamedSavestate(id) {
 
   // Refresh Clean Checkpoint Slot 0 + GPU/Profile detection for this exact spot!
   await new Promise((r) => setTimeout(r, 150));
-  await saveFullCheckpoint(0).catch(() => {});
+  const status = await pcsxLua('glitch_status', {}, 'GET');
+  if (status.ok && status.data.ok) updateNativeStatus(status.data);
   await refreshGameProfileAndVram(true).catch(() => {});
+  await saveFullCheckpoint(0).catch(() => {});
   return { ok: true, entry, relaunched };
 }
 
@@ -1324,7 +1349,7 @@ function importSavestatePack(rawBuf) {
       gameTitle: String(item.gameTitle || item.gameKey || 'Imported PS1 Game'),
       profileId: String(item.profileId || 'generic'),
       iso: matchedIso,
-      exe: '',
+      exe: builtinExe(item.profileId),
       bios: '',
       hasThumb,
       imported: true,
@@ -1783,10 +1808,28 @@ function deleteGameOrgan(id) {
 // HARDWARE-ACCURATE GPU PACKET AUTO-DETECTION & GAME PROFILE SYNC
 // =========================================================================
 let pendingAnalysis = null;
+function updateNativeStatus(lua) {
+  const native = synthBridge.readStatus(lua);
+  Object.assign(lua, native);
+  Object.assign(engine, native);
+}
+
 async function refreshGameProfileAndVram(force = false) {
   const session = engine.sessionId;
   const now = Date.now();
   const current = () => ({ profile: engine.activeProfile, vramTargets: engine.vramTargets, gpuInfo: engine.gpuInfo });
+  // The synth owns two fixed pages. Avoid a texture scan and retain its
+  // identity while OpenBIOS is still booting, before SYN3 is published.
+  if (engine.synth || engine.scene3d.legacySynth ||
+      (!engine.scene3d.active && engine.lastLaunchConfig.exe === SYNTH_EXE)) {
+    if (engine.activeProfile.id !== 'synth') {
+      engine.activeProfile = PROFILES.synth;
+      engine.vramTargets = buildDynamicVramTargets(PROFILES.synth, null);
+    }
+    engine.gpuInfo = null;
+    engine.discSerial = '';
+    return current();
+  }
   const sameScene = Boolean(engine.scene3d?.active) === (engine.activeProfile.id === 'scene3d');
   if (!force && sameScene && engine.gpuInfo && (now - engine.lastGpuAnalyzeAt) < 4000) {
     return current();
@@ -1850,7 +1893,7 @@ async function detectSmartVramRegions() {
     profile: getProfilePayload(),
     vramTargets,
     gpuInfo,
-    hasActiveTextures: Boolean(gpuInfo && gpuInfo.textures) || profile.id !== 'generic',
+    hasActiveTextures: profile.id !== 'synth' && (Boolean(gpuInfo && gpuInfo.textures) || profile.id !== 'generic'),
     scene3d: profile.id === 'scene3d',
   };
 }
@@ -2113,6 +2156,7 @@ async function refreshCircuitVramMirrorFromLua() {
 
 function getScreenFbRects() {
   const targets = engine.vramTargets || [];
+  if (engine.activeProfile.id === 'synth') return targets.filter(t => t.id.startsWith('buffer')).map(t => t.rect);
   const screen = targets.find((t) => t.id === 'screen');
   if (screen) {
     const r = screen.rect || screen;
@@ -2429,13 +2473,13 @@ async function probeEmulator() {
   const stale = () => session !== engine.sessionId || blast !== wd.lastBlastAt || !engine.autoRescue || engine.recovering;
   const rescue = reason => rackController.serial(() => {
     if (stale()) return;
-    if (!reason) return rebirthEmulator(1, 'PCSX-Redux crashed or hung');
+    if (!reason) return engine.launchedSession && rebirthEmulator(1, 'PCSX-Redux crashed or hung');
     if (wd.ramTouched && !engine.userPaused) return executeAutoRescue(reason);
   });
 
   let flow = null;
   try {
-    const flowRes = await pcsxHttp('/api/v1/execution-flow', 'GET', null, 600);
+    const flowRes = await readExecutionFlow(600);
     if (stale()) return;
     if (!flowRes.ok) throw new Error('HTTP ' + flowRes.status);
     flow = JSON.parse(flowRes.buffer.toString('utf8'));
@@ -2648,11 +2692,13 @@ async function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
   engine.watchdog.staticVideoFrames = 0;
   engine.watchdog.solidScreenFrames = 0;
   engine.scene3d = { active: false };
+  engine.synth = null;
   engine.discSerial = '';
   engine.gpuInfo = null;
   engine.lastGpuAnalyzeAt = 0;
   engine.activeProfile = resolveProfile({
     scene3dActive: chosenExe === SCENE3D_EXE,
+    synthActive: chosenExe === SYNTH_EXE,
     discSerial: '',
     isoPath: chosenIso,
   });
@@ -2663,7 +2709,15 @@ async function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
   child.unref();
   engine.emulatorProc = child;
   engine.launchedSession = true;
-  if (chosenBios && chosenExe !== SCENE3D_EXE) saveConfig({ bios: chosenBios });
+  // Redux exits successfully when its window is closed. A saved checkpoint
+  // must not cause Auto-Rescue to reopen a program the user just closed.
+  child.once('exit', code => {
+    if (code === 0 && engine.emulatorProc === child) {
+      engine.launchedSession = false;
+      engine.watchdog.ramTouched = false;
+    }
+  });
+  if (chosenBios && !builtinExe(engine.activeProfile.id)) saveConfig({ bios: chosenBios });
   return { pid: child.pid, args };
 }
 
@@ -2680,7 +2734,7 @@ const analyze = require('./analyze')({
 
 // Serialize rack operations so quick taps and automation cannot interleave a
 // capture, replacement and undo. Keep status, video and unrelated reads live.
-const rackRoutes = /^\/api\/(?:rack(?:\/controls)?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|lab\/vram|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|rebirth|warp\/jump|savestates\/load|emulator\/launch(?:-3d)?)$/;
+const rackRoutes = /^\/api\/(?:rack(?:\/controls)?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|lab\/vram|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|rebirth|warp\/jump|savestates\/load|emulator\/launch(?:-3d|-synth)?)$/;
 const trackEdits = /^\/api\/(?:circuit\/(?:(?:gpu|wave|spu|vram|cable)\/add|hw|mod\/(?:update|remove)|clear)|(?:tr1|doa|germs)\/loop|vram\/(?:glitch|ram-feed))$/;
 
 function beforeFaderGesture(before, body) {
@@ -2751,22 +2805,15 @@ async function handleRequest(req, res, pathname, query, sendJson) {
       let flow = null;
       let lua = null;
       try {
-        const flowRes = await pcsxHttp('/api/v1/execution-flow', 'GET', null, 700);
+        const flowRes = await readExecutionFlow(700);
         if (flowRes.ok) {
           connected = true;
           flow = JSON.parse(flowRes.buffer.toString('utf8'));
           const luaRes = await pcsxLua('glitch_status', {}, 'GET');
           if (engine.sessionId === session && luaRes.ok && luaRes.data && luaRes.data.ok) {
             lua = luaRes.data;
-            // An old emulator or save can still be displaying a synth. Keep
-            // that information distinct from permission to write SYN2 controls.
-            const scene = lua.scene3d;
-            if (scene?.synth && !synthBridge.supported(scene.synth)) {
-              if (synthBridge.legacy(scene.synth)) scene.legacySynth = scene.synth;
-              delete scene.synth;
-            }
+            updateNativeStatus(lua);
             if (lua.anchors && lua.anchors[0]) engine.hasCheckpoint = true;
-            engine.scene3d = lua.scene3d || { active: false };
             engine.watchdog.lastLuaStaticRam = lua.staticRamFrames || 0;
             if (lua.rawPC) engine.watchdog.lastRawPC = lua.rawPC;
             await refreshGameProfileAndVram(false);
@@ -2786,7 +2833,9 @@ async function handleRequest(req, res, pathname, query, sendJson) {
         streamFps: engine.streamFps,
         streamConnected: Boolean(engine.luaSocket && !engine.luaSocket.destroyed),
         scene3dBuilt: fs.existsSync(SCENE3D_EXE),
-        synthSupported: 2,
+        synthBuilt: fs.existsSync(SYNTH_EXE),
+        synthSupported: 3,
+        synth: connected && lua ? engine.synth : null,
         sessionId: engine.sessionId,
         studioBuild: buildAtStartup,
         scene3d: connected && lua ? engine.scene3d : { active: false },
@@ -2867,7 +2916,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
 
     if (pathname === '/api/emulator/focus' && req.method === 'POST') {
       const focused = await focusPCSXWindow();
-      return sendJson(res, { ok: focused, error: focused ? undefined : 'PCSX-Redux window not found — launch a game or 3D scene first.' }, focused ? 200 : 404);
+      return sendJson(res, { ok: focused, error: focused ? undefined : 'Start a PS1 session first.' }, focused ? 200 : 404);
     }
 
     if (pathname === '/api/emulator/launch' && req.method === 'POST') {
@@ -2875,16 +2924,17 @@ async function handleRequest(req, res, pathname, query, sendJson) {
       return sendJson(res, { ok: true, ...await launchPCSX(body) });
     }
 
-    if (pathname === '/api/emulator/launch-3d' && req.method === 'POST') {
-      if (!fs.existsSync(SCENE3D_EXE)) {
-        return sendJson(res, { ok: false, error: '3D PS1 scene (homebrew/scene3d.exe) not built yet' }, 404);
+    if (['/api/emulator/launch-3d', '/api/emulator/launch-synth'].includes(pathname) && req.method === 'POST') {
+      const exe = pathname.endsWith('-synth') ? SYNTH_EXE : SCENE3D_EXE;
+      if (!fs.existsSync(exe)) {
+        return sendJson(res, { ok: false, error: 'Missing PS1 program homebrew/' + path.basename(exe) }, 404);
       }
       const body = await readJson(req);
       return sendJson(res, {
         ok: true,
         ...await launchPCSX({
           bios: body.bios !== undefined ? body.bios : (fs.existsSync(DEFAULT_BIOS) ? DEFAULT_BIOS : 'OPENBIOS'),
-          exe: SCENE3D_EXE,
+          exe,
         }),
       });
     }
@@ -2895,7 +2945,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
       return sendJson(res, r.data, r.ok ? 200 : r.status);
     }
 
-    if (pathname === '/api/scene3d/synth' && req.method === 'POST') {
+    if (pathname === '/api/synth' && req.method === 'POST') {
       const r = await synthBridge.set(await readJson(req));
       return sendJson(res, r.data, r.status);
     }

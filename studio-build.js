@@ -11,7 +11,7 @@ const hostModules = ['studio-build.js', 'server.js', 'synth-bridge.js', 'profile
 
 function studioBuild() {
   const hash = crypto.createHash('sha256');
-  for (const file of [...hostModules, 'public/vram-map.js', 'lua/glitch_bridge.lua', 'homebrew/scene3d.exe']) {
+  for (const file of [...hostModules, 'public/vram-map.js', 'lua/glitch_bridge.lua', 'homebrew/scene3d.exe', 'homebrew/synth.exe']) {
     const full = path.join(__dirname, file);
     hash.update(file);
     if (fs.existsSync(full)) hash.update(fs.readFileSync(full));

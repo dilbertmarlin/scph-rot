@@ -17,9 +17,9 @@ dumps/
 savestates/
 organs/
 
-# Intermediate / Windows build artifacts (keep prebuilt PS1 binary homebrew/scene3d.exe)
-homebrew/scene3d.o
-homebrew/scene3d.elf
+# Intermediate / Windows build artifacts (keep both prebuilt PS1 executables)
+homebrew/*.o
+homebrew/*.elf
 scripts/Picker.exe
 
 # Node & OS clutter

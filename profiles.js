@@ -4,6 +4,8 @@
  * self-explaining presets when a supported PS1 game is running.
  */
 
+const { buffers } = require('./public/vram-map');
+
 const PROFILES = {
   tomb_raider_1: {
     id: 'tomb_raider_1',
@@ -529,6 +531,20 @@ const PROFILES = {
     ],
   },
 
+  synth: {
+    id: 'synth',
+    name: 'Video Synth',
+    badge: 'PS1 Video Synth',
+    serials: [],
+    defaultTarget: 'bufferA',
+    vramTargets: [
+      ...buffers.map(page => ({ ...page, desc: '320×240 PS1 display and feedback page' })),
+      { id: 'everything', label: 'Full VRAM', desc: 'Entire 1024×512 PS1 video memory', rect: { x: 0, y: 0, width: 1024, height: 512 } },
+    ],
+    ramTargets: [],
+    presets: [],
+  },
+
   scene3d: {
     id: 'scene3d',
     name: 'Built-in 3D PS1 Scene',
@@ -584,7 +600,8 @@ const PROFILES = {
   },
 };
 
-function resolveProfile({ scene3dActive, discSerial, isoPath }) {
+function resolveProfile({ synthActive, scene3dActive, discSerial, isoPath }) {
+  if (synthActive) return PROFILES.synth;
   if (scene3dActive) return PROFILES.scene3d;
   const serial = String(discSerial || '').trim().toUpperCase().replace(/-/g, '_');
   const isoName = String(isoPath || '').toLowerCase();

@@ -21,9 +21,9 @@ static int synth_order, synth_blend, synth_boost;
 
 static void synth_init(SynthControl *ctrl) {
     for (int i = 0; i < 1024; ++i) synth_sine[i] = csin(i * 4);
-    *ctrl = (SynthControl){ .speed = 50, .warp = 58, .symmetry = 10,
+    *ctrl = (SynthControl){ .mode = 1, .speed = 50, .warp = 58, .symmetry = 10,
         .hue = 146, .trails = 65, .response = 80 };
-    ctrl->signature = 0x53594E32u;  // SYN2
+    ctrl->signature = SYNTH_MAGIC;
 }
 
 static inline int limit(int n, int lo, int hi) {
@@ -269,17 +269,8 @@ static void ribbons(const SynthFrame *s) {
 
 #include "fractals.h"
 
-static int synth_draw(const SynthControl *ctrl) {
-    int mode = ctrl->mode;
-    if (mode < 1 || mode > 6) {
-        if (synth_last) {
-            synth_age = 18;
-            synth_tick = ctrl->audioTick;
-            for (int i = 0; i < 4; ++i) synth_level[i] = synth_raw[i] = 0;
-        }
-        synth_last = 0;
-        return 0;
-    }
+static void synth_draw(const SynthControl *ctrl) {
+    int mode = limit(ctrl->mode, 1, 6);
     int response = limit(ctrl->response,0,100);
     uint32_t tick = ctrl->audioTick;
     if (tick != synth_tick) {
@@ -321,5 +312,4 @@ static int synth_draw(const SynthControl *ctrl) {
     }
     if (synth_last == mode && (fx.slip || fx.echo)) overlay_fx(t, echoReady);
     synth_last = mode;
-    return 1;
 }

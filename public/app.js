@@ -427,7 +427,7 @@ function pollGamepadAndCamera() {
   }
 
   // Optional Keyboard-to-PS1 Play Mode (for retail PS1 games)
-  if (!app.scene3dActive && $('chkKbPlay').checked && app.keysDown.size > 0) {
+  if (!app.scene3dActive && !VideoSynth.active() && $('chkKbPlay').checked && app.keysDown.size > 0) {
     if (app.keysDown.has('ArrowUp'))    mask |= (1 << 4);
     if (app.keysDown.has('ArrowRight')) mask |= (1 << 5);
     if (app.keysDown.has('ArrowDown'))  mask |= (1 << 6);
@@ -626,22 +626,20 @@ function applyProfileToUI(profile) {
 }
 
 let synthMemoryActive = false;
-let cabinSelection = null;
 let vramView = VramMap.full;
 let vramDrag = null;
 
-// A synth and the cabin share one executable and game profile. Never let
-// a later auto-detect response replace the live synth map with that profile.
+// The synth uses two fixed framebuffers, including in legacy saved states.
 function syncVideoMemory(profileChanged = false) {
   const synth = VideoSynth.active();
   const profile = app.profile;
   const switched = synth !== synthMemoryActive;
   if (!switched && synth) return;
   synthMemoryActive = synth;
-  if (switched && synth) {
-    cabinSelection = profile?.id === 'scene3d' ? { kind: app.targetKind, ...app.targetRect } : null;
+  if (switched) {
+    vramImgData.data.fill(0);
+    setVramView(synth ? VramMap.split : VramMap.full);
   }
-  if (switched) setVramView(synth ? VramMap.split : VramMap.full);
   const badge = synth ? 'Video Synth' : profile?.badge || profile?.name || 'Auto-Detect';
   $('profileBadge').textContent = badge.replace(/^Hardware GPU /, 'GPU ').replace(/ Profile( Active)?$/, '');
   $('profileBadge').title = badge;
@@ -665,10 +663,7 @@ function syncVideoMemory(profileChanged = false) {
   // Changing modes is a display update. Don't move a running texture
   // injector or RAM stream onto the synth's live framebuffers.
   if (synth) return selectNamedTarget('bufferA', true);
-  if (switched && cabinSelection && profile?.id === 'scene3d') {
-    const { x, y, width, height, kind } = cabinSelection;
-    setTargetRect(x, y, width, height, kind, true);
-  } else if (switched || profileChanged) {
+  if (switched || profileChanged) {
     selectNamedTarget(profile?.defaultTarget || 'screen', switched);
   } else if (app.targetKind !== 'custom' && app.smartRegions[app.targetKind]) {
     selectNamedTarget(app.targetKind);
@@ -723,9 +718,11 @@ function selectNamedTarget(kind, silent = false) {
 }
 
 async function autoDetectRegions(silent = false) {
-  if (!app.connected) return;
+  if (!app.connected || VideoSynth.active()) return;
+  const session = app.sessionId;
   try {
     const r = await api('/api/auto/vram');
+    if (session !== app.sessionId || VideoSynth.active()) return;
     if (r.profile) applyProfileToUI(r.profile);
     if (!silent) {
       const pName = (r.profile && r.profile.name) || 'PS1 GPU';
@@ -944,7 +941,7 @@ async function warpShapesOnce() {
 }
 
 const syncShapeLoop = debounce(async () => {
-  if (!app.connected) return;
+  if (!app.connected || VideoSynth.active()) return;
   const on = $('chkShapeLoop').checked;
   try {
     const everyN = app.scene3dActive ? 4 : 6;
@@ -2700,18 +2697,22 @@ function formatBytesMB(bytes) {
   return `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`;
 }
 
-async function launchGameFromLibrary(game) {
+async function launchFromLibrary(path, config, title) {
+  if (VideoSynth.active() && !confirm('Close Video Synth and start ' + title + '? Unsaved changes will be lost.')) return;
   try {
-    await api('/api/emulator/launch', {
-      bios: $('inputBios').value.trim(),
-      iso: game.path,
-    });
+    Studio.stopAutomation();
+    await api(path, config);
     $('launcherDrawer').close();
-    notify(`Launching "${game.title}" in PCSX-Redux...`);
+    if (!$('synthWorkspace').hidden) Studio.show('studio', 'main');
+    notify(`Launching ${title} in PCSX-Redux...`);
     setTimeout(() => { pollStatus(); autoDetectRegions(true); }, 2200);
   } catch (e) {
     notify(`Launch failed: ${e.message}`, 'err');
   }
+}
+
+function launchGameFromLibrary(game) {
+  return launchFromLibrary('/api/emulator/launch', { bios: $('inputBios').value.trim(), iso: game.path }, game.title);
 }
 
 function renderGamesList() {
@@ -2872,11 +2873,14 @@ async function pollStatus() {
       circuitBusy = false;
       app.lastPadMask = -1;
       app.keysDown.clear();
+      if (app.sessionId !== data.sessionId) {
+        for (const id of ['chkImageLive', 'chkShapeLoop', 'chkVideoLive', 'chkRamStream']) $(id).checked = false;
+      }
     }
     app.sessionId = data.sessionId;
     updatePlayback(data);
-    app.scene3dActive = Boolean(app.connected && data.scene3d?.active);
     VideoSynth.onStatus(data, requestedAt);
+    app.scene3dActive = Boolean(app.connected && data.scene3d?.active && !VideoSynth.active());
     app.defaultBios = data.defaultBios || '';
     if (data.gameIdentity) app.currentGame = data.gameIdentity;
     if (data.profile) applyProfileToUI(data.profile);
@@ -2939,7 +2943,7 @@ async function pollStatus() {
       $('camHint').classList.toggle('hidden', !app.scene3dActive);
       $('screenStage').classList.toggle('interactive', app.scene3dActive);
 
-      if (app.scene3dActive && !was3D && !VideoSynth.active() && !VideoSynth.starting()) {
+      if (app.scene3dActive && !was3D && !VideoSynth.starting()) {
         notify('3D PS1 Scene live at 60 FPS! Drag on the screen or use WASD to move, or target House/Trees/Mountain!');
       }
 
@@ -3039,15 +3043,7 @@ function init() {
     else if (stage.requestFullscreen) stage.requestFullscreen();
   });
 
-  // 1-Click Launch 3D Test Scene
-  $('btnLaunch3D').addEventListener('click', async () => {
-    try {
-      await api('/api/emulator/launch-3d', {});
-      $('launcherDrawer').close();
-      notify('Booting 60 FPS Photographic 3D PS1 Scene in PCSX-Redux...');
-      setTimeout(() => { pollStatus(); autoDetectRegions(true); }, 2200);
-    } catch (e) { notify(e.message, 'err'); }
-  });
+  $('btnLaunch3D').addEventListener('click', () => launchFromLibrary('/api/emulator/launch-3d', {}, '3D Test Scene'));
 
   // Native dialogs take keyboard focus and return it to the opener on Escape.
   $('btnOpenLauncher').addEventListener('click', () => {
@@ -3157,14 +3153,8 @@ function init() {
     $('inputBios').value = 'OPENBIOS';
     api('/api/settings', { bios: 'OPENBIOS' }).catch(() => {});
   });
-  $('btnBootBiosOnly').addEventListener('click', async () => {
-    try {
-      await api('/api/emulator/launch', { bios: $('inputBios').value.trim(), iso: '' });
-      $('launcherDrawer').close();
-      notify('Booting PS1 BIOS in PCSX-Redux...');
-      setTimeout(() => { pollStatus(); autoDetectRegions(true); }, 2000);
-    } catch (e) { notify(e.message, 'err'); }
-  });
+  $('btnBootBiosOnly').addEventListener('click', () =>
+    launchFromLibrary('/api/emulator/launch', { bios: $('inputBios').value.trim(), iso: '' }, 'PS1 BIOS'));
 
   // 3D Scene Bar controls
   $('chkAutoOrbit').addEventListener('change', () => {
@@ -3878,7 +3868,7 @@ function init() {
       app.keysDown.add(e.code);
       return;
     }
-    if (!app.scene3dActive && $('chkKbPlay').checked && KB_PLAY_CODES.has(e.code)) {
+    if (!app.scene3dActive && !VideoSynth.active() && $('chkKbPlay').checked && KB_PLAY_CODES.has(e.code)) {
       e.preventDefault();
       app.keysDown.add(e.code);
       return;

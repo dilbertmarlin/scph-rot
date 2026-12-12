@@ -7,7 +7,7 @@ const {diff, applyDelta, morph} = require('../public/studio-core');
 const {createSynthBridge} = require('../synth-bridge');
 
 test('each frequency can address every picture and corruption control in either direction', () => {
-  const bridge = createSynthBridge({sendControlToLua() {}});
+  const bridge = createSynthBridge({isActive: () => true, sendControlToLua() {}});
   assert.equal(sources.length, 4);
   assert.equal(targets.length, 11);
   assert.equal(slots.length, 8);

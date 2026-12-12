@@ -46,10 +46,7 @@ window.PerformanceDeck = (() => {
   function loadProfile() {
     const current = VideoSynth.active() ? 'synth' : app.profileId || 'generic';
     if (profile === current) return;
-    // Only A/B blends can intentionally cross the cabin/synth boundary.
-    const nextMix = pending.get('morph');
     cancelInput();
-    if (nextMix !== undefined && endpoints.A && endpoints.B) queue('morph', nextMix);
     profile = current;
     assignments = [];
     mappings = {};
@@ -69,8 +66,7 @@ window.PerformanceDeck = (() => {
   // so removing an unrelated module never redirects a physical controller.
   function destinations(s) {
     const list = controls(s, Studio.ranges(s.synthMode));
-    // Keep the eight default synth mappings stable even if a rack effect
-    // was added before switching out of the cabin.
+    // Keep the eight default synth mappings stable when effects are added.
     if (s.synthMode) list.sort((a, b) => Number(a.path[0] === 'rack') - Number(b.path[0] === 'rack'));
     const map = new Map();
     const counts = new Map();
@@ -243,7 +239,7 @@ window.PerformanceDeck = (() => {
 
   async function capture(letter, readScene) {
     if (!['A', 'B'].includes(letter)) return;
-    if (!app.connected) return notify('Launch a game or the test scene to set endpoints.', 'warn');
+    if (!app.connected) return notify('Start a PS1 session to set endpoints.', 'warn');
     // A scene load and a live snapshot can finish in either order. Only the
     // latest request for this slot can replace it, including after Clear A/B.
     const gen = generation, request = ++captures[letter];
@@ -324,7 +320,7 @@ window.PerformanceDeck = (() => {
   }
 
   async function play(p) {
-    if (!p || !app.connected) return notify('Start a game or the 3D test scene first.', 'warn');
+    if (!p || !app.connected) return notify('Start a PS1 session first.', 'warn');
     if (VideoSynth.active()) return SynthEffects.preset(p);
     // Studio.onAction refreshes the rack after a successful preset request.
     try { await runInstantPreset(p.id); } catch (e) { fail(e); }

@@ -1,7 +1,8 @@
--- SCPH-ROT - 60 FPS PCSX-Redux Lua Bridge v2.1 (Indestructible Recovery Edition)
+-- SCPH-ROT - 60 FPS PCSX-Redux Lua Bridge
 -- Features:
 --   - 60 FPS raw GPU frame streaming over persistent luv TCP (127.0.0.1:3334)
 --   - Full-duplex 0.1ms Xbox/Gamepad PAD injection & 3D Scene camera control
+--   - Standalone PS1 Video Synth controls and audio envelopes
 --   - Multi-step Pre-Glitch Undo Stack (up to 6 in-memory savestates)
 --   - Automatic Rolling Clean Rewind Ring Buffer (captures clean states every ~3s while playing)
 --   - MIPS Exception / Soft-Freeze Health Telemetry (RAM activity + CPU PC monitoring)
@@ -12,7 +13,7 @@ local bit = require('bit')
 local RAM_SIZE = 2 * 1024 * 1024
 local CTRL_OFFSET = 0x1E0000
 local SCENE3D_MAGIC = 0x33445850
-local SYNTH_MAGIC = 0x53594E32
+local SYNTH_MAGIC = 0x53594E33
 local STREAM_PORT = 3334
 local MAX_UNDO = 6
 local MAX_REWIND = 5
@@ -30,7 +31,7 @@ if _G.PSXGlitchBridge then
 end
 
 local state = {
-    version = '5.0.0',
+    version = '5.1.0',
     frameCount = 0,
     streamedFrames = 0,
     totalBlasts = 0,
@@ -358,43 +359,28 @@ local function isPcTrapped(pc)
     return false
 end
 
-local function readScene3DInfo()
-    local mem = getMem()
-    local magic = ffi.cast('uint32_t*', mem + CTRL_OFFSET)[0]
-    if magic ~= SCENE3D_MAGIC then return { active = false } end
-    local ctrl = ffi.cast('int32_t*', mem + CTRL_OFFSET)
-    return {
-        active = true,
-        camX = tonumber(ctrl[1]), camY = tonumber(ctrl[2]), camZ = tonumber(ctrl[3]),
-        camYaw = tonumber(ctrl[4]), camPitch = tonumber(ctrl[5]),
-        autoOrbit = tonumber(ctrl[6]), vertJitter = tonumber(ctrl[7]),
-        uvWarp = tonumber(ctrl[8]), colorTint = tonumber(ctrl[9]),
-        meshAddr = tonumber(ctrl[11]), meshBytes = tonumber(ctrl[12]),
-    }
+-- The two PS-X executables own the same RAM address in separate sessions.
+-- Check the current signature on every command, including after state loads.
+local function controlBlock(signature)
+    local ctrl = ffi.cast('int32_t*', getMem() + CTRL_OFFSET)
+    if ctrl[0] == signature then return ctrl end
 end
 
-local function writeScene3DField(index, val)
-    local mem = getMem()
-    if ffi.cast('uint32_t*', mem + CTRL_OFFSET)[0] ~= SCENE3D_MAGIC then return false end
-    ffi.cast('int32_t*', mem + CTRL_OFFSET)[index] = math.floor(val)
+local function resetSceneGeometry()
+    local ctrl = controlBlock(SCENE3D_MAGIC)
+    if not ctrl then return false end
+    ctrl[10] = 1
     return true
 end
 
--- Video Synth extends the cabin's control block. Older builds and unrelated
--- games must never receive writes to the extra words, even after a state load.
-local function synthControl()
-    local ctrl = ffi.cast('int32_t*', getMem() + CTRL_OFFSET)
-    if ctrl[0] == SCENE3D_MAGIC and ctrl[13] == SYNTH_MAGIC then return ctrl end
-end
-
--- Wire order, with explicit PS1 word indices to leave audio (21–25) alone.
+-- SynthControl wire order skips audio envelopes and their tick (words 8–12).
 local synthFields = {
-    { 'mode', 14, 0, 6 }, { 'speed', 15, 0, 100 }, { 'warp', 16, 0, 100 }, { 'symmetry', 17, 3, 16 },
-    { 'hue', 18, 0, 255 }, { 'trails', 19, 0, 100 }, { 'response', 20, 0, 100 },
-    { 'tear', 26, 0, 100 }, { 'drop', 27, 0, 100 }, { 'crush', 28, 0, 100 },
-    { 'slip', 29, 0, 100 }, { 'splice', 30, 0, 100 }, { 'echo', 31, 0, 100 },
+    { 'mode', 1, 1, 6 }, { 'speed', 2, 0, 100 }, { 'warp', 3, 0, 100 }, { 'symmetry', 4, 3, 16 },
+    { 'hue', 5, 0, 255 }, { 'trails', 6, 0, 100 }, { 'response', 7, 0, 100 },
+    { 'tear', 13, 0, 100 }, { 'drop', 14, 0, 100 }, { 'crush', 15, 0, 100 },
+    { 'slip', 16, 0, 100 }, { 'splice', 17, 0, 100 }, { 'echo', 18, 0, 100 },
 }
-for i = 1, 8 do synthFields[#synthFields + 1] = { 'route' .. i, 31 + i } end
+for i = 1, 8 do synthFields[#synthFields + 1] = { 'route' .. i, 18 + i } end
 
 local function validSynthValue(field, v)
     if field[3] then return v >= field[3] and v <= field[4] end
@@ -403,11 +389,11 @@ local function validSynthValue(field, v)
     return source >= 1 and source <= 4 and target >= 1 and target <= 11 and v % 1000 <= 200
 end
 
-local function synthJson(ctrl, legacy)
+local function synthJson(ctrl, basic)
     if not ctrl then return nil end
     local fields = {}
     for i, field in ipairs(synthFields) do
-        if legacy and i > 7 then break end
+        if basic and i > 7 then break end
         local v = tonumber(ctrl[field[2]])
         if not validSynthValue(field, v) then return nil end
         fields[i] = string.format('"%s":%d', field[1], v)
@@ -430,10 +416,26 @@ local function writeSynth(ctrl, values, count)
     return true
 end
 
-local function stopSynth(ctrl)
-    if not ctrl then return end
-    ctrl[14] = 0
-    for word = 26, 39 do ctrl[word] = 0 end
+local function clearSynthEffects(ctrl)
+    for word = 13, 26 do ctrl[word] = 0 end
+end
+
+local function scene3dJson(ctrl)
+    if not ctrl then return '{"active":false}' end
+    -- Old combined saves place SYN1 or SYN2 after 13 camera/mesh words.
+    -- Report the picture for migration, never use this address for writes.
+    local old = ctrl + 13
+    local basic = old[0] == 0x53594E31
+    local legacyInfo = ''
+    if (basic and old[1] <= 4) or old[0] == 0x53594E32 then
+        local legacy = synthJson(old, basic)
+        if legacy then legacyInfo = ',"legacySynth":' .. legacy end
+    end
+    return string.format(
+        '{"active":true,"camX":%d,"camY":%d,"camZ":%d,"camYaw":%d,"camPitch":%d,"autoOrbit":%d,"vertJitter":%d,"uvWarp":%d,"colorTint":%d,"meshAddr":%d,"meshBytes":%d%s}',
+        ctrl[1], ctrl[2], ctrl[3], ctrl[4], ctrl[5], ctrl[6], ctrl[7], ctrl[8], ctrl[9],
+        ctrl[11], ctrl[12], legacyInfo
+    )
 end
 
 local function saveAnchor(slot)
@@ -746,9 +748,8 @@ local function handleControlLine(line)
         local vals = {}
         for tok in line:gmatch('%S+') do table.insert(vals, tok) end
         if #vals >= 11 then
-            local mem = getMem()
-            if ffi.cast('uint32_t*', mem + CTRL_OFFSET)[0] == SCENE3D_MAGIC then
-                local ctrl = ffi.cast('int32_t*', mem + CTRL_OFFSET)
+            local ctrl = controlBlock(SCENE3D_MAGIC)
+            if ctrl then
                 for i = 1, 10 do
                     local n = tonumber(vals[i + 1])
                     if n ~= nil then ctrl[i] = math.floor(n) end
@@ -756,9 +757,9 @@ local function handleControlLine(line)
             end
         end
     elseif cmd == 'RESET_GEOM' then
-        writeScene3DField(10, 1)
+        resetSceneGeometry()
     elseif cmd == 'SYN' then
-        local ctrl = synthControl()
+        local ctrl = controlBlock(SYNTH_MAGIC)
         if ctrl then
             local values = {}
             for token in line:sub(4):gmatch('%S+') do values[#values + 1] = token end
@@ -774,13 +775,13 @@ local function handleControlLine(line)
             tel.extHigh = clamp(tonumber(h) or 0, 0, 1)
             tel.extBeat = clamp(tonumber(bt) or 0, 0, 1)
             tel.extAudioAt = state.frameCount
-            local ctrl = synthControl()
+            local ctrl = controlBlock(SYNTH_MAGIC)
             if ctrl then
-                ctrl[21] = math.floor(tel.extBass * 255 + 0.5)
-                ctrl[22] = math.floor(tel.extMid * 255 + 0.5)
-                ctrl[23] = math.floor(tel.extHigh * 255 + 0.5)
-                ctrl[24] = math.floor(tel.extBeat * 255 + 0.5)
-                ctrl[25] = bit.band(ctrl[25] + 1, 0x7FFFFFFF)
+                ctrl[8]  = math.floor(tel.extBass * 255 + 0.5)
+                ctrl[9]  = math.floor(tel.extMid * 255 + 0.5)
+                ctrl[10] = math.floor(tel.extHigh * 255 + 0.5)
+                ctrl[11] = math.floor(tel.extBeat * 255 + 0.5)
+                ctrl[12] = bit.band(ctrl[12] + 1, 0x7FFFFFFF)
             end
         end
     elseif cmd == 'TR1' then
@@ -996,10 +997,7 @@ state.vsyncListener = PCSX.Events.createEventListener('GPU::Vsync', function()
             live.strobeCounter = live.strobeCounter + 1
             if live.strobeCounter >= live.strobeFrames then
                 live.strobeCounter = 0
-                local s3d = readScene3DInfo()
-                if s3d.active then
-                    writeScene3DField(10, 1)
-                elseif state.anchors[state.activeAnchor] then
+                if not resetSceneGeometry() and state.anchors[state.activeAnchor] then
                     restoreAnchorRamSlice(state.activeAnchor, live.startAddr, live.endAddr)
                 end
             end
@@ -1043,28 +1041,12 @@ end)
 PCSX.WebServer.Handlers['glitch_status'] = wrapHandler(function()
     local anchorList = {}
     for i = 0, 3 do table.insert(anchorList, state.anchors[i] ~= nil and 'true' or 'false') end
-    local s3d = readScene3DInfo()
-    local synth = s3d.active and synthJson(synthControl())
-    local synthInfo = synth and ',"synth":' .. synth or ''
-    if s3d.active and not synth then
-        -- A SYN1 save can bring its old executable back with it. Identify
-        -- the picture without ever writing the extended controls into it.
-        local ctrl = ffi.cast('int32_t*', getMem() + CTRL_OFFSET)
-        if ctrl[13] == 0x53594E31 and ctrl[14] <= 4 then
-            local legacy = synthJson(ctrl, true)
-            if legacy then synthInfo = ',"legacySynth":' .. legacy end
-        end
-    end
-    local s3dJson = s3d.active and string.format(
-        '{"active":true,"camX":%d,"camY":%d,"camZ":%d,"camYaw":%d,"camPitch":%d,"autoOrbit":%d,"vertJitter":%d,"uvWarp":%d,"colorTint":%d,"meshAddr":%d,"meshBytes":%d%s}',
-        s3d.camX, s3d.camY, s3d.camZ, s3d.camYaw, s3d.camPitch,
-        s3d.autoOrbit, s3d.vertJitter, s3d.uvWarp, s3d.colorTint, s3d.meshAddr, s3d.meshBytes,
-        synthInfo
-    ) or '{"active":false}'
+    local s3dJson = scene3dJson(controlBlock(SCENE3D_MAGIC))
+    local synth = synthJson(controlBlock(SYNTH_MAGIC))
 
     local live = state.live
     local json = string.format(
-        '{"ok":true,"version":%s,"frameCount":%d,"streamedFrames":%d,"streamConnected":%s,"rawPC":%u,"badPcFrames":%d,"staticRamFrames":%d,"undoDepth":%d,"rewindDepth":%d,"totalBlasts":%d,"frozenCount":%d,"activeAnchor":%d,"anchors":[%s],"scene3d":%s,"live":{"enabled":%s,"everyN":%d,"startAddr":%d,"endAddr":%d,"intensity":%d,"mode":%s,"step":%d,"strobeFrames":%d,"align":%d,"skipZero":%s}}',
+        '{"ok":true,"version":%s,"frameCount":%d,"streamedFrames":%d,"streamConnected":%s,"rawPC":%u,"badPcFrames":%d,"staticRamFrames":%d,"undoDepth":%d,"rewindDepth":%d,"totalBlasts":%d,"frozenCount":%d,"activeAnchor":%d,"anchors":[%s],"scene3d":%s,"synth":%s,"live":{"enabled":%s,"everyN":%d,"startAddr":%d,"endAddr":%d,"intensity":%d,"mode":%s,"step":%d,"strobeFrames":%d,"align":%d,"skipZero":%s}}',
         jsonEscape(state.version),
         state.frameCount, state.streamedFrames,
         state.stream.connected and 'true' or 'false',
@@ -1074,7 +1056,7 @@ PCSX.WebServer.Handlers['glitch_status'] = wrapHandler(function()
         #state.undoStack,
         #state.rewindRing,
         state.totalBlasts, state.frozenCount, state.activeAnchor,
-        table.concat(anchorList, ','), s3dJson,
+        table.concat(anchorList, ','), s3dJson, synth or 'null',
         live.enabled and 'true' or 'false', live.everyN,
         live.startAddr, live.endAddr, live.intensity, jsonEscape(live.mode), live.step, live.strobeFrames,
         live.align, live.skipZero and 'true' or 'false'
@@ -5595,39 +5577,43 @@ PCSX.WebServer.Handlers['germs_sliders'] = wrapHandler(function(req)
 end)
 
 PCSX.WebServer.Handlers['scene3d_set'] = wrapHandler(function(req)
+    local ctrl = controlBlock(SCENE3D_MAGIC)
+    if not ctrl then
+        return jsonResponse('{"ok":false,"error":"The 3D test scene is not running."}', '409 Conflict')
+    end
     local p = parseParams(req)
-    if p.stopSynth == '1' then stopSynth(synthControl()) end
     local fields = {
         camX = 1, camY = 2, camZ = 3, camYaw = 4, camPitch = 5,
         autoOrbit = 6, vertJitter = 7, uvWarp = 8, colorTint = 9, resetGeom = 10
     }
     for k, idx in pairs(fields) do
-        if p[k] ~= nil then writeScene3DField(idx, parseNum(p[k], 0)) end
+        if p[k] ~= nil then ctrl[idx] = math.floor(parseNum(p[k], 0)) end
     end
     return jsonResponse('{"ok":true}')
 end)
 
-PCSX.WebServer.Handlers['scene3d_synth2'] = wrapHandler(function(req)
-    local ctrl = synthControl()
+-- Drop handlers from the old combined bridge if this script is hot-reloaded.
+PCSX.WebServer.Handlers['scene3d_synth'] = nil
+PCSX.WebServer.Handlers['scene3d_synth2'] = nil
+PCSX.WebServer.Handlers['synth_set'] = wrapHandler(function(req)
+    local ctrl = controlBlock(SYNTH_MAGIC)
     if not ctrl then
-        return jsonResponse('{"ok":false,"error":"Start the updated built-in 3D scene to use Video Synth."}', '409 Conflict')
+        return jsonResponse('{"ok":false,"error":"Start Video Synth to use these controls."}', '409 Conflict')
     end
     local params = parseParams(req)
     local values, count = {}, 0
     for _ in pairs(params) do count = count + 1 end
     if count == 1 and params.stopSynth == '1' then
-        stopSynth(ctrl)
-        return jsonResponse('{"ok":true}')
-    end
-    for i, field in ipairs(synthFields) do values[i] = params[field[1]] end
-    if not writeSynth(ctrl, values, count) then
-        return jsonResponse('{"ok":false,"error":"Invalid Video Synth controls."}', '400 Bad Request')
+        clearSynthEffects(ctrl)
+    else
+        for i, field in ipairs(synthFields) do values[i] = params[field[1]] end
+        if not writeSynth(ctrl, values, count) then
+            return jsonResponse('{"ok":false,"error":"Invalid Video Synth controls."}', '400 Bad Request')
+        end
     end
     local synth = synthJson(ctrl)
     if not synth then return jsonResponse('{"ok":false,"error":"Invalid Video Synth state."}', '409 Conflict') end
     return jsonResponse('{"ok":true,"synth":' .. synth .. '}')
 end)
--- Legacy hosts can request the seven original controls on a SYN2 scene.
-PCSX.WebServer.Handlers['scene3d_synth'] = PCSX.WebServer.Handlers['scene3d_synth2']
 
 print('[SCPH-ROT] 60 FPS Lua bridge v' .. state.version .. ' ready (Undo + Rolling Rewind + Health Monitor)')

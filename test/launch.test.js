@@ -7,7 +7,7 @@ const net = require('node:net');
 const { once } = require('node:events');
 const { ensureStudio } = require('../scripts/launch');
 
-const current = { ok: true, streamConnected: false, scene3dBuilt: true, studioBuild: 'abc', synthSupported: 2 };
+const current = { ok: true, streamConnected: false, scene3dBuilt: true, studioBuild: 'abc', synthSupported: 3 };
 
 async function listen(t, server, port = 0) {
   server.listen(port, '127.0.0.1');
@@ -29,6 +29,8 @@ test('launcher reuses only the matching studio and never opens an old host or an
   assert.equal(await open(), `http://127.0.0.1:${port}`);
   status = { ...current, streamConnected: true, scene3d: { active: true } };
   assert.equal(await open(), `http://127.0.0.1:${port}`);
+  status = { ...current, synthSupported: 2 };
+  await assert.rejects(open(), /different version/);
   status = { ...current, synthSupported: true, studioBuild: undefined };
   await assert.rejects(open(), /Ctrl\+C/);
   status = { ...current, studioBuild: 'old' };

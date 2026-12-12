@@ -5,7 +5,7 @@
  */
 #pragma once
 
-// Destination order is part of the SYN2 route format. The faders are
+// Destination order is part of the packed route format. The faders are
 // immutable bases, even if several bands are driving the same destination.
 enum {
     VS_SPEED, VS_WARP, VS_SYMMETRY, VS_HUE, VS_TRAILS,

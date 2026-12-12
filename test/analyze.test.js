@@ -122,25 +122,32 @@ test('lab endpoints allow scoped profile recall and reject stale game reads and 
   assert.equal(store[0].name, 'Demo');
 });
 
-test('synth discovery ignores the resident cabin mesh and textures and isolates saved regions', async () => {
+test('synth discovery uses its two buffers and keeps regions from the older combined executable', async () => {
   const fixture = emptySamples();
-  const engine = { sessionId: 27, scene3d: { active: true, meshAddr: 0x12340, meshBytes: 4040, synth: { mode: 3 } } };
-  const scan = analyze({ ...fixture, scene: engine.scene3d, vram: null });
+  const engine = { sessionId: 27, scene3d: { active: false }, synth: { mode: 3 } };
+  const scan = analyze({ ...fixture, synth: true, scene: engine.scene3d, vram: null });
   assert.deepEqual(scan.geometry, []);
   assert.deepEqual(scan.texture.map(r => [r.x, r.y, r.width, r.height]), [[0, 0, 320, 240], [0, 240, 320, 240]]);
-  let store = [{ gameKey: 'scene3d', name: 'Cabin', regions: [] }];
+  let store = [{ gameKey: 'scene3d', name: 'Cabin', regions: [] },
+    { gameKey: 'scene3d:synth', name: 'My synth', regions: [] }];
   const route = createLab({
-    engine, getCurrentGameIdentity: () => ({ gameKey: 'scene3d', gameTitle: '3D scene' }),
+    engine, getCurrentGameIdentity: () => engine.synth ? { gameKey: 'synth', gameTitle: 'Video Synth' }
+      : { gameKey: 'scene3d', gameTitle: '3D scene' },
     readJsonStore: () => store, writeJsonStore: (_, list) => { store = list; },
     readJson: async req => req.body, sendJson: (_, data, code = 200) => ({ ...data, code }),
   });
   const save = (key, session = 27) => route({ method: 'POST', body: { gameKey: key, region: scan.texture[0] } },
     null, '/api/lab/profile', new URLSearchParams({ session }));
   assert.equal((await save('scene3d')).code, 409);
-  assert.equal((await save('scene3d:synth', 26)).code, 409);
-  assert.equal((await save('scene3d:synth')).profile.regions.length, 1);
-  engine.scene3d.synth.mode = 0;
   assert.equal((await save('scene3d:synth')).code, 409);
+  assert.equal((await save('synth', 26)).code, 409);
+  const { profile } = await save('synth');
+  assert.equal(profile.regions.length, 1);
+  assert.equal(profile.name, 'My synth');
+  assert.equal(profile.gameKey, 'synth');
+  assert.equal(store.length, 2);
+  engine.synth = null;
+  assert.equal((await save('synth')).code, 409);
   assert.equal(store.find(r => r.gameKey === 'scene3d').regions.length, 0);
 });
 

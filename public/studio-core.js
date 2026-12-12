@@ -136,7 +136,39 @@
     }
     return value;
   }
-  const exports = {rng,controls,vary,morph,topology,liveIds,diff,applyDelta,clamp};
+  // Earlier releases recorded the cabin and the synth under one program ID.
+  // Inspect the whole take before playback can send its first rack or RAM edit.
+  function prepareTrack(track) {
+    if (track.gameKey !== 'scene3d') return track;
+    const synth = !!track.start.synthMode;
+    const out = synth ? copy(track) : track;
+    let state = copy(track.start);
+    const mixed = () => {
+      throw Error('This timeline mixes 3D Test Scene and Video Synth. Record a separate take for each program.');
+    };
+    function check() {
+      if (!!state.synthMode !== synth) mixed();
+      if (!synth) return;
+      if (state.live?.enabled || state.rack.vramFxLoop?.enabled || state.rack.ramFeedLoop?.enabled) mixed();
+      if (state.synthMode === 3 && !Array.isArray(state.synthRoutes)) {
+        throw Error('This timeline uses the retired Wave Terrain pattern. Choose a newer synth take.');
+      }
+    }
+    check();
+    for (const event of out.events) {
+      if (event.type !== 'state') {
+        if (synth && event.type !== 'seed') mixed();
+        continue;
+      }
+      state = applyDelta(state,event.data);
+      check();
+      // A change in snapshot shape can replace the entire object.
+      if (synth && Array.isArray(event.data)) event.data[0].profile = 'synth';
+    }
+    if (synth) out.start.profile = out.gameKey = 'synth';
+    return out;
+  }
+  const exports = {rng,controls,vary,morph,topology,liveIds,diff,applyDelta,prepareTrack,clamp};
   if (typeof module !== 'undefined') module.exports=exports;
   else root.StudioCore=exports;
 })(globalThis);

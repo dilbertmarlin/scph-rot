@@ -36,8 +36,8 @@ function panel() {
   const lab = window.LabStudio;
   const status = (sessionId, pattern = 0) => {
     mode = pattern;
-    lab.onStatus({ connected: true, sessionId, gameIdentity: { gameKey: 'scene3d' },
-      scene3d: { active: true, synth: { mode } } });
+    lab.onStatus({ connected: true, sessionId, gameIdentity: { gameKey: mode ? 'synth' : 'scene3d' },
+      scene3d: { active: !mode }, synth: mode ? { mode } : null });
   };
   lab.init();
   status(1);
@@ -74,7 +74,7 @@ test('VRAM editor keeps a dirty draft across a brief disconnection but never reu
   status(1, 4);
   show('vram');
   $('labSelection').onclick();
-  assert.match(calls[0].url, /gameKey=scene3d%3Asynth&session=1&x=0&y=240&width=320&height=240/);
+  assert.match(calls[0].url, /gameKey=synth&session=1&x=0&y=240&width=320&height=240/);
   calls[0].resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(320 * 240 * 2) });
   await tick();
   $('labInvert').onclick();

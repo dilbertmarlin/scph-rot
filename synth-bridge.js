@@ -1,9 +1,9 @@
 'use strict';
 
-// Wire order skips audio telemetry (words 21–25 of the PS1 control block).
+// Wire order skips audio telemetry (words 8–12 of the SYN3 control block).
 const legacyCount = 7;
 const fields = [
-  ['mode', 0, 6], ['speed', 0, 100], ['warp', 0, 100], ['symmetry', 3, 16],
+  ['mode', 1, 6], ['speed', 0, 100], ['warp', 0, 100], ['symmetry', 3, 16],
   ['hue', 0, 255], ['trails', 0, 100], ['response', 0, 100],
   ...['tear', 'drop', 'crush', 'slip', 'splice', 'echo'].map(name => [name, 0, 100]),
   ...Array.from({ length: 8 }, (_, i) => ['route' + (i + 1)]),
@@ -26,22 +26,34 @@ function supported(patch) {
     fields.every(([key], i) => validValue(patch[key], i));
 }
 
-function legacy(patch) {
-  return !!patch && patch.mode <= 4 && Object.keys(patch).length === legacyCount &&
-    fields.slice(0, legacyCount).every(([key], i) => validValue(patch[key], i));
+// Only the standalone program publishes a top-level patch. The older
+// combined binaries may still be present in an emulator or a bookmark.
+function readStatus(lua) {
+  const synth = supported(lua.synth) ? lua.synth : null;
+  const scene3d = synth || !lua.scene3d?.active ? { active: false } : { ...lua.scene3d };
+  const old = scene3d.legacySynth || scene3d.synth;
+  delete scene3d.synth;
+  delete scene3d.legacySynth;
+  if (scene3d.active && old && (supported(old) ||
+      (old.mode <= 4 && Object.keys(old).length === legacyCount &&
+        fields.slice(0, legacyCount).every(([key], i) => validValue(old[key], i))))) {
+    scene3d.legacySynth = old;
+  }
+  return { synth, scene3d };
 }
 
-function createSynthBridge({ sendControlToLua, pcsxLua, stopAllEffects, resetToClean }) {
+function createSynthBridge({ sendControlToLua, pcsxLua, stopAllEffects, resetToClean, isActive }) {
   // Each WebSocket message must produce at most one line on the Lua stream.
   function forwardControl(line) {
     if (/[\r\n]/.test(line)) return;
     let msg = line.trim();
     if (!msg) return;
     if (msg.startsWith('SYN')) {
+      if (!isActive()) return;
       const parts = msg.split(' ');
       if (parts.shift() !== 'SYN' || (parts.length !== legacyCount && parts.length !== fields.length)) return;
       if (!parts.every((part, i) => /^[0-9]{1,6}$/.test(part) && validValue(Number(part), i))) return;
-      // A SYN1 Lua script must ignore even legacy packets from this host.
+      // Short patches explicitly clear all previous damage and routing.
       if (parts.length === legacyCount) msg += ' 0'.repeat(fields.length - legacyCount);
     }
     sendControlToLua(msg);
@@ -53,32 +65,34 @@ function createSynthBridge({ sendControlToLua, pcsxLua, stopAllEffects, resetToC
     if (!supported(body)) {
       return { status: 400, data: { ok: false, error: 'Expected 7 or 21 valid integer synth controls.' } };
     }
-    const result = await pcsxLua('scene3d_synth2', body);
+    const result = await pcsxLua('synth_set', body);
     if (result.status === 404 || (result.ok && !supported(result.data?.synth))) {
-      return { status: 409, data: { ok: false, error: 'Start the updated built-in 3D scene to use Video Synth.' } };
+      return { status: 409, data: { ok: false, error: 'Start Video Synth to use these controls.' } };
     }
     return result;
   }
 
-  // Only explicit Stop All and Reset to Clean exit the synth. Replacing
-  // effects and undoing edits may also stop the rack, but keep the picture.
-  async function exit() {
-    await pcsxLua('scene3d_synth2', { stopSynth: 1 }).catch(() => {});
+  // Only explicit Stop All and Reset to Clean clear native FX and routes.
+  // Replacing rack modules and undoing edits must keep the entire patch.
+  async function clearEffects() {
+    const result = await pcsxLua('synth_set', { stopSynth: 1 });
+    if (!result.ok || !supported(result.data?.synth)) throw new Error('Could not clear Video Synth effects.');
   }
 
   async function stop() {
     await stopAllEffects();
-    await exit();
+    if (isActive()) await clearEffects();
   }
 
   async function reset(slot) {
+    // Emergency recovery can restart Redux and clear the cached status.
+    const wasActive = isActive();
     const restored = await resetToClean(slot);
-    // The restored checkpoint can itself contain an active synth.
-    if (restored.ok) await exit();
+    if (restored.ok && wasActive) await clearEffects();
     return restored;
   }
 
-  return { supported, legacy, forwardControl, set, stop, reset };
+  return { supported, readStatus, forwardControl, set, stop, reset };
 }
 
 module.exports = { createSynthBridge };

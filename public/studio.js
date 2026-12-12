@@ -4,7 +4,11 @@ window.Studio = (() => {
   const clone=structuredClone;
   const game=()=>app.currentGame?.gameKey || 'ps1_bios';
   const gameInfo=()=>({gameKey:game(),gameTitle:VideoSynth.active() ? 'Video Synth · '+VideoSynth.name() : app.currentGame?.gameTitle || 'PS1'});
-  const needConnection=()=>{ if(!app.connected) throw Error('Start the 3D test scene or load a game first.'); };
+  const needConnection=()=>{
+    if(!app.connected) throw Error('Start a PS1 session first.');
+    if(app.profileId==='synth' && !VideoSynth.active()) throw Error('Wait for Video Synth to start.');
+    if(VideoSynth.active() && VideoSynth.limited()) throw Error('Start standalone Video Synth to edit this pattern.');
+  };
   const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const store=(key,v)=>{
@@ -36,8 +40,11 @@ window.Studio = (() => {
   const click=(id,fn)=>$(id).addEventListener('click',run(fn));
   const rangeIds=[...document.querySelectorAll('.studio input[type=range][id]')].map(n=>n.id)
     .filter(id=>!['audioSeek','bandWidth','bandThresh','bandFreq','hwSpuSpeed','hwCdScratch','rectX','rectY','rectW','rectH'].includes(id));
+  const synthIds=rangeIds.filter(id=>$(id).closest('#vsSliders,#vsFxSliders,#tab-circuit,#extAudioBox'));
+  const gameIds=rangeIds.filter(id=>!$(id).closest('#vsSliders,#vsFxSliders'));
   const flags=['chkAutoOrbit','chkTr1LightPulse','chkDoaNeonLights','chkDoaArenaWave','chkGermsAcidFog','chkGermsGiantProps'];
-  const settings=['advRamStart','advRamEnd','waveZone','patchMode','patchSource','patchDest','ramArtSource'];
+  const rackSettings=['waveZone','patchMode','patchSource','patchDest'];
+  const settings=['advRamStart','advRamEnd',...rackSettings,'ramArtSource'];
   const profileBars={scene3d:'scene3dBar',tomb_raider_1:'tr1Bar',dead_or_alive:'doaBar',germs:'germsBar'};
   const favorites=new Set(read('favorites',[]));
   // A rack step can also move camera, geometry, FFT or other browser controls.
@@ -53,7 +60,7 @@ window.Studio = (() => {
     if(!gestures.has(key)) return;
     const s=gestures.get(key);
     gestures.delete(key);
-    if(s.profile===app.profileId) setUI(s);
+    if(s.profile===app.profileId && !!s.synthMode===VideoSynth.active()) setUI(s);
   }
   function recordGesture(before) {
     if(!app.connected || !before) return;
@@ -67,7 +74,7 @@ window.Studio = (() => {
   let sessionGeneration=0;
   function ranges(synthMode) {
     const out={};
-    const bars=synthMode?(VideoSynth.limited()?['vsSliders']:['vsSliders','vsFxSliders']):[profileBars[app.profileId]];
+    const bars=synthMode?(VideoSynth.limited()?[]:['vsSliders','vsFxSliders']):[profileBars[app.profileId]];
     for(const bar of bars) if(bar) for(const n of $(bar).querySelectorAll('input[type=range]')) {
       out[n.id]=[+n.min,+n.max,n.getAttribute('aria-label') || n.closest('.slider-group').querySelector('span').textContent];
     }
@@ -232,16 +239,20 @@ window.Studio = (() => {
 
   function snapshot() {
     const collect=(ids,prop)=>Object.fromEntries(ids.map(id=>[id,$(id)[prop]]));
+    const synthMode=VideoSynth.mode();
     return {
       rack:clone(lastRack || {modules:[]}),seed,profile:app.profileId,
-      synthMode:VideoSynth.mode(),synthRoutes:SynthEffects.routes(),
-      values:Object.fromEntries(rangeIds.map(id=>[id,+$(id).value])),
-      flags:collect(flags,'checked'),settings:collect(settings,'value'),
-      cam:clone(app.cam),bands:clone(app.extAudio.bands),band:app.extAudio.selectedBand,
+      synthMode,
+      values:Object.fromEntries((synthMode?synthIds:gameIds).map(id=>[id,+$(id).value])),
+      settings:collect(synthMode?rackSettings:settings,'value'),
+      bands:clone(app.extAudio.bands),band:app.extAudio.selectedBand,
       audio:app.extAudio.mode,trackName:app.extAudio.trackName,
       target:clone(app.targetRect),kind:app.targetKind,
-      shape:app.shapeMode,shapeTarget:app.shapeTarget,fx:app.fxMode,
-      live:lastLive?.enabled?clone(lastLive):{enabled:false},imageFit:app.imgFit,
+      live:lastLive?.enabled?clone(lastLive):{enabled:false},
+      ...(synthMode?{synthRoutes:SynthEffects.routes()}:{
+        flags:collect(flags,'checked'),cam:clone(app.cam),
+        shape:app.shapeMode,shapeTarget:app.shapeTarget,fx:app.fxMode,imageFit:app.imgFit,
+      }),
     };
   }
   async function snap() {
@@ -255,10 +266,8 @@ window.Studio = (() => {
     lastLive=data.lua?.live||null;
     return snapshot();
   }
-  function setUI(s) {
-    for(const id of rangeIds) if(s.values[id]!=null) $(id).value=s.values[id];
+  function setGameUI(s) {
     for(const id of flags) $(id).checked=!!s.flags[id];
-    for(const id of settings) if(s.settings[id]!=null) $(id).value=s.settings[id];
     Object.assign(app.cam,s.cam);
     for(const group of ['tr1','doa','germs']) {
       for(const k of Object.keys(app[group])) {
@@ -270,29 +279,32 @@ window.Studio = (() => {
     }
     app.cam.vertJitter=+s.values.s3dJitter;app.cam.uvWarp=+s.values.s3dUv;
     app.cam.colorTint=+s.values.s3dTint;app.cam.autoOrbit=+s.flags.chkAutoOrbit;
-    app.extAudio.bands=clone(s.bands);app.extAudio.selectedBand=s.band;
-    $('audioVol').dispatchEvent(new Event('input'));
-    syncFftBandControls();
     app.shapeTarget=s.shapeTarget;setShapeChip(s.shape);setFxChip(s.fx);
     app.imgFit=s.imageFit;
     document.querySelectorAll('#imgFitPills .mini-pill').forEach(n=>n.classList.toggle('active',n.dataset.fit===s.imageFit));
     document.querySelectorAll('#shapeTargetPills button').forEach(n=>n.classList.toggle('active',n.dataset.ramtarget===s.shapeTarget));
+    sendCamToPs1();sendTr1SlidersToPs1();sendDoaSlidersToPs1();sendGermsSlidersToPs1();
+  }
+  function setUI(s) {
+    for(const id of (s.synthMode?synthIds:gameIds)) if(s.values[id]!=null) $(id).value=s.values[id];
+    for(const id of (s.synthMode?rackSettings:settings)) if(s.settings[id]!=null) $(id).value=s.settings[id];
+    app.extAudio.bands=clone(s.bands);app.extAudio.selectedBand=s.band;
+    $('audioVol').dispatchEvent(new Event('input'));
+    syncFftBandControls();
+    if(s.synthMode) {
+      SynthEffects.setRoutes(s.synthRoutes);
+      for(const n of SynthEffects.faders) if(s.values[n.id]==null) n.value=0;
+      VideoSynth.restore(s.synthMode);
+    } else setGameUI(s);
     syncSliderLabels();
-    SynthEffects.setRoutes(s.synthRoutes);
-    for(const n of SynthEffects.faders) if(s.values[n.id]==null) n.value=0;
-    VideoSynth.restore(s.synthMode || 0);
-    // Change the memory map before restoring its saved selection.
     if(!same(app.targetRect,s.target) || app.targetKind!==s.kind) {
       const r=s.target;
       setTargetRect(r.x,r.y,r.width,r.height,s.kind,true);
     }
-    if(!VideoSynth.active()) {
-      sendCamToPs1();sendTr1SlidersToPs1();sendDoaSlidersToPs1();sendGermsSlidersToPs1();
-    }
   }
   async function apply(s,{history=true,force=false,reseed=false,valid=()=>true}={}) {
     needConnection();
-    if(s.profile!==app.profileId) throw Error('The active game profile changed. Recall a matching scene first.');
+    if(s.profile!==app.profileId || !!s.synthMode!==VideoSynth.active()) throw Error('The PS1 program changed. Recall a matching scene first.');
     // A reply sent before Stop All, a pattern switch or an emulator restart
     // must not bring the previous picture or its live effects back.
     const generation=sessionGeneration, mode=VideoSynth.mode();
@@ -352,7 +364,7 @@ window.Studio = (() => {
     const start=await snap();
     const name=$('sceneName').value.trim() || 'Scene '+new Date().toLocaleTimeString();
     const data={name,start,...gameInfo()};
-    if($('chkImageLive').checked && app.pinnedImage) {
+    if(!start.synthMode && $('chkImageLive').checked && app.pinnedImage) {
       const {pixels,name,...rect}=app.pinnedImage;
       const bytes=new Uint8Array(pixels.buffer);
       let raw='';
@@ -366,13 +378,16 @@ window.Studio = (() => {
     notify('Saved scene “'+name+'” and its bookmark.');
   }
   async function recall(data) {
+    if(data.gameKey==='scene3d' && data.start.synthMode) {
+      throw Error('This scene uses an older PS1 program. Open its bookmark in Save States to view it.');
+    }
     Automation.stop();
     notify('Restoring '+data.name+'…','warn');
     await api('/api/savestates/load',{id:data.bookmark});
     $('chkImageLive').checked=false;
     await pollStatus();match(data);
     if(!await apply(data.start,{force:true,reseed:true,history:false})) return;
-    if(data.overlay) {
+    if(!data.start.synthMode && data.overlay) {
       const bytes=Uint8Array.from(atob(data.overlay),c=>c.charCodeAt(0));
       const rect=data.overlayRect || data.start.target;
       if(bytes.length!==rect.width*rect.height*2) throw Error('The saved image has an invalid size.');
@@ -390,7 +405,7 @@ window.Studio = (() => {
       $('chkImageLive').checked=true;
     }
     const needAudio=data.start.audio!=='off' && (data.start.audio!==app.extAudio.mode || data.start.trackName!==app.extAudio.trackName);
-    notify('Restored '+data.name+(needAudio?' · Reconnect the original audio source in Patchbay.':''),needAudio?'warn':'ok');
+    notify('Restored '+data.name+(needAudio?' · Reconnect the original audio source.':''),needAudio?'warn':'ok');
   }
   const listVersion={scenes:0,tracks:0};
   async function loadList(type) {
@@ -577,7 +592,8 @@ window.Studio = (() => {
       renderList('tracks',r.items);notify('Saved '+r.entry.name+'.');
     }
     function load(data) {
-      stop();position=0;take=data;$('trackName').value=data.name;
+      const prepared=StudioCore.prepareTrack(data);
+      stop();position=0;take=prepared;$('trackName').value=data.name;
       draw();notify('Loaded '+data.name+' · press Play to perform it.');
     }
     function init() {
@@ -586,19 +602,15 @@ window.Studio = (() => {
         <p class="studio-note">Record up to 10 minutes of moves, rack edits and effect triggers. Switch workspaces while recording. Playback starts from the current game position.</p>
         <div class="studio-row"><button class="btn btn-danger-outline" id="trackRecord">● Record</button><button class="btn btn-teal" id="trackPlay">▶ Play</button><output id="trackStats"></output></div>
         <canvas width="640" height="128" id="trackView" aria-label="Timeline events"></canvas>
-        <div class="studio-row track-labels"><span>Sliders & camera</span><span>Rack</span><span>Triggers</span></div>
+        <div class="studio-row track-labels"><span>Controls</span><span>Rack</span><span>Triggers</span></div>
         <div class="studio-row"><input id="trackName" maxlength="64" type="text" placeholder="Name this take" aria-label="Take name"><button class="btn" id="trackSave">Save take</button></div>
         <h3>Saved timelines</h3><div id="tracksList"></div>`;
       click('trackRecord',record);
       // Playback is long-lived. Keep its transport available as a stop button.
       $('trackPlay').addEventListener('click',()=>play().catch(report));
       click('trackSave',save);draw();
-      for(const id of ['btnStopAll','btnResetClean','btnUndoGlitch','btnRewind','btnRestart','btnLaunch3D','startSynth','vsPlay','vsReload']) {
-        $(id).addEventListener('click',()=>{
-          ++sessionGeneration;
-          PerformanceDeck.cancelInput();
-          if(playing || !recording || !['startSynth','vsPlay'].includes(id)) stop();
-        },true);
+      for(const id of ['btnStopAll','btnResetClean','btnUndoGlitch','btnRewind','btnRestart']) {
+        $(id).addEventListener('click',stopAutomation,true);
       }
       for(const b of document.querySelectorAll('[data-pattern], #vsPattern')) {
         b.addEventListener(b.id==='vsPattern'?'change':'click',()=>{
@@ -610,6 +622,12 @@ window.Studio = (() => {
     }
     return {init,draw,stop,action,sample,load,playing:()=>playing};
   })();
+
+  function stopAutomation() {
+    ++sessionGeneration;
+    PerformanceDeck.cancelInput();
+    Automation.stop();
+  }
 
 
   const getSeed=id=>{
@@ -771,7 +789,7 @@ window.Studio = (() => {
     }));
     $('scenesWorkspace').innerHTML=`
       <h2>Scenes</h2>
-      <p class="studio-note">Save a game bookmark with your current rack, sliders, camera, FFT bands, texture target and effect seed. Local songs and microphones need to be reconnected.</p>
+      <p class="studio-note">Save the current PS1 state with its controls, audio settings, rack and effect seed. Reconnect local songs and microphones after recall.</p>
       <div class="studio-row"><input type="text" id="sceneName" maxlength="64" placeholder="Name this scene" aria-label="Scene name"><button class="btn btn-teal" id="saveScene">Save scene</button></div>
       <h3>Scene library</h3>
       <p class="studio-note">Recall restores the saved PS1 state. Send settings to A or B to blend them in Performance → A/B Mix.</p>
@@ -796,7 +814,7 @@ window.Studio = (() => {
     window.CaptureStudio.init();window.LabStudio.init();window.PerformanceDeck.init();
     init();
   }
-  return {start,decoratePreset,shortcut,shortcutKey:action=>keys[action],pinList,onStatus,onAction,reflectRack,fetchRack,snap,snapshot,ranges,apply,show,restoreGesture};
+  return {start,decoratePreset,shortcut,shortcutKey:action=>keys[action],pinList,onStatus,onAction,reflectRack,fetchRack,snap,snapshot,ranges,apply,show,restoreGesture,stopAutomation};
 
 })();
 Studio.start();
