@@ -26,7 +26,8 @@
         <p>Choose 3D Test Scene to explore the cabin, Video Synth to play with patterns, or Load Game / BIOS to select a disc.</p>
         <p>In Synth, pick a pattern and drag on the PS1 screen to change hue and warp. Try Demo Beat or drop a song onto Audio input.</p>
         <p>While the synth runs, open Effects to corrupt the picture. Use Map Audio to send a frequency band to a picture control or glitch. Negative depth reverses the movement. Set Auto response to zero to see just your own routes.</p>
-        <p>Click Save Checkpoint before experimenting. Choose a target below the monitor and click an effect.</p>
+        <p>In Video Memory, the synth’s two buffers swap between display and drawing. Click either buffer or drag to select part of it for the Laboratory inspector.</p>
+        <p>Click Save Checkpoint before experimenting. In the cabin or a game, choose a target below the monitor and click an effect.</p>
         <p>Undo reverses the last change. Stop All turns off active effects. Reset to Clean restores the checkpoint.</p>
         <p><b>Keyboard shortcuts</b></p>
         <div id="keyReference"></div>
@@ -233,11 +234,21 @@
           </div>
         </div>
 
-        <!-- VIEW 2: FULL 1024x512 VRAM MEMORY MAP -->
+        <!-- VIEW 2: Physical VRAM or the synth's two alternating frame buffers -->
         <div class="vram-stage hidden" id="vramStage">
-          <canvas id="vramCanvas" width="1024" height="512"></canvas>
-          <canvas id="vramOverlay" width="1024" height="512"></canvas>
-          <div class="vram-tip">Drag anywhere to pick a custom texture or screen area</div>
+          <div class="vram-map">
+            <canvas id="vramCanvas" width="1024" height="512"></canvas>
+            <canvas id="vramOverlay" width="1024" height="512"></canvas>
+            <div class="vram-tip">Drag anywhere to pick a custom texture or screen area</div>
+          </div>
+          <div id="synthMemory" hidden>
+            <div class="segmented" role="group" aria-label="Video memory layout">
+              <button class="seg" id="vramBuffers" aria-pressed="true">Synth buffers</button>
+              <button class="seg" id="vramFull" aria-pressed="false">Full VRAM</button>
+            </div>
+            <span id="vramHint"></span>
+            <span id="vramSelection" title="Read this selection in Inspector → VRAM"></span>
+          </div>
         </div>
 
         <div class="monitor-playback">
@@ -501,6 +512,10 @@
         <button data-tool="evolve" aria-pressed="false">Evolution</button>
         <button data-tool="timeline" aria-pressed="false">Timeline <i id="timelineLight"></i></button>
       </nav>
+      <div id="vsUpgrade" role="status" hidden>
+        <span id="vsUpgradeText"></span>
+        <button class="btn btn-sm" id="vsReload">Restart Video Synth…</button>
+      </div>
     <section class="controls-col" id="studioWorkspace">
       <!-- ONE-CLICK INSTANT GLITCH PRESETS (AUTO-LOADED PER GAME PROFILE!) -->
       <div class="card presets-card">
@@ -1255,12 +1270,14 @@
   </footer>
   <script src="studio-core.js"></script>
   <script src="previews.js"></script>
+  <script src="vram-map.js"></script>
   <script src="app.js"></script>
   <script src="capture.js"></script>
   <script src="lab.js"></script>
   <script src="performance.js"></script>
   <script src="synth-routing.js"></script>
   <script src="synth-effects.js"></script>
+  <script src="synth-session.js"></script>
   <script src="synth.js"></script>
   <script src="studio.js"></script>
 </body>

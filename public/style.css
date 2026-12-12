@@ -562,11 +562,35 @@ body[data-workspace=lab] .studio { --dock-min: 440px; }
   min-height: 200px;
   width: 100%;
   background: #06070b;
-  cursor: crosshair;
   user-select: none;
   display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.vram-map { position: relative; cursor: crosshair; flex: 1; }
+#vramOverlay { touch-action: none; }
+.synth-running .vram-tip { display: none; }
+#synthMemory {
+  display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 3px 8px;
+  flex-wrap: wrap;
+  padding: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--surface);
+  box-shadow: var(--bevel);
+}
+#vramSelection {
+  margin-left: auto;
+  padding: 4px 6px;
+  font: 11px var(--mono);
+  color: var(--teal);
+  background: var(--well);
+  box-shadow: var(--inset);
+}
+@container (max-width: 640px) {
+  #vramHint { order: 1; width: 100%; padding: 1px 4px 3px; }
 }
 
 .vram-stage canvas {

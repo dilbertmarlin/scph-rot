@@ -23,8 +23,9 @@ if not exist "%~dp0emulator\pcsx-redux.exe" (
   )
 )
 
-echo.
-echo Starting SCPH-ROT at http://127.0.0.1:3333 ...
-start "" "http://127.0.0.1:3333"
-node server.js
-pause
+node scripts\launch.js
+if errorlevel 1 (
+  echo.
+  pause
+  exit /b 1
+)

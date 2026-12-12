@@ -403,10 +403,11 @@ local function validSynthValue(field, v)
     return source >= 1 and source <= 4 and target >= 1 and target <= 11 and v % 1000 <= 200
 end
 
-local function synthJson(ctrl)
+local function synthJson(ctrl, legacy)
     if not ctrl then return nil end
     local fields = {}
     for i, field in ipairs(synthFields) do
+        if legacy and i > 7 then break end
         local v = tonumber(ctrl[field[2]])
         if not validSynthValue(field, v) then return nil end
         fields[i] = string.format('"%s":%d', field[1], v)
@@ -1044,11 +1045,21 @@ PCSX.WebServer.Handlers['glitch_status'] = wrapHandler(function()
     for i = 0, 3 do table.insert(anchorList, state.anchors[i] ~= nil and 'true' or 'false') end
     local s3d = readScene3DInfo()
     local synth = s3d.active and synthJson(synthControl())
+    local synthInfo = synth and ',"synth":' .. synth or ''
+    if s3d.active and not synth then
+        -- A SYN1 save can bring its old executable back with it. Identify
+        -- the picture without ever writing the extended controls into it.
+        local ctrl = ffi.cast('int32_t*', getMem() + CTRL_OFFSET)
+        if ctrl[13] == 0x53594E31 and ctrl[14] <= 4 then
+            local legacy = synthJson(ctrl, true)
+            if legacy then synthInfo = ',"legacySynth":' .. legacy end
+        end
+    end
     local s3dJson = s3d.active and string.format(
         '{"active":true,"camX":%d,"camY":%d,"camZ":%d,"camYaw":%d,"camPitch":%d,"autoOrbit":%d,"vertJitter":%d,"uvWarp":%d,"colorTint":%d,"meshAddr":%d,"meshBytes":%d%s}',
         s3d.camX, s3d.camY, s3d.camZ, s3d.camYaw, s3d.camPitch,
         s3d.autoOrbit, s3d.vertJitter, s3d.uvWarp, s3d.colorTint, s3d.meshAddr, s3d.meshBytes,
-        synth and ',"synth":' .. synth or ''
+        synthInfo
     ) or '{"active":false}'
 
     local live = state.live

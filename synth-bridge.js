@@ -26,6 +26,11 @@ function supported(patch) {
     fields.every(([key], i) => validValue(patch[key], i));
 }
 
+function legacy(patch) {
+  return !!patch && patch.mode <= 4 && Object.keys(patch).length === legacyCount &&
+    fields.slice(0, legacyCount).every(([key], i) => validValue(patch[key], i));
+}
+
 function createSynthBridge({ sendControlToLua, pcsxLua, stopAllEffects, resetToClean }) {
   // Each WebSocket message must produce at most one line on the Lua stream.
   function forwardControl(line) {
@@ -73,7 +78,7 @@ function createSynthBridge({ sendControlToLua, pcsxLua, stopAllEffects, resetToC
     return restored;
   }
 
-  return { supported, forwardControl, set, stop, reset };
+  return { supported, legacy, forwardControl, set, stop, reset };
 }
 
 module.exports = { createSynthBridge };

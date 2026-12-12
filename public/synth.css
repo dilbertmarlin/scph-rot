@@ -1,4 +1,17 @@
 /* The synthesizer is another instrument in the existing property sheet. */
+#vsUpgrade {
+  flex: none;
+  padding: 8px;
+  font: 12px/1.45 var(--sans);
+  color: var(--amber);
+  background: var(--well);
+  box-shadow: var(--inset);
+}
+#vsReload { margin-top: 5px; }
+.synth-limited #vsQuick button,
+.synth-limited #synthFxWorkspace > :not(.panel-heading,#vsFxAudio,#vsRack),
+.synth-limited #synthFxWorkspace .stack-pill { display: none; }
+.synth-patterns button:disabled img { opacity: .45; }
 .synth-running #scene3dBar { display: none; }
 .synth-running :is(.target-bar, #activeTargetBadge), #vsQuick { display: none; }
 .synth-running #vsQuick {

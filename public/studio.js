@@ -3,7 +3,7 @@ window.Studio = (() => {
   const {controls,topology,vary,clamp}=StudioCore;
   const clone=structuredClone;
   const game=()=>app.currentGame?.gameKey || 'ps1_bios';
-  const gameInfo=()=>({gameKey:game(),gameTitle:app.currentGame?.gameTitle || 'PS1'});
+  const gameInfo=()=>({gameKey:game(),gameTitle:VideoSynth.active() ? 'Video Synth · '+VideoSynth.name() : app.currentGame?.gameTitle || 'PS1'});
   const needConnection=()=>{ if(!app.connected) throw Error('Start the 3D test scene or load a game first.'); };
   const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -66,7 +66,7 @@ window.Studio = (() => {
   let parent=null,children=[],chosen=-1,parentSource=null,busy=false;
   function ranges(synthMode) {
     const out={};
-    const bars=synthMode?['vsSliders','vsFxSliders']:[profileBars[app.profileId]];
+    const bars=synthMode?(VideoSynth.limited()?['vsSliders']:['vsSliders','vsFxSliders']):[profileBars[app.profileId]];
     for(const bar of bars) if(bar) for(const n of $(bar).querySelectorAll('input[type=range]')) {
       out[n.id]=[+n.min,+n.max,n.getAttribute('aria-label') || n.closest('.slider-group').querySelector('span').textContent];
     }
@@ -112,6 +112,7 @@ window.Studio = (() => {
     return wrap;
   }
   function pinList() {
+    if(VideoSynth.active() && VideoSynth.limited()) return [];
     const source=VideoSynth.active()?SynthRouting.presets:app.profile?.presets || [];
     const pins=source.filter(p=>favorites.has(p.id));
     return pins.length?pins:source;
@@ -172,6 +173,7 @@ window.Studio = (() => {
     }
   }
   function onStatus(data) {
+    if(parent && !!parent.synthMode!==VideoSynth.active()) clearEvolution();
     const next=(data.connected?game():'offline')+'|'+app.profileId;
     if(next!==session || data.recovering || data.rescueCount>app.lastRescueCount) {
       session=next;gestures.clear();++epoch;
@@ -261,14 +263,15 @@ window.Studio = (() => {
     app.imgFit=s.imageFit;
     document.querySelectorAll('#imgFitPills .mini-pill').forEach(n=>n.classList.toggle('active',n.dataset.fit===s.imageFit));
     document.querySelectorAll('#shapeTargetPills button').forEach(n=>n.classList.toggle('active',n.dataset.ramtarget===s.shapeTarget));
-    if(!same(app.targetRect,s.target) || app.targetKind!==s.kind) {
-      const r=s.target;
-      setTargetRect(r.x,r.y,r.width,r.height,s.kind,true);
-    }
     syncSliderLabels();
     SynthEffects.setRoutes(s.synthRoutes);
     for(const n of SynthEffects.faders) if(s.values[n.id]==null) n.value=0;
     VideoSynth.restore(s.synthMode || 0);
+    // Change the memory map before restoring its saved selection.
+    if(!same(app.targetRect,s.target) || app.targetKind!==s.kind) {
+      const r=s.target;
+      setTargetRect(r.x,r.y,r.width,r.height,s.kind,true);
+    }
     sendCamToPs1();sendTr1SlidersToPs1();sendDoaSlidersToPs1();sendGermsSlidersToPs1();
   }
   async function apply(s,{history=true,force=false,reseed=false}={}) {

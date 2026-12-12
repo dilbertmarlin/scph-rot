@@ -2,8 +2,8 @@
  * SCPH-ROT - 60 FPS WebSocket Video Engine & Interactive 3D PS1 Controller
  */
 
-const VRAM_W = 1024;
-const VRAM_H = 512;
+const VRAM_W = VramMap.full.width;
+const VRAM_H = VramMap.full.height;
 
 const BAYER4 = [
   [-4,  0, -3,  1],
@@ -562,30 +562,7 @@ function applyProfileToUI(profile) {
   app.profileSig = sig;
   app.profileId = profile.id;
 
-  const badge = profile.badge || profile.name || 'Auto-Detect';
-  $('profileBadge').textContent = badge.replace(/^Hardware GPU /, 'GPU ').replace(/ Profile( Active)?$/, '');
-  $('profileBadge').title = badge;
-
-  // Sync smartRegions & labels from hardware-verified / profile targets
-  const nextRegions = {};
-  for (const t of (profile.vramTargets || [])) {
-    nextRegions[t.id] = { ...t.rect, secondary: t.secondary };
-    TARGET_LABELS[t.id] = t.label;
-  }
-  app.smartRegions = { ...app.smartRegions, ...nextRegions };
-
-  // Render dynamic VRAM target pills below the monitor
-  const pillsEl = $('targetPills');
-  pillsEl.innerHTML = '';
-  for (const t of (profile.vramTargets || [])) {
-    const btn = document.createElement('button');
-    btn.className = 'target-pill' + (t.id === app.targetKind ? ' active' : '');
-    btn.dataset.target = t.id;
-    btn.textContent = t.label;
-    btn.title = `${t.desc || t.label} (${t.rect.x},${t.rect.y} ${t.rect.width}x${t.rect.height})`;
-    btn.addEventListener('click', () => selectNamedTarget(t.id));
-    pillsEl.appendChild(btn);
-  }
+  syncVideoMemory(profileChanged);
 
   // Render dynamic 3D & RAM target pills in Glitch & Warp tab
   const ramPillsEl = $('shapeTargetPills');
@@ -635,23 +612,76 @@ function applyProfileToUI(profile) {
     presetsEl.appendChild(Studio.decoratePreset(btn, p));
   }
 
-  // Select default target when switching games/profiles, or refresh rect coords if same target updated!
-  if (profileChanged && profile.defaultTarget && app.smartRegions[profile.defaultTarget]) {
-    selectNamedTarget(profile.defaultTarget);
+  if (profileChanged && !VideoSynth.active()) {
     if (profile.id === 'tomb_raider_1') {
       notify('Tomb Raider profile loaded with VRAM pages, CLUT palettes and 3D presets.');
     } else if (profile.id === 'dead_or_alive') {
       notify('Dead or Alive Profile loaded — exact 512x480 VRAM pages, fighter/skeleton 3D sliders & arena presets ready!');
     }
+  }
+}
+
+let synthMemoryActive = false;
+let cabinSelection = null;
+let vramView = VramMap.full;
+let vramDrag = null;
+
+// A synth and the cabin share one executable and game profile. Never let
+// a later auto-detect response replace the live synth map with that profile.
+function syncVideoMemory(profileChanged = false) {
+  const synth = VideoSynth.active();
+  const profile = app.profile;
+  const switched = synth !== synthMemoryActive;
+  if (!switched && synth) return;
+  synthMemoryActive = synth;
+  if (switched && synth) {
+    cabinSelection = profile?.id === 'scene3d' ? { kind: app.targetKind, ...app.targetRect } : null;
+  }
+  if (switched) setVramView(synth ? VramMap.split : VramMap.full);
+  const badge = synth ? 'Video Synth' : profile?.badge || profile?.name || 'Auto-Detect';
+  $('profileBadge').textContent = badge.replace(/^Hardware GPU /, 'GPU ').replace(/ Profile( Active)?$/, '');
+  $('profileBadge').title = badge;
+
+  const targets = synth ? VramMap.buffers : profile?.vramTargets || [];
+  const pillsEl = $('targetPills');
+  pillsEl.replaceChildren();
+  app.smartRegions = {};
+  for (const t of targets) {
+    app.smartRegions[t.id] = { ...t.rect, secondary: t.secondary };
+    TARGET_LABELS[t.id] = t.label;
+    const btn = document.createElement('button');
+    btn.className = 'target-pill';
+    btn.dataset.target = t.id;
+    btn.textContent = t.label;
+    btn.title = `${t.desc || t.label} (${t.rect.x},${t.rect.y} ${t.rect.width}x${t.rect.height})`;
+    btn.addEventListener('click', () => selectNamedTarget(t.id));
+    pillsEl.appendChild(btn);
+  }
+
+  // Changing modes is a display update. Don't move a running texture
+  // injector or RAM stream onto the synth's live framebuffers.
+  if (synth) return selectNamedTarget('bufferA', true);
+  if (switched && cabinSelection && profile?.id === 'scene3d') {
+    const { x, y, width, height, kind } = cabinSelection;
+    setTargetRect(x, y, width, height, kind, true);
+  } else if (switched || profileChanged) {
+    selectNamedTarget(profile?.defaultTarget || 'screen', switched);
   } else if (app.targetKind !== 'custom' && app.smartRegions[app.targetKind]) {
-    const box = app.smartRegions[app.targetKind];
-    setTargetRect(box.x, box.y, box.width, box.height, app.targetKind);
+    selectNamedTarget(app.targetKind);
   } else {
     drawVramOverlay();
+  }
+  if (switched) {
+    window.LabStudio?.syncVramBounds?.();
+    if (app.imgSource) renderImagePreview();
   }
 }
 
 function setTargetRect(x, y, w, h, kind = null, silent = false) {
+  // Older synth snapshots may still carry the house or texture atlas.
+  if (synthMemoryActive && kind && kind !== 'custom' && !app.smartRegions[kind]) {
+    return selectNamedTarget('bufferA', true);
+  }
   const cx = Math.max(0, Math.min(VRAM_W - 1, Math.round(x)));
   const cy = Math.max(0, Math.min(VRAM_H - 1, Math.round(y)));
   const cw = Math.max(1, Math.min(VRAM_W - cx, Math.round(w)));
@@ -675,17 +705,17 @@ function setTargetRect(x, y, w, h, kind = null, silent = false) {
   $('activeTargetBadge').textContent = `Targeting: ${TARGET_LABELS[app.targetKind] || 'Custom'}`;
   drawVramOverlay();
 
-  if (silent) return;
+  if (synthMemoryActive) window.LabStudio?.syncVramBounds?.();
+  if (silent || synthMemoryActive) return;
   if (app.imgSource) renderImagePreview();
   if ($('chkImageLive').checked) pushImageLiveDebounced();
   if ($('chkVideoLive').checked) syncVideoFxLive();
   if ($('chkRamStream').checked) syncRamStreamLive();
 }
 
-function selectNamedTarget(kind) {
-  app.targetKind = kind;
+function selectNamedTarget(kind, silent = false) {
   const box = app.smartRegions[kind] || app.smartRegions.screen || { x: 0, y: 0, width: 320, height: 240 };
-  setTargetRect(box.x, box.y, box.width, box.height, kind);
+  setTargetRect(box.x, box.y, box.width, box.height, kind, silent);
 }
 
 async function autoDetectRegions(silent = false) {
@@ -710,13 +740,38 @@ const vramImgData = vramCtx.createImageData(VRAM_W, VRAM_H);
 const vramOverlay = $('vramOverlay');
 const ovCtx = vramOverlay.getContext('2d');
 
+function setVramView(view) {
+  vramDrag = null;
+  vramView = view;
+  for (const canvas of [vramCanvas, vramOverlay]) {
+    canvas.width = view.width;
+    canvas.height = view.height;
+  }
+  $('synthMemory').hidden = !synthMemoryActive;
+  for (const [id, layout] of [['vramBuffers', VramMap.split], ['vramFull', VramMap.full]]) {
+    $(id).classList.toggle('active', layout === view);
+    $(id).setAttribute('aria-pressed', layout === view);
+  }
+  paintVram();
+  drawVramOverlay();
+}
+
+function paintVram() {
+  for (const t of vramView.tiles) {
+    vramCtx.putImageData(vramImgData, t.dx, t.dy, t.x, t.y, t.width, t.height);
+  }
+}
+
+$('vramBuffers').onclick = () => setVramView(VramMap.split);
+$('vramFull').onclick = () => setVramView(VramMap.full);
+
 function drawVramOverlay() {
-  ovCtx.clearRect(0, 0, VRAM_W, VRAM_H);
+  ovCtx.clearRect(0, 0, vramView.width, vramView.height);
   const drawZone = (box, title, color) => {
     if (!box) return;
     ovCtx.strokeStyle = color;
     ovCtx.lineWidth = 1.5;
-    ovCtx.setLineDash([5, 5]);
+    ovCtx.setLineDash(synthMemoryActive ? [] : [5, 5]);
     ovCtx.strokeRect(box.x + 1, box.y + 1, Math.max(1, box.width - 2), Math.max(1, box.height - 2));
     ovCtx.setLineDash([]);
     ovCtx.save();
@@ -732,11 +787,12 @@ function drawVramOverlay() {
     ovCtx.restore();
   };
 
-  // Draw EVERY real hardware-detected / profile-verified zone cleanly!
-  const vTargets = (app.profile && app.profile.vramTargets) || [];
+  const vTargets = synthMemoryActive ? VramMap.buffers : app.profile?.vramTargets || [];
   for (const t of vTargets) {
     if (!t.overlayLabel || t.id === 'everything' || t.id === 'textures') continue;
-    drawZone(t.rect, t.overlayLabel, t.overlayColor || 'rgba(130, 200, 255, 0.7)');
+    for (const box of VramMap.project(vramView, t.rect)) {
+      drawZone(box, t.overlayLabel, t.overlayColor || 'rgba(130, 200, 255, 0.7)');
+    }
     if (t.secondary) {
       drawZone(t.secondary, `${t.overlayLabel} #2`, t.overlayColor || 'rgba(130, 200, 255, 0.55)');
     }
@@ -750,14 +806,25 @@ function drawVramOverlay() {
 
   // Highlight the user's currently selected target box (and its secondary mirror if active!)
   const { x, y, width, height } = app.targetRect;
+  const selectedBoxes = VramMap.project(vramView, app.targetRect);
+  if (synthMemoryActive) {
+    $('vramSelection').textContent = `${x},${y} · ${width} × ${height}`;
+    $('vramHint').textContent = vramView === VramMap.full ? '1024 × 512 · Only buffers A and B feed the synth.'
+      : selectedBoxes.length ? 'Display and draw swap each frame. Click a buffer or drag to select.'
+      : 'Selection outside the buffers. Choose Full VRAM to see it.';
+  }
   const drawHighlight = (rx, ry, rw, rh) => {
-    ovCtx.fillStyle = 'rgba(0, 232, 198, 0.14)';
-    ovCtx.fillRect(rx, ry, rw, rh);
+    if (!synthMemoryActive || app.targetKind === 'custom') {
+      ovCtx.fillStyle = 'rgba(0, 232, 198, 0.14)';
+      ovCtx.fillRect(rx, ry, rw, rh);
+    }
     ovCtx.strokeStyle = '#00e8c6';
     ovCtx.lineWidth = 2.5;
     ovCtx.strokeRect(rx + 1, ry + 1, Math.max(1, rw - 2), Math.max(1, rh - 2));
   };
-  drawHighlight(x, y, width, height);
+  for (const box of selectedBoxes) {
+    drawHighlight(box.x, box.y, box.width, box.height);
+  }
   const activeRegion = app.smartRegions[app.targetKind];
   if (app.targetKind !== 'custom' && activeRegion && activeRegion.secondary) {
     const s = activeRegion.secondary;
@@ -782,33 +849,36 @@ async function pullVram() {
       dst[j + 2] = ((p >> 10) & 0x1F) << 3;
       dst[j + 3] = 255;
     }
-    vramCtx.putImageData(vramImgData, 0, 0);
+    paintVram();
   } catch {} finally { app.vramBusy = false; }
 }
 
-let draggingVram = false;
-let dragStart = { x: 0, y: 0 };
-function pointerToVram(e) {
-  const r = vramOverlay.getBoundingClientRect();
-  const scale = Math.min(r.width / VRAM_W, r.height / VRAM_H);
-  const left = r.left + (r.width - VRAM_W * scale) / 2;
-  const top = r.top + (r.height - VRAM_H * scale) / 2;
-  return {
-    x: Math.max(0, Math.min(VRAM_W - 1, Math.floor((e.clientX - left) / scale))),
-    y: Math.max(0, Math.min(VRAM_H - 1, Math.floor((e.clientY - top) / scale))),
-  };
-}
-vramOverlay.addEventListener('mousedown', (e) => {
-  draggingVram = true;
-  dragStart = pointerToVram(e);
-  setTargetRect(dragStart.x, dragStart.y, 32, 32, 'custom');
+vramOverlay.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || e.button !== 0) return;
+  const point = VramMap.locate(vramView, vramOverlay.getBoundingClientRect(), e);
+  if (!point) return;
+  vramOverlay.setPointerCapture(e.pointerId);
+  vramDrag = point;
+  if (!synthMemoryActive) setTargetRect(point.x, point.y, 32, 32, 'custom');
 });
-window.addEventListener('mousemove', (e) => {
-  if (!draggingVram) return;
-  const cur = pointerToVram(e);
-  setTargetRect(Math.min(dragStart.x, cur.x), Math.min(dragStart.y, cur.y), Math.max(16, Math.abs(cur.x - dragStart.x)), Math.max(16, Math.abs(cur.y - dragStart.y)), 'custom');
+vramOverlay.addEventListener('pointermove', (e) => {
+  if (!vramDrag || !vramOverlay.hasPointerCapture(e.pointerId)) return;
+  const cur = VramMap.locate(vramView, vramOverlay.getBoundingClientRect(), e, vramDrag.tile);
+  if (!cur) return;
+  const dx = Math.abs(cur.x - vramDrag.x), dy = Math.abs(cur.y - vramDrag.y);
+  if (!vramDrag.moved && dx + dy < 3) return;
+  vramDrag.moved = true;
+  setTargetRect(Math.min(vramDrag.x, cur.x), Math.min(vramDrag.y, cur.y),
+    synthMemoryActive ? dx + 1 : Math.max(16, dx), synthMemoryActive ? dy + 1 : Math.max(16, dy), 'custom');
 });
-window.addEventListener('mouseup', () => { draggingVram = false; });
+vramOverlay.addEventListener('pointerup', (e) => {
+  if (!vramDrag || vramDrag.moved || !synthMemoryActive || !vramOverlay.hasPointerCapture(e.pointerId)) return;
+  const { x, y } = vramDrag;
+  const hit = VramMap.buffers.find(({rect}) => x < rect.width && y >= rect.y && y < rect.y + rect.height);
+  if (hit) selectNamedTarget(hit.id);
+  else setTargetRect(x, y, 32, 32, 'custom');
+});
+vramOverlay.addEventListener('lostpointercapture', () => { vramDrag = null; });
 
 // =========================================================================
 // TAB 1: SHAPE WARP & VIDEO FX
@@ -832,7 +902,7 @@ function getVideoFxPayload(continuous) {
 }
 
 const syncVideoFxLive = debounce(async () => {
-  if (!app.connected) return;
+  if (!app.connected || synthMemoryActive) return;
   try { await api('/api/vram/glitch', getVideoFxPayload($('chkVideoLive').checked)); }
   catch (e) { notify(e.message, 'err'); }
 }, 70);
@@ -1033,7 +1103,7 @@ async function pushImageToPs1(keepLive, rect = app.targetRect, propagate = false
 }
 
 const pushImageLiveDebounced = debounce(() => {
-  if ($('chkImageLive').checked) pushImageToPs1(true);
+  if (!synthMemoryActive && $('chkImageLive').checked) pushImageToPs1(true);
 }, 55);
 
 // =========================================================================
@@ -1056,7 +1126,7 @@ function getRamArtPayload(continuous) {
 }
 
 const syncRamStreamLive = debounce(async () => {
-  if (!app.connected) return;
+  if (!app.connected || synthMemoryActive) return;
   try { await api('/api/vram/ram-feed', getRamArtPayload($('chkRamStream').checked)); }
   catch (e) { notify(e.message, 'err'); }
 }, 60);
@@ -2675,6 +2745,7 @@ async function scanGamesLibrary(dir, silent = false) {
 // STATUS POLLING & 3D SCENE AUTO-SYNC
 // =========================================================================
 function updatePlayback({ connected, canRebirth: canRewind, flow }) {
+  app.paused = connected && flow?.running === false;
   $('playback').hidden = !connected && !canRewind;
   for (const id of ['btnPlayPause', 'btnRestart', 'btnSaveCheckpoint']) {
     $(id).hidden = !connected;
@@ -2683,15 +2754,30 @@ function updatePlayback({ connected, canRebirth: canRewind, flow }) {
   $('pauseLabel').hidden = !flow?.running;
 }
 
+function updateSceneLabel() {
+  if (!app.connected) return;
+  $('connLabel').textContent = VideoSynth.active()
+    ? 'Video Synth · ' + VideoSynth.name() + (app.paused ? ' (Paused)' : '')
+    : app.paused ? 'PS1 Connected (Paused)' : app.scene3dActive
+      ? 'PS1 3D Scene Running · Drag Screen or WASD to Explore'
+      : 'PS1 Connected & Running';
+}
+
+let statusRequest = 0, lastStatus = 0;
 async function pollStatus() {
+  const request = ++statusRequest;
+  const requestedAt = performance.now();
+  let data;
   try {
-    const data = await api('/api/status');
+    data = await api('/api/status');
+    if (request < lastStatus) return;
+    lastStatus = request;
     const wasConnected = app.connected;
     const was3D = app.scene3dActive;
     app.connected = Boolean(data.connected);
     updatePlayback(data);
     app.scene3dActive = Boolean(app.connected && data.scene3d?.active);
-    VideoSynth.onStatus(data);
+    VideoSynth.onStatus(data, requestedAt);
     app.defaultBios = data.defaultBios || '';
     if (data.gameIdentity) app.currentGame = data.gameIdentity;
     if (data.profile) applyProfileToUI(data.profile);
@@ -2728,12 +2814,8 @@ async function pollStatus() {
       badge.textContent = 'Auto-Rebirth Recovering...';
       badge.className = 'status-hint recovering';
     } else if (app.connected) {
-      const running = data.flow && data.flow.running;
       dot.className = 'status-dot online';
-      lbl.textContent = !running ? 'PS1 Connected (Paused)' : VideoSynth.active()
-        ? 'Video Synth · ' + VideoSynth.name() : app.scene3dActive
-        ? 'PS1 3D Scene Running · Drag Screen or WASD to Explore'
-        : 'PS1 Connected & Running';
+      updateSceneLabel();
       if (data.hasDiskCheckpoint) {
         badge.textContent = 'Checkpoint on disk';
         badge.className = 'status-hint protected';
@@ -2822,7 +2904,14 @@ async function pollStatus() {
         advL.appendChild(div);
       }
     }
-  } catch {
+  } catch (error) {
+    if (request < lastStatus) return;
+    lastStatus = request;
+    if (data) {
+      console.error('Studio status rendering failed', error);
+      notify('Could not refresh the studio controls. ' + error.message, 'err');
+      return;
+    }
     app.connected = false;
     app.scene3dActive = false;
     VideoSynth.onStatus({ connected: false });

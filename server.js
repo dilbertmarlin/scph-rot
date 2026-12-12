@@ -17,6 +17,7 @@ const { spawn, execFileSync } = require('child_process');
 const { PROFILES, resolveProfile, buildDynamicVramTargets } = require('./profiles');
 const { readJsonStore, writeJsonStore, createRackController, countRack } = require('./rack');
 const { createSynthBridge } = require('./synth-bridge');
+const buildAtStartup = require('./studio-build').studioBuild();
 
 const PORT = Number(process.env.PORT || 3333);
 const STREAM_PORT = Number(process.env.STREAM_PORT || 3334);
@@ -2759,8 +2760,13 @@ async function handleRequest(req, res, pathname, query, sendJson) {
           const luaRes = await pcsxLua('glitch_status', {}, 'GET');
           if (luaRes.ok && luaRes.data && luaRes.data.ok) {
             lua = luaRes.data;
-            // A running first-generation scene has no corruption block.
-            if (lua.scene3d?.synth && !synthBridge.supported(lua.scene3d.synth)) delete lua.scene3d.synth;
+            // An old emulator or save can still be displaying a synth. Keep
+            // that information distinct from permission to write SYN2 controls.
+            const scene = lua.scene3d;
+            if (scene?.synth && !synthBridge.supported(scene.synth)) {
+              if (synthBridge.legacy(scene.synth)) scene.legacySynth = scene.synth;
+              delete scene.synth;
+            }
             if (lua.anchors && lua.anchors[0]) engine.hasCheckpoint = true;
             engine.scene3d = lua.scene3d || { active: false };
             engine.watchdog.lastLuaStaticRam = lua.staticRamFrames || 0;
@@ -2779,6 +2785,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
         streamConnected: Boolean(engine.luaSocket && !engine.luaSocket.destroyed),
         scene3dBuilt: fs.existsSync(SCENE3D_EXE),
         synthSupported: 2,
+        studioBuild: buildAtStartup,
         scene3d: connected && lua ? engine.scene3d : { active: false },
         discSerial: engine.discSerial,
         gameIdentity: getCurrentGameIdentity(),
@@ -3802,7 +3809,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
     const fullPath = path.join(PUBLIC_DIR, safeRel);
     if (fullPath.startsWith(PUBLIC_DIR) && fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
       const ext = path.extname(fullPath).toLowerCase();
-      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
       fs.createReadStream(fullPath).pipe(res);
       return;
     }
@@ -3841,3 +3848,5 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log('==========================================================');
   console.log('');
 });
+
+module.exports = { server, tcpServer };

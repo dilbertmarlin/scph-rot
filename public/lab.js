@@ -17,7 +17,7 @@ window.LabStudio = (() => {
   let gameKey, profile, lastStatus, lastRead, edit, undoEdit, results;
   let panel = 'discover', currentCategory = 'texture';
   let scanning = false, reading = false, saving = false, writing = false, loading = false;
-  let generation = 0;
+  let generation = 0, manualBounds = false;
 
   function message(text, issue = false) {
     sub('labMessage', text);
@@ -177,6 +177,8 @@ window.LabStudio = (() => {
       gameKey = key;
       generation++;
       profile = results = lastRead = edit = undoEdit = null;
+      manualBounds = false;
+      syncVramBounds();
       $('labEdit').hidden = true;
       $('labLive').checked = false;
       $('labName').value = $('labRamName').value = $('labVramName').value = '';
@@ -198,7 +200,8 @@ window.LabStudio = (() => {
     sub('labBridge', state);
     if (prior !== state && !scanning) message(connected ? 'Scan the current scene or inspect memory directly.' : 'Launch a game or the 3D Test Scene to sample memory.');
     $('labScan').disabled = !connected || scanning;
-    sub('labIdentity', connected ? profile?.name || data.gameIdentity?.gameTitle || 'PS1' : 'No game connected');
+    sub('labIdentity', !connected ? 'No game connected' : VideoSynth.active()
+      ? 'Video Synth · ' + VideoSynth.name() : profile?.name || data.gameIdentity?.gameTitle || 'PS1');
     sub('labStats', connected ? [data.streamFps + ' fps', (gpu?.totalPolys ?? '—') + ' polygons', Number.isInteger(data.lua?.rawPC) ? 'PC ' + hex(data.lua.rawPC, 8) : 'No PC'].join(' · ') : 'Waiting for PCSX-Redux');
     const info = {
       Game: connected ? key : '—',
@@ -424,6 +427,16 @@ window.LabStudio = (() => {
     }, 500);
   }
 
+  // Suggest the selected frame on the synth. Don't overwrite a rectangle
+  // the user typed, a pending read, or the bounds of a loaded edit.
+  function syncVramBounds() {
+    if (!$('labBounds') || manualBounds || loading || writing || edit) return;
+    for (const field of ['X', 'Y', 'Width', 'Height']) {
+      const input = $('lab' + field);
+      input.value = VideoSynth.active() ? app.targetRect[field.toLowerCase()] : input.defaultValue;
+    }
+  }
+
   function vramTarget() {
     const [x, y, width, height] = ['X', 'Y', 'Width', 'Height'].map(key => $('lab' + key).valueAsNumber);
     if (![x, y, width, height].every(Number.isInteger) || x < 0 || y < 0 || width < 1 ||
@@ -531,6 +544,7 @@ window.LabStudio = (() => {
   }
 
   function bindVram() {
+    $('labBounds').oninput = () => { manualBounds = true; };
     on('labShow', showVram);
     on('labSelection', () => loadRect(app.targetRect));
     on('labReadVram', () => { try { loadRect(vramTarget()); } catch (err) { report(err); } });
@@ -664,5 +678,5 @@ window.LabStudio = (() => {
     };
   }
 
-  return { init, onStatus };
+  return { init, onStatus, syncVramBounds };
 })();

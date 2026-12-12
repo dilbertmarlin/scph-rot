@@ -24,7 +24,7 @@ The browser, long-running Node host, local files and PCSX-Redux run together on 
 
 ## PS1 Video Synth
 
-Choose **Video Synth** on the title screen, then **Demo Beat** for a 128 BPM pulse. From the cabin, choose **Synth → Start Video Synth** to switch without rebooting. Save your progress first if you're playing a disc game, since starting the built-in scene replaces that session.
+Choose **Video Synth** on the title screen, then **Demo Beat** for a 128 BPM pulse. From the cabin, open **Synth** and click any pattern to play it immediately. Save your progress first if you're playing a disc game, since starting the built-in scene replaces that session.
 
 [![Crystal Grove with the six synth patterns, Demo Beat and live spectrum](docs/screenshots/synth.jpg)](docs/screenshots/synth.jpg)
 
@@ -55,7 +55,13 @@ Press **B** or choose **Corrupt Synth** to try a random combination. Open **Effe
 
 **Scenes** saves the pattern, controls and routing. Press **T** to record and finish a control sequence. For video with sound, start a song or demo beat, select **Capture → Include Circuit Lab song or demo beat**, then press **V** to start and stop recording. Microphone input drives the visuals but is excluded from recordings.
 
-If upgrading from a previous build, restart the host and emulator through `launch.bat` and start a fresh synth session. Older PS1 save states contain the previous executable and cannot run the new effects.
+### Inspect synth video memory
+
+[![Ribbon Orbit in the two PS1 frame buffers alongside the synth corruption controls](docs/screenshots/synth-memory.jpg)](docs/screenshots/synth-memory.jpg)
+
+Choose **Video Memory → Synth buffers** to see both 320 × 240 pages side by side. The PS1 draws into one page while displaying the other, then swaps them. Click a buffer or drag a rectangle to select it for **Laboratory → VRAM**. The coordinates refer to physical memory in both layouts. **Full VRAM** shows all 1024 × 512 words, including any unused textures left over from the cabin. **Back to Cabin** restores the cabin map and target.
+
+**After an update**, save your work, close PCSX-Redux, stop the old host with Ctrl+C and run `launch.bat`. The launcher checks the running build before opening the studio. If an older PS1 save state brings back an incompatible executable, choose **Restart Video Synth…** to start a fresh session.
 
 ## Screenshot walkthrough
 
