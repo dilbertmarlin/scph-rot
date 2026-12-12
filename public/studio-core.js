@@ -86,6 +86,10 @@
     if (p>=1) return copy(b);
     const out = copy(p<0.5 ? a : b);
     interpolate(out.values,a.values,b.values,p,Object.keys(a.values));
+    if (out.synthLab) {
+      const continuous = Object.keys(out.synthLab).filter(key => key !== 'layer' && key !== 'blend');
+      interpolate(out.synthLab,a.synthLab,b.synthLab,p,continuous);
+    }
     if (out.cam) interpolate(out.cam,a.cam,b.cam,p,['x','y','z','pitch','yaw']);
     for (const k of Object.keys(out.bands||{})) interpolate(out.bands[k],a.bands[k],b.bands[k],p,['freq','widthOct','thresh'],['widthOct','thresh']);
     for (const k of groups) {

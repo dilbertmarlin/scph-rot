@@ -70,7 +70,7 @@ window.Studio = (() => {
   const names={undo:'Undo',reset:'Reset',warp:'Corrupt',expand:'Expand',png:'PNG',replay:'Replay clip',video:'Video',record:'Timeline rec',play:'Play timeline',stop:'Stop All'};
   let keys={...defaults,...read('keys',{})};
   let session='',workspace='studio',studioTab='main',lastRack=null,lastLive=null,seed=0x1337beef,epoch=0;
-  let parent=null,children=[],chosen=-1,parentSource=null,busy=false;
+  let parent=null,children=[],chosen=-1,busy=false;
   let sessionGeneration=0;
   function ranges(synthMode) {
     const out={};
@@ -83,6 +83,7 @@ window.Studio = (() => {
   // The three workspaces own different tools. Visiting another workspace
   // preserves the current Studio page and the controls inside it.
   function show(work,tab) {
+    if(work !== 'studio' || (tab && tab !== 'evolve')) window.GlitchHistory?.cancel();
     if(workspace!==work) {
       if(workspace==='performance') PerformanceDeck.leave();
       if(workspace==='lab') LabStudio.close();
@@ -192,6 +193,7 @@ window.Studio = (() => {
     if(parent && !!parent.synthMode!==VideoSynth.active()) clearEvolution();
     const next=data.connected?[game(),app.profileId,data.sessionId].join('|'):'offline';
     if(next!==session || data.recovering || data.rescueCount>app.lastRescueCount) {
+      GlitchHistory.reset();
       session=next;gestures.clear();++epoch;++sessionGeneration;
       Automation.stop();PerformanceDeck.clear();clearEvolution();
       lastRack=null; lastLive=null;
@@ -249,7 +251,7 @@ window.Studio = (() => {
       audio:app.extAudio.mode,trackName:app.extAudio.trackName,
       target:clone(app.targetRect),kind:app.targetKind,
       live:lastLive?.enabled?clone(lastLive):{enabled:false},
-      ...(synthMode?{synthRoutes:SynthEffects.routes()}:{
+      ...(synthMode?{synthRoutes:SynthEffects.routes(),synthLab:window.SynthLab?.capture?.()}:{
         flags:collect(flags,'checked'),cam:clone(app.cam),
         shape:app.shapeMode,shapeTarget:app.shapeTarget,fx:app.fxMode,imageFit:app.imgFit,
       }),
@@ -285,7 +287,8 @@ window.Studio = (() => {
     document.querySelectorAll('#shapeTargetPills button').forEach(n=>n.classList.toggle('active',n.dataset.ramtarget===s.shapeTarget));
     sendCamToPs1();sendTr1SlidersToPs1();sendDoaSlidersToPs1();sendGermsSlidersToPs1();
   }
-  function setUI(s) {
+  function setUI(s,confirm=false) {
+    let confirmation;
     for(const id of (s.synthMode?synthIds:gameIds)) if(s.values[id]!=null) $(id).value=s.values[id];
     for(const id of (s.synthMode?rackSettings:settings)) if(s.settings[id]!=null) $(id).value=s.settings[id];
     app.extAudio.bands=clone(s.bands);app.extAudio.selectedBand=s.band;
@@ -293,47 +296,58 @@ window.Studio = (() => {
     syncFftBandControls();
     if(s.synthMode) {
       SynthEffects.setRoutes(s.synthRoutes);
+      window.SynthLab?.restore?.(s.synthLab);
       for(const n of SynthEffects.faders) if(s.values[n.id]==null) n.value=0;
-      VideoSynth.restore(s.synthMode);
+      confirmation=VideoSynth.restore(s.synthMode,confirm);
     } else setGameUI(s);
     syncSliderLabels();
     if(!same(app.targetRect,s.target) || app.targetKind!==s.kind) {
       const r=s.target;
       setTargetRect(r.x,r.y,r.width,r.height,s.kind,true);
     }
+    return confirmation;
   }
-  async function apply(s,{history=true,force=false,reseed=false,valid=()=>true}={}) {
+  async function apply(s,{history=true,force=false,reseed=false,historyRestore=false,preview=false,valid=()=>true}={}) {
     needConnection();
     if(s.profile!==app.profileId || !!s.synthMode!==VideoSynth.active()) throw Error('The PS1 program changed. Recall a matching scene first.');
     // A reply sent before Stop All, a pattern switch or an emulator restart
     // must not bring the previous picture or its live effects back.
     const generation=sessionGeneration, mode=VideoSynth.mode();
-    const current=()=>generation===sessionGeneration && app.connected && mode===VideoSynth.mode() && valid();
+    const scope={sessionId:app.sessionId,gameKey:game()};
+    const current=()=>generation===sessionGeneration && app.connected && mode===VideoSynth.mode() &&
+      scope.sessionId===app.sessionId && scope.gameKey===game() && valid();
+    if(!current()) return false;
     ++epoch;
     const rebuild=force || !lastRack || topology(lastRack)!==topology(s.rack);
-    const gestureOnly=!rebuild && same(lastRack,s.rack);
+    if(preview && rebuild) throw Error('The effect stack changed. Capture a new parent or restore the previous one.');
+    // A cancelled preview can reach the emulator without updating lastRack.
+    // Always send the original controls when returning from an audition.
+    const gestureOnly=!preview && !rebuild && same(lastRack,s.rack);
     if(!gestureOnly || history) {
       const data=await api(rebuild?'/api/rack':'/api/rack/controls',{
-        rack:s.rack,replace:true,history,gestureOnly,gesture:history?remember(snapshot()):undefined,
+        ...scope,rack:s.rack,replace:true,history,historyRestore,gestureOnly,gesture:history?remember(snapshot()):undefined,
         ...(rebuild && reseed?{seed:s.seed}:{})
       });
       if(!current()) return false;
       reflectRack(data.rack || StudioCore.liveIds(s.rack,lastRack));
     }
-    if(reseed && !rebuild) await api('/api/seed',{seed:s.seed});
+    if(reseed && !rebuild) await api('/api/seed',{...scope,seed:s.seed});
     if(!current()) return false;
     if(reseed) seed=s.seed;
     if(s.live?.enabled && (force || !same(lastLive,s.live))) {
-      await api('/api/ram/live',{...s.live,target:'custom',start:s.live.startAddr,end:s.live.endAddr});
-    } else if(lastLive?.enabled && !s.live?.enabled) await api('/api/ram/live',{enabled:false});
+      await api('/api/ram/live',{...scope,...s.live,target:'custom',start:s.live.startAddr,end:s.live.endAddr});
+    } else if(lastLive?.enabled && !s.live?.enabled) await api('/api/ram/live',{...scope,enabled:false});
     if(!current()) return false;
     lastLive=clone(s.live);
     $('chkShapeLoop').checked=!!lastLive?.enabled || [s.rack.tr1Modes,s.rack.doaModes,s.rack.germsModes].some(l=>l?.length);
-    setUI(s);
+    const confirmation=setUI(s,preview||historyRestore);
+    if(confirmation && !await confirmation) return false;
+    if(!valid() || scope.sessionId!==app.sessionId || generation!==sessionGeneration) return false;
     PerformanceDeck.sync();
     return true;
   }
   function onAction(url,body,res) {
+    if(!Automation.playing()) GlitchHistory.onAction(url,body,res);
     if(url==='/api/seed') seed=body.seed;
     if(res.live) lastLive=res.live;
     if(url==='/api/preset/run' && body.stack===false && !res.live) lastLive=null;
@@ -620,7 +634,7 @@ window.Studio = (() => {
         },true);
       }
     }
-    return {init,draw,stop,action,sample,load,playing:()=>playing};
+    return {init,draw,stop,action,sample,load,playing:()=>playing,active:()=>playing||recording};
   })();
 
   function stopAutomation() {
@@ -636,17 +650,20 @@ window.Studio = (() => {
     return n;
   };
   function clearEvolution() {
-    parent=parentSource=null;children=[];chosen=-1;
+    parent=null;children=[];chosen=-1;
     $('offspring').replaceChildren();$('lockFields').replaceChildren();
     $('mutate').disabled=$('restoreParent').disabled=$('nextGen').disabled=true;
     $('parentInfo').textContent='Capture the current settings to begin.';
   }
-  function setParent(s) {
+  function evolutionControls(s) {
     const params=controls(s,ranges(s.synthMode));
+    if(s.synthMode) params.push(...synthVariationControls(s,SynthRouting.controls));
+    return params;
+  }
+  function setParent(s) {
+    const params=evolutionControls(s);
     if(!params.length) throw Error('Stack an effect in Circuit Lab or enable a live texture effect first.');
     parent=s;
-    parentSource=el('canvas'); parentSource.width=256;parentSource.height=160;
-    parentSource.getContext('2d').drawImage(screenCanvas,0,0,256,160);
     const before=new Set([...$('lockFields').querySelectorAll('input:checked')].map(n=>n.value));
     $('lockFields').replaceChildren();
     for(const param of params) {
@@ -656,41 +673,48 @@ window.Studio = (() => {
       label.append(box,document.createTextNode(param.label));$('lockFields').append(label);
     }
     $('mutate').disabled=$('restoreParent').disabled=false;
-    $('parentInfo').textContent=params.length+' parameters · adjustments apply on selection.';
-    generate();
+    $('parentInfo').textContent=params.length+' parameters · ready to render.';
+    return generate();
   }
-  function generate() {
-    const opts=controls(parent,ranges(parent.synthMode)).filter((p,i)=>!$('lockFields').children[i].firstChild.checked);
+  async function generate() {
+    if(busy||GlitchHistory.busy()) return;
+    if(Automation.active()) throw Error('Stop the timeline before rendering previews.');
+    const original=await snap();
+    if(!parent || GlitchHistory.busy() || $('evolveWorkspace').hidden) return;
+    const opts=evolutionControls(parent).filter((p,i)=>!$('lockFields').children[i].firstChild.checked);
     if(!opts.length) throw Error('Unlock at least one control to generate variations.');
     children=vary(parent,opts,getSeed('variationSeed'),+$('variationAmount').value);
     chosen=-1;$('nextGen').disabled=true;
     const area=$('offspring');area.replaceChildren();
     children.forEach((s,i)=>{
       const b=button('',async()=>{
-        if(busy) return;
+        if(busy || GlitchHistory.busy()) return;
         busy=true;
         try {
           if(!await apply(s,{reseed:true})) return;
           chosen=i;$('nextGen').disabled=false;
           for(const tile of area.children) tile.setAttribute('aria-pressed',tile===b);
-          setTimeout(()=>{
-            if(chosen===i && b.isConnected && screenCanvas.classList.contains('loaded')) {
-              b.querySelector('canvas').getContext('2d').drawImage(screenCanvas,0,0,128,80);
-              b.querySelector('span').textContent='Live '+(i+1);
-            }
-          },200);
+          GlitchHistory.schedule('Variation '+(i+1));
           notify('Variation '+(i+1)+' active · seed '+s.seed+'.');
         } finally {busy=false;}
       },'variation');
       b.title=opts.map(p=>p.label+' '+p.path.reduce((o,k)=>o[k],s)).join('\n');
-      b.append(Previews.study('variation',s.seed,+$('variationAmount').value/100,parentSource),el('span',null,'Try '+(i+1)));
+      const image=el('canvas');
+      image.width=160;image.height=120;
+      b.disabled=true;
+      b.append(image,el('span',null,'— '+(i+1)+' —'));
       area.append(b);
     });
+    try {await GlitchHistory.render(children,[...area.children],original);}
+    catch(err) {
+      if(parent) $('parentInfo').textContent=err.message;
+      throw err;
+    }
   }
   function initEvolution() {
     $('evolveWorkspace').innerHTML=`
-      <div class="panel-heading"><h2>Glitch Evolution</h2><button id="freezeParent" class="btn btn-teal">Capture parent</button></div>
-      <p class="studio-note">Keep the settings you like, then audition nine variations on the live game. Thumbnails are illustrative until you try a variation.</p>
+      <div class="panel-heading"><h2>Glitch Evolution</h2><button id="freezeParent" class="btn btn-teal">Capture parent</button><button id="cancelEvolve" class="btn" hidden>Cancel render</button></div>
+      <p class="studio-note">Capture parent renders nine variations on the live PS1, then returns to your starting point. Click any preview to apply its settings.</p>
       <div class="studio-row"><label for="variationAmount">Mutation</label><input id="variationAmount" type="range" min="1" max="100" value="32"><output id="amountLabel">32%</output></div>
       <div class="studio-row"><label for="variationSeed">Seed</label><input type="number" min="0" max="4294967295" id="variationSeed" value="1994"><button class="btn btn-sm" id="randomSeed">Shuffle</button><button class="btn btn-sm btn-outline-teal" id="mutate">Generate 9</button></div>
       <details><summary>Lock parameters</summary><div id="lockFields"></div></details>
@@ -703,14 +727,14 @@ window.Studio = (() => {
     clearEvolution();
     $('variationAmount').oninput=()=>{$('amountLabel').textContent=$('variationAmount').value+'%';};
     click('freezeParent',async()=>setParent(await snap()));
-    click('restoreParent',()=>apply(parent,{reseed:true}));
+    click('restoreParent',async()=>{if(await apply(parent,{reseed:true})) GlitchHistory.schedule('Evolution parent');});
     click('mutate',generate);
     click('nextGen',()=>{
       if(chosen<0) throw Error('Try a variation first.');
       $('variationSeed').value=children[chosen].seed;
-      setParent(children[chosen]);
+      return setParent(children[chosen]);
     });
-    click('randomSeed',()=>{$('variationSeed').value=freshSeed();if(parent) generate();});
+    click('randomSeed',()=>{$('variationSeed').value=freshSeed();if(parent) return generate();});
     click('setSeed',async()=>{
       needConnection();await api('/api/seed',{seed:getSeed('seedInput')});notify('Effect seed set to '+seed+'.');
     });
@@ -785,7 +809,10 @@ window.Studio = (() => {
       $('togglePresets').setAttribute('aria-label',(hidden?'Expand':'Collapse')+' instant effects');
     };
     document.querySelectorAll('.deck-card .tab').forEach(b=>b.addEventListener('click',()=>{
-      if(b.dataset.tab==='circuit') $('studioWorkspace').scrollTop=$('instantPresets').closest('.card').offsetHeight+10;
+      if(b.dataset.tab==='circuit') {
+        const dock=$('studioWorkspace');
+        dock.scrollTop+=b.closest('.deck-card').getBoundingClientRect().top-dock.getBoundingClientRect().top-4;
+      }
     }));
     $('scenesWorkspace').innerHTML=`
       <h2>Scenes</h2>
@@ -795,6 +822,7 @@ window.Studio = (() => {
       <p class="studio-note">Recall restores the saved PS1 state. Send settings to A or B to blend them in Performance → A/B Mix.</p>
       <div id="scenesList"></div>`;
     click('saveScene',saveScene);
+    GlitchHistory.init();
     $('sceneName').onkeydown=e=>{if(e.key==='Enter') $('saveScene').click();};
     click('resetKeys',()=>{keys={...defaults};store('keys',keys);renderKeys();});
     renderKeys();initEvolution();Automation.init();

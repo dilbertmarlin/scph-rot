@@ -2,7 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { ReplayBuffer, Gif, webm, readVP8, gifLzw, quantize } = require('../public/capture-worker');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const { ReplayBuffer, Gif, webm, readVP8, gifLzw, quantize, replayPcm } = require('../public/capture-worker');
 
 // An opaque 8 × 8 black WebP frame.
 const black = Buffer.from('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoIAAgAAgA0JaQAA3AA/vv9UAA=', 'base64');
@@ -22,6 +24,96 @@ test('replay enforces time, frame count and byte caps independently', () => {
   assert.equal(full.frames.length, 450);
 });
 
+test('replay rate is bounded and PCM shares the video byte budget', () => {
+  for (const fps of [15, 30, 60]) {
+    const ring = new ReplayBuffer(1, 65536, fps);
+    for (let at = 0; at < 100; at++) ring.add({ at, bytes:black });
+    assert.equal(ring.frames.length, fps);
+    assert.equal(ring.interval, 1000 / fps);
+  }
+  const ring = new ReplayBuffer(1, 16384, 240);
+  assert.equal(ring.fps, 15);
+  ring.add({ at:0, bytes:new Uint8Array(14000) });
+  const pcm = new Int16Array(1920);
+  ring.addAudio({ pcm, rate:48000, at:0 });
+  assert.equal(ring.frames.length, 0);
+  assert.equal(ring.audioBytes, pcm.byteLength);
+  ring.addAudio({ pcm, rate:48000, at:20 });
+  assert.equal(ring.audio.length, 1);
+  assert.equal(ring.audio[0].at, 20);
+  ring.addAudio({ pcm, rate:44100, at:40 }); // rejects inconsistent block sizes
+  assert.equal(ring.audio[0].at, 20);
+  ring.add({ at:1100, bytes:black });
+  assert.equal(ring.audioBytes, 0);
+  ring.addAudio({ pcm, rate:48000, at:1101 });
+  ring.clearAudio();
+  assert.equal(ring.audio.length, 0);
+  assert.equal(ring.audioBytes, 0);
+  assert.equal(ring.frames.length, 1);
+});
+
+test('replay PCM aligns song blocks with the trimmed video and leaves gaps silent', () => {
+  const pcm = new Int16Array(2 * 882);
+  for (let i = 0; i < pcm.length; i += 2) { pcm[i] = i; pcm[i+1] = -i; }
+  const blocks = [{ at:980, pcm, rate:44100 }, { at:1020, pcm, rate:44100 }];
+  const sound = replayPcm(blocks, 990, 1050);
+  assert.equal(sound.length, 60 * 96);
+  assert.equal(sound[0], 882);
+  assert.equal(sound[1], -882);
+  assert.ok(sound.subarray(10 * 96, 30 * 96).every(n => n === 0));
+  assert.equal(sound[40 * 96], 882);
+  assert.ok(sound.subarray(50 * 96).every(n => n === 0));
+  assert.equal(replayPcm(blocks, 1100, 1200), null);
+});
+
+test('audio worklet timestamps stereo blocks at the first sample without monitoring its own output', () => {
+  const messages = [];
+  let Processor;
+  const context = {
+    sampleRate:48000, currentFrame:48000,
+    AudioWorkletProcessor:class {
+      port = { postMessage(data, transfer) {
+        assert.equal(transfer[0], data.pcm.buffer);
+        messages.push(structuredClone(data, { transfer }));
+      } };
+    },
+    registerProcessor(name, value) {
+      assert.equal(name, 'scph-replay-input');
+      Processor = value;
+    },
+  };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../public/capture-audio'), 'utf8'), context);
+  const processor = new Processor();
+  const output = new Float32Array(128);
+  for (let i=0; i<15; i++) {
+    const left = new Float32Array(128).fill(0.5);
+    const right = new Float32Array(128).fill(-1.5);
+    assert.ok(processor.process([[left, right]], [[output]]));
+    context.currentFrame += 128;
+  }
+  assert.equal(messages.length, 2);
+  assert.deepEqual(messages.map(m => m.time), [1, 1.02]);
+  assert.equal(messages[0].rate, 48000);
+  assert.equal(messages[0].pcm.length, 1920);
+  assert.equal(messages[0].pcm[0], 16384);
+  assert.equal(messages[0].pcm[1], -32768);
+  assert.ok(output.every(value => value === 0));
+});
+
+test('WebM interleaves Opus blocks with video on the normalized presentation timeline', async () => {
+  const frames = [300, 333.33].map(at => ({ at, bytes:black }));
+  const sound = [{ at:20, bytes:Uint8Array.of(0xf8,0xff,0xfe) }];
+  const bytes = Buffer.from(await webm(frames, 8, 8, 1000/30, sound).arrayBuffer());
+  assert.ok(bytes.includes('A_OPUS'));
+  const opus = bytes.indexOf('OpusHead');
+  assert.ok(opus > 0);
+  assert.equal(bytes[opus+9], 2);
+  assert.equal(bytes.readUInt32LE(opus+12), 48000);
+  const a = bytes.indexOf(Buffer.from([0x82,0,20,0x80,0xf8,0xff,0xfe]));
+  assert.ok(a > bytes.indexOf(readVP8(black)) && a < bytes.lastIndexOf(readVP8(black)));
+  assert.equal(bytes.readUInt32BE(bytes.indexOf(Buffer.from('23e38384','hex')) + 4), 33333333);
+});
+
 test('replay exports standalone VP8 WebM clips after eviction', async () => {
   const ring = new ReplayBuffer(10);
   for (let n = 0; n < 305; n++) ring.add({ at: n * 1000 / 15, bytes: black });
@@ -30,6 +122,7 @@ test('replay exports standalone VP8 WebM clips after eviction', async () => {
   const data = Buffer.from(await clip.arrayBuffer());
   assert.equal(data.readUInt32BE(0), 0x1a45dfa3);
   assert.ok(data.includes('V_VP8'));
+  assert.ok(!data.includes('A_OPUS'));
   assert.ok(data.includes(Buffer.from('1c53bb6b', 'hex'))); // Cues
   const duration = data.indexOf(Buffer.from([0x44, 0x89, 0x88])) + 3;
   assert.equal(Math.round(data.readDoubleBE(duration)), 10000);

@@ -3,7 +3,8 @@
 // Only controls cross the bridge. The picture is the normal PSXF video feed.
 window.VideoSynth = (() => {
   const picture = ['speed', 'warp', 'symmetry', 'hue', 'trails', 'response'];
-  const fields = [...picture, ...SynthRouting.effects.map(([key]) => key), ...SynthRouting.slots];
+  const fields = [...picture, ...SynthRouting.effects.map(([key]) => key), ...SynthRouting.slots,
+    ...(window.SynthLab ? SynthRouting.controls.map(c => c[0]) : [])];
   const knobs = picture.map(key => $('vs' + key[0].toUpperCase() + key.slice(1)));
   const inputs = [...knobs, ...SynthEffects.faders];
   const labels = inputs.map(n => n.closest('label').querySelector('.slider-val'));
@@ -15,6 +16,11 @@ window.VideoSynth = (() => {
     [55, 65, 5, 180, 74, 75],
     [41, 45, 5, 185, 72, 80],
     [32, 52, 8, 122, 66, 80],
+    [39, 49, 8, 178, 57, 75],
+    [48, 58, 5, 162, 62, 70],
+    [59, 55, 7, 189, 78, 72],
+    [35, 42, 4, 208, 35, 65],
+    [33, 32, 6, 128, 18, 55],
   ];
   const audio = $('extAudioBox');
   const audioHome = audio.parentNode, audioNext = audio.nextSibling;
@@ -31,7 +37,7 @@ window.VideoSynth = (() => {
     const host = session.upgrade === 'host';
     $('vsUpgrade').hidden = !limited() || !!bootTimer || !(active() || !$('synthWorkspace').hidden);
     $('vsUpgradeText').textContent = host
-      ? 'This host predates standalone Video Synth. Close PCSX-Redux, stop the old host with Ctrl+C and run launch.bat again.'
+      ? 'This host uses an older synth protocol. Close PCSX-Redux, stop the old host with Ctrl+C and run the studio launcher again.'
       : 'This older synth is read-only. Start standalone Video Synth to use its controls.';
     $('vsReload').hidden = host;
     $('vsReload').disabled = busy;
@@ -59,6 +65,7 @@ window.VideoSynth = (() => {
   }
 
   function display() {
+    window.SynthLab?.display(selected, active(), ready);
     updateSceneLabel();
     const changed = document.body.classList.contains('synth-running') !== active();
     const changedSupport = document.body.classList.contains('synth-limited') !== limited();
@@ -101,16 +108,16 @@ window.VideoSynth = (() => {
   }
 
   function values() {
-    return [...inputs.map(n => Number(n.value)), ...SynthEffects.routes()];
+    return [...inputs.map(n => Number(n.value)), ...SynthEffects.routes(), ...(window.SynthLab?.values() || [])];
   }
   function patch(list) {
     list.forEach((v, i) => { inputs[i].value = v; });
   }
-  function post(target) {
+  function post(target, confirm = false) {
     const body = { mode: target };
     const list = values();
     fields.forEach((key, i) => { body[key] = list[i]; });
-    return api('/api/synth', body);
+    return api('/api/synth' + (confirm ? '?session=' + encodeURIComponent(app.sessionId) : ''), body);
   }
 
   // Coalesce pointer events and MIDI input. No geometry is generated here.
@@ -128,12 +135,26 @@ window.VideoSynth = (() => {
       }
     });
   }
-  function restore(target) {
-    if (!ready || !SynthSession.canChoose(session, target)) return;
-    if (busy) cancel();
+  function restore(target, confirm = false) {
+    if (!ready || !SynthSession.canChoose(session, target)) {
+      if (confirm) throw Error('The synth patch is unavailable. Wait for the PS1 to finish loading.');
+      return;
+    }
+    if (busy || confirm) cancel();
     selected = mode = target;
     display();
-    transmit();
+    if (!confirm) return transmit();
+    // The next Evolution frame must come from this patch. Wait for the
+    // native write instead of racing a queued animation-frame socket send.
+    const token = revision;
+    editedAt = Infinity;
+    return post(target, true).then(result => {
+      if (revision !== token || target !== mode) return false;
+      if (result.synth?.mode !== target) throw Error('PS1 did not confirm the selected pattern.');
+      return true;
+    }).finally(() => {
+      if (token === revision) editedAt = performance.now();
+    });
   }
 
   function cancel() {
@@ -186,7 +207,7 @@ window.VideoSynth = (() => {
       // A click can arrive before the first poll discovers an existing game.
       const status = await api('/api/status');
       if (token !== revision) return;
-      if (status.synthSupported !== 3) throw Error('Restart the studio host with launch.bat to enable standalone Video Synth.');
+      if (status.synthSupported !== 4) throw Error('Restart the studio launcher to enable standalone Video Synth.');
       if (SynthSession.read(status).full) {
         cancel();
         onStatus(status);
@@ -252,6 +273,7 @@ window.VideoSynth = (() => {
       mode = next.mode;
       if (mode) {
         selected = mode;
+        window.SynthLab?.restore(synth);
         patch(fields.slice(0, inputs.length).map(key => synth[key] ?? 0));
         SynthEffects.setRoutes(SynthRouting.slots.map(key => synth[key] ?? 0));
       } else if (wasActive) {
@@ -259,6 +281,7 @@ window.VideoSynth = (() => {
         // corruption or audio mappings from hidden controls.
         SynthEffects.faders.forEach(n => { n.value = 0; });
         SynthEffects.setRoutes([]);
+        window.SynthLab?.restore();
         if (oldPattern) { selected = 1; patch(defaults[0]); }
       }
       display();
@@ -266,6 +289,7 @@ window.VideoSynth = (() => {
   }
 
   function init(recordGesture) {
+    window.SynthLab?.init(recordGesture, transmit);
     SynthEffects.init(() => recordGesture(Studio.snapshot()), () => {
       readouts();
       SynthEffects.lights();

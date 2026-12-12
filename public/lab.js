@@ -20,6 +20,7 @@ window.LabStudio = (() => {
   let gameKey, session, profile, lastStatus, lastRead, edit, undoEdit, draft, results;
   let panel = 'discover', currentCategory = 'texture';
   let scanning = false, reading = false, saving = false, writing = false, loading = false;
+  let idleToken;
   let generation = 0, manualBounds = false, liveTimer, queuedRead = false, editingAddress = false;
 
   function message(text, issue = false) {
@@ -59,6 +60,15 @@ window.LabStudio = (() => {
           <canvas id="labMap" width="512" height="176" aria-label="2 MiB RAM heatmap. Select a block to inspect it or enter a hex address in RAM."></canvas>
           <div class="lab-line lab-scale"><span>000000</span><span>Still <i></i> Active</span><span>1FFFFF</span></div>
           <p id="labSummary"></p>
+          <details class="lab-game-only" id="labMotion">
+            <summary>Find RAM by movement</summary>
+            <p>Leave the game running. Stand still for the idle sample. For the next pass, turn, walk or repeat one action. Repeat to narrow the matches.</p>
+            <div class="lab-row">
+              <button class="btn btn-sm" id="labIdle" disabled>1. Sample idle</button>
+              <button class="btn btn-sm" id="labAction" disabled>2. Sample action</button>
+            </div>
+            <p id="labMotionStatus" role="status"></p>
+          </details>
           <nav id="labFilters" aria-label="Scan results"></nav>
           <div id="labResults" class="lab-list"></div>
           <p class="lab-game-only">Inspect targets and save a checkpoint before applying RAM effects.</p>
@@ -154,6 +164,8 @@ window.LabStudio = (() => {
     });
     root.querySelectorAll('[data-lab]').forEach(b => b.onclick = () => showPanel(b.dataset.lab));
     on('labScan', scan);
+    on('labIdle',()=>motion('idle'));
+    on('labAction',()=>motion('action'));
     $('labDiagnostic').parentNode.ontoggle = () => { if (lastStatus && shown()) renderStatus(lastStatus); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) close(); else if (shown()) open(); });
     on('btnToggleTheater', () => { if (shown()) open(); else close(); });
@@ -219,6 +231,10 @@ window.LabStudio = (() => {
       profile = results = lastRead = edit = undoEdit = null;
       currentCategory = 'texture';
       categories.texture = synth ? 'Buffers' : 'Textures';
+      idleToken=null;
+      $('labIdle').disabled=!key;
+      $('labAction').disabled=true;
+      sub('labMotionStatus','');
       manualBounds = false;
       syncVramBounds();
       $('labEdit').hidden = true;
@@ -289,6 +305,40 @@ window.LabStudio = (() => {
         list.append(dt, dd);
       }
       list.children[2 * i + 1].textContent = value;
+    }
+  }
+
+  async function motion(pass) {
+    if (scanning || !gameKey || VideoSynth.active()) return;
+    const token=generation, idle=pass==='idle';
+    scanning=$('labScan').disabled=$('labIdle').disabled=$('labAction').disabled=true;
+    try {
+      if(!idle) {
+        sub('labMotionStatus','Get ready to move…');
+        await new Promise(r=>setTimeout(r,1100));
+        if (token!==generation) return;
+      }
+      sub('labMotionStatus',idle?'Sampling idle RAM…':'Move now. Sampling the action…');
+      const data=await api('/api/lab/compare?'+gameQuery(),{pass,token:idleToken});
+      if(token!==generation)return;
+      idleToken=data.token;
+      sub('labMotionStatus',idle?'Idle sample ready. Choose Sample action.':
+        data.changed ? 'Pass '+data.round+' · '+data.changed.toLocaleString()+' matching bytes. Inspect before editing.' :
+        'No repeatable changes. Start again with a fresh idle sample.');
+      if(!idle) {
+        results={texture:[],geometry:[],lighting:[],...data};
+        currentCategory='activity';
+        sub('labSummary','Only changes absent from the idle sample are shown.');
+        drawMap();renderResults();
+      }
+      message('Read only · RAM comparison');
+    } catch (e) {
+      if(token===generation){idleToken=null;sub('labMotionStatus','');report(e);}
+    } finally {
+      if(token===generation) {
+        scanning=$('labScan').disabled=$('labIdle').disabled=false;
+        $('labAction').disabled=!idleToken;
+      }
     }
   }
 

@@ -3,7 +3,26 @@
 // Route IDs are shared with the PS1 patch decoder. Zero disconnects a slot.
 // Depth is stored with a bias of 100 so the control line stays unsigned.
 const SynthRouting = (() => {
-  const sources = ['Bass', 'Mid', 'High', 'Beat'];
+  const sources = ['Bass', 'Mid', 'High', 'Beat', 'Sine 1', 'Triangle 2', 'Square 1', 'Random 2', 'Beat envelope'];
+  // SYN4 words 27–42, following the eight route words. Shared by host and UI.
+  const controls = [
+    ['layer', 0, 11, 0, 'Source B'],
+    ['blend', 0, 3, 0, 'Blend'],
+    ['opacity', 0, 100, 65, 'B level'],
+    ['layerSpeed', 0, 100, 40, 'B speed'],
+    ['layerHue', 0, 255, 110, 'B hue'],
+    ['zoom', 0, 100, 50, 'Zoom'],
+    ['rotate', 0, 100, 50, 'Rotation'],
+    ['decay', 0, 100, 0, 'Decay'],
+    ['shift', 0, 100, 0, 'Color shift'],
+    ['displace', 0, 100, 0, 'Displace'],
+    ['material', 0, 100, 0, 'Texture mix'],
+    ['lfo1', 1, 100, 23, 'LFO 1 rate'],
+    ['lfo2', 1, 100, 41, 'LFO 2 rate'],
+    ['attack', 1, 100, 10, 'Attack'],
+    ['release', 1, 100, 55, 'Release'],
+    ['layerWarp', 0, 100, 65, 'B warp'],
+  ];
   const effects = [
     ['tear', 'Vertex tear', 'Stretch vertices into spikes.'],
     ['drop', 'Packet loss', 'Drop pieces of the GPU drawing list.'],
@@ -12,7 +31,8 @@ const SynthRouting = (() => {
     ['splice', 'Splice', 'Swap endpoints and scramble the drawing order.'],
     ['echo', 'RGB echo', 'Split the previous frame into displaced color channels.'],
   ];
-  const targets = ['Speed', 'Warp', 'Symmetry', 'Hue', 'Trails', ...effects.map(e => e[1])];
+  const targets = ['Speed', 'Warp', 'Symmetry', 'Hue', 'Trails', ...effects.map(e => e[1]),
+    'B level', 'B speed', 'B hue', 'Zoom', 'Rotation', 'Decay', 'Color shift', 'Displace', 'Texture mix', 'B warp'];
   const slots = Array.from({ length: 8 }, (_, i) => 'route' + (i + 1));
   function encode(source, target, depth) {
     if (!Number.isInteger(source) || source < 1 || source > sources.length ||
@@ -41,7 +61,7 @@ const SynthRouting = (() => {
   ].map(([name, values], i) => ({
     name, values, desc: effects[i][2], id: 'synth-fx-' + (i+1), image: 'synth-fx-' + (i+1) + '.png',
   }));
-  return {sources, effects, targets, slots, encode, decode, normalize, damage, motion, presets};
+  return {sources, controls, effects, targets, slots, encode, decode, normalize, damage, motion, presets};
 })();
 
 if (typeof module !== 'undefined') module.exports = SynthRouting;

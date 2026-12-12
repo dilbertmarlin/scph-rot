@@ -1,0 +1,30 @@
+#recentHistory {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-height: 248px;
+  overflow-y: auto;
+  gap: 5px;
+}
+#recentHistory:empty { display: none; }
+#historyCount, .history-tile small { font: 11px var(--mono); color: var(--muted); }
+.history-auto { display: flex; align-items: center; gap: 5px; }
+.history-auto input { accent-color: var(--teal); }
+#recentHistory .history-tile {
+  display: grid;
+  padding: 3px 3px 6px;
+  min-width: 0;
+  gap: 2px;
+  text-align: left;
+}
+#recentHistory .history-tile[aria-pressed="true"] { color: var(--teal); box-shadow: var(--inset); }
+.history-tile strong, .history-tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-inline: 3px; }
+.history-tile canvas, #offspring canvas { width: 100%; background: #05070d; image-rendering: pixelated; }
+#evolveWorkspace[aria-busy] #freezeParent,
+#evolveWorkspace #cancelEvolve[hidden] { display: none; }
+#evolveWorkspace[aria-busy] :is(.studio-row, details) {
+  pointer-events: none;
+  opacity: .6;
+}
+#evolveWorkspace[aria-busy] [data-ready] { opacity: 1; }
+#offspring .variation { min-width: 0; }
+#offspring .variation span { font: 11px var(--mono); }

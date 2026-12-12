@@ -9,7 +9,9 @@
 // immutable bases, even if several bands are driving the same destination.
 enum {
     VS_SPEED, VS_WARP, VS_SYMMETRY, VS_HUE, VS_TRAILS,
-    VS_TEAR, VS_DROP, VS_CRUSH, VS_SLIP, VS_SPLICE, VS_ECHO, VS_TARGETS
+    VS_TEAR, VS_DROP, VS_CRUSH, VS_SLIP, VS_SPLICE, VS_ECHO,
+    VS_OPACITY, VS_B_SPEED, VS_B_HUE, VS_ZOOM, VS_ROTATE,
+    VS_DECAY, VS_SHIFT, VS_DISPLACE, VS_MATERIAL, VS_B_WARP, VS_TARGETS
 };
 
 static int smooth_level(int current, int goal) {
@@ -17,26 +19,59 @@ static int smooth_level(int current, int goal) {
     return current + (delta > 0 ? (delta + 1) / 2 : (delta - 4) / 5);
 }
 
+// Independent oscillators run even when either animation speed is zero.
+// The 16-bit phase accumulator gives a gently curved rate response.
+static void modulation_sources(SynthControl *ctrl) {
+    static unsigned a, b;
+    static uint32_t random = 0x85a3057du;
+    static int prev_beat, envelope, rising;
+    int rate1 = limit(ctrl->lfo1,1,100), rate2 = limit(ctrl->lfo2,1,100);
+    a = (a + 32 + rate1*rate1) & 65535;
+    b += 32 + rate2*rate2;
+    if (b >= 65536) {
+        random ^= random << 13;
+        random ^= random >> 17;
+        random ^= random << 5;
+        b &= 65535;
+    }
+    // Trigger once per beat edge. Finish attack even for brief impulses.
+    if (synth_raw[3] >= 48 && prev_beat < 48) rising = 1;
+    prev_beat = synth_raw[3];
+    if (rising) {
+        envelope += 65280 / limit(ctrl->attack,1,100);
+        if (envelope >= 65280) { envelope = 65280; rising = 0; }
+    } else {
+        envelope = limit(envelope - 65280 / limit(ctrl->release,1,100),0,65280);
+    }
+    synth_raw[4] = wave(a >> 4, 255);
+    synth_raw[5] = (int)((b > 32768 ? 65536-b : b)*510 >> 15) - 255;
+    synth_raw[6] = a < 32768 ? 255 : -255;
+    synth_raw[7] = (int)((random >> 16) * 511 >> 16) - 255;
+    synth_raw[8] = envelope >> 8;
+    for (int i = 0; i < 5; i++) ctrl->meters[i] = synth_raw[4+i];
+}
+
 static void route_audio(const SynthControl *ctrl, int *values) {
     int offset[VS_TARGETS] = {0};
     for (int i = 0; i < 8; ++i) {
         int word = ctrl->routes[i];
         // (one-based source * 100 + one-based destination) * 1000 + depth + 100
-        if (word < 101000 || word > 411200) continue;
+        if (word < 101000 || word > 921200) continue;
         int pair = word / 1000;
         int source = pair / 100 - 1;
         int target = pair % 100 - 1;
         int depth = word - pair * 1000 - 100;
-        if ((unsigned)target >= VS_TARGETS || depth > 100) continue;
+        if ((unsigned)source >= 9 || (unsigned)target >= VS_TARGETS || depth > 100) continue;
         offset[target] += synth_raw[source] * depth;
     }
     for (int i = 0; i < VS_TARGETS; ++i) {
         int lo = i == VS_SYMMETRY ? 3 : 0;
-        int hi = i == VS_SYMMETRY ? 16 : i == VS_HUE ? 255 : 100;
+        int hue = i == VS_HUE || i == VS_B_HUE;
+        int hi = i == VS_SYMMETRY ? 16 : hue ? 255 : 100;
         int amount = offset[i] * (hi - lo);
-        int base = i == VS_HUE ? values[i] & 255 : limit(values[i], lo, hi);
+        int base = hue ? values[i] & 255 : limit(values[i], lo, hi);
         int value = base + (amount + (amount < 0 ? -12750 : 12750)) / 25500;
-        values[i] = i == VS_HUE ? value & 255 : limit(value, lo, hi);
+        values[i] = hue ? value & 255 : limit(value, lo, hi);
     }
 }
 
@@ -90,7 +125,7 @@ static int bend_packet(SynthPoint *a, int layer) {
         SynthPoint old = fx.recent[i];
         fx.recent[i] = *a;
         if ((int)((r >> 8) & 127) < fx.splice) {
-            layer = 4 + (int)((r >> 16) * (OT_LEN - 10u) >> 16);
+            layer = 4 + (int)((r >> 16) * 2038u >> 16);
             if (fx.count > 16 && !(r & 0x30000)) {
                 a->x = limit(old.x, -96, 416);
                 a->y = limit(old.y, 48, 191);

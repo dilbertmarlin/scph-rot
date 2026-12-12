@@ -13,8 +13,14 @@ local bit = require('bit')
 local RAM_SIZE = 2 * 1024 * 1024
 local CTRL_OFFSET = 0x1E0000
 local SCENE3D_MAGIC = 0x33445850
-local SYNTH_MAGIC = 0x53594E33
+local SYNTH_MAGIC = 0x53594E34
 local STREAM_PORT = 3334
+-- Some Redux builds sandbox Lua's OS library. Keep the default when
+-- getenv is unavailable or the launcher supplied an invalid port.
+pcall(function()
+    local port = tonumber(os.getenv('STREAM_PORT'))
+    if port and port >= 1 and port <= 65535 and port == math.floor(port) then STREAM_PORT = port end
+end)
 local MAX_UNDO = 6
 local MAX_REWIND = 5
 
@@ -375,25 +381,43 @@ end
 
 -- SynthControl wire order skips audio envelopes and their tick (words 8–12).
 local synthFields = {
-    { 'mode', 1, 1, 6 }, { 'speed', 2, 0, 100 }, { 'warp', 3, 0, 100 }, { 'symmetry', 4, 3, 16 },
+    { 'mode', 1, 1, 11 }, { 'speed', 2, 0, 100 }, { 'warp', 3, 0, 100 }, { 'symmetry', 4, 3, 16 },
     { 'hue', 5, 0, 255 }, { 'trails', 6, 0, 100 }, { 'response', 7, 0, 100 },
     { 'tear', 13, 0, 100 }, { 'drop', 14, 0, 100 }, { 'crush', 15, 0, 100 },
     { 'slip', 16, 0, 100 }, { 'splice', 17, 0, 100 }, { 'echo', 18, 0, 100 },
 }
 for i = 1, 8 do synthFields[#synthFields + 1] = { 'route' .. i, 18 + i } end
+for _, field in ipairs({
+    { 'layer', 27, 0, 11, 0 },
+    { 'blend', 28, 0, 3, 0 },
+    { 'opacity', 29, 0, 100, 65 },
+    { 'layerSpeed', 30, 0, 100, 40 },
+    { 'layerHue', 31, 0, 255, 110 },
+    { 'zoom', 32, 0, 100, 50 },
+    { 'rotate', 33, 0, 100, 50 },
+    { 'decay', 34, 0, 100, 0 },
+    { 'shift', 35, 0, 100, 0 },
+    { 'displace', 36, 0, 100, 0 },
+    { 'material', 37, 0, 100, 0 },
+    { 'lfo1', 38, 1, 100, 23 },
+    { 'lfo2', 39, 1, 100, 41 },
+    { 'attack', 40, 1, 100, 10 },
+    { 'release', 41, 1, 100, 55 },
+    { 'layerWarp', 42, 0, 100, 65 },
+}) do synthFields[#synthFields + 1] = field end
 
 local function validSynthValue(field, v)
     if field[3] then return v >= field[3] and v <= field[4] end
     if v == 0 then return true end
     local source, target = math.floor(v / 100000), math.floor(v / 1000) % 100
-    return source >= 1 and source <= 4 and target >= 1 and target <= 11 and v % 1000 <= 200
+    return source >= 1 and source <= 9 and target >= 1 and target <= 21 and v % 1000 <= 200
 end
 
-local function synthJson(ctrl, basic)
+local function synthJson(ctrl, legacyCount)
     if not ctrl then return nil end
     local fields = {}
     for i, field in ipairs(synthFields) do
-        if basic and i > 7 then break end
+        if legacyCount and i > legacyCount then break end
         local v = tonumber(ctrl[field[2]])
         if not validSynthValue(field, v) then return nil end
         fields[i] = string.format('"%s":%d', field[1], v)
@@ -403,9 +427,9 @@ end
 
 local function writeSynth(ctrl, values, count)
     count = count or #values
-    if count ~= 7 and count ~= #synthFields then return false end
+    if count ~= 7 and count ~= 21 and count ~= #synthFields then return false end
     for i, field in ipairs(synthFields) do
-        local v = i > count and '0' or values[i]
+        local v = i > count and tostring(field[5] or 0) or values[i]
         if not v or #v > 6 or not v:match('^%d+$') then return false end
         v = tonumber(v)
         if not validSynthValue(field, v) then return false end
@@ -428,7 +452,7 @@ local function scene3dJson(ctrl)
     local basic = old[0] == 0x53594E31
     local legacyInfo = ''
     if (basic and old[1] <= 4) or old[0] == 0x53594E32 then
-        local legacy = synthJson(old, basic)
+        local legacy = synthJson(old, basic and 7 or 21)
         if legacy then legacyInfo = ',"legacySynth":' .. legacy end
     end
     return string.format(
@@ -948,6 +972,7 @@ state.vsyncListener = PCSX.Events.createEventListener('GPU::Vsync', function()
     -- 3. Automatic Rolling Clean Rewind Snapshot (every ~3.5s while healthy & not actively blasting)
     local framesSinceBlast = state.frameCount - state.health.lastBlastFrame
     if (state.frameCount - state.lastRewindFrame) >= 210
+        and (not state.previewUntil or state.frameCount > state.previewUntil)
         and not state.live.enabled
         and state.frozenCount == 0
         and state.health.badPcFrames == 0
@@ -1038,12 +1063,56 @@ PCSX.WebServer.Handlers['glitch_seed'] = wrapHandler(function(req)
     return jsonResponse('{"ok":true}')
 end)
 
+-- A surface bend is a live packet filter. It never stores a RAM pointer:
+-- polygons can move or be rebuilt in a different ordering table each frame.
+local function surfaceJson()
+    local b = state.circuit.surface
+    if not b then return 'null' end
+    return string.format('{"fx":%s,"strength":%d,"page":%d,"clut":%d,"u":%d,"v":%d,"right":%d,"bottom":%d,"hits":%d}',
+        jsonEscape(b.fx), b.strength, b.page, b.clut, b.u, b.v, b.right, b.bottom, b.hits or 0)
+end
+
+PCSX.WebServer.Handlers['surface_set'] = wrapHandler(function(req)
+    local p = parseParams(req)
+    if p.fx == 'off' then
+        state.circuit.surface = nil
+    elseif p.fx then
+        if controlBlock(SYNTH_MAGIC) or controlBlock(0x53594E33) then
+            return jsonResponse('{"ok":false,"error":"Video Synth has no game surfaces."}', '409 Conflict')
+        end
+        local effects = { gravity_melt=true, cubist_snap=true, spike_extrude=true, liquid_uv=true }
+        local b = { fx=p.fx, spread=100, speed=24, phase=0 }
+        local valid = effects[p.fx]
+        for name, upper in pairs({strength=100,page=287,clut=32767,u=255,v=255,right=255,bottom=255}) do
+            local value = tonumber(p[name])
+            if not value or value < 0 or value > upper or value ~= math.floor(value) then
+                valid = false
+            end
+            b[name] = value
+        end
+        if not valid or bit.band(b.page, 0x19f) ~= b.page or b.right < b.u or b.bottom < b.v then
+            return jsonResponse('{"ok":false,"error":"Invalid surface bend."}', '400 Bad Request')
+        end
+        state.circuit.surface = b
+    end
+    return jsonResponse('{"ok":true,"surface":' .. surfaceJson() .. '}')
+end)
+
 PCSX.WebServer.Handlers['glitch_status'] = wrapHandler(function()
     local anchorList = {}
     for i = 0, 3 do table.insert(anchorList, state.anchors[i] ~= nil and 'true' or 'false') end
     local s3dJson = scene3dJson(controlBlock(SCENE3D_MAGIC))
-    local synth = synthJson(controlBlock(SYNTH_MAGIC))
+    local syn = controlBlock(SYNTH_MAGIC)
+    local synth = synthJson(syn)
+    local extra = ''
+    if syn then
+        extra = string.format(',"modLevels":[%d,%d,%d,%d,%d]',syn[43],syn[44],syn[45],syn[46],syn[47])
+    else
+        local old = synthJson(controlBlock(0x53594E33), 21)
+        if old then extra = ',"legacySynth":' .. old end
+    end
 
+    extra = extra .. ',"surfaceFx":' .. surfaceJson()
     local live = state.live
     local json = string.format(
         '{"ok":true,"version":%s,"frameCount":%d,"streamedFrames":%d,"streamConnected":%s,"rawPC":%u,"badPcFrames":%d,"staticRamFrames":%d,"undoDepth":%d,"rewindDepth":%d,"totalBlasts":%d,"frozenCount":%d,"activeAnchor":%d,"anchors":[%s],"scene3d":%s,"synth":%s,"live":{"enabled":%s,"everyN":%d,"startAddr":%d,"endAddr":%d,"intensity":%d,"mode":%s,"step":%d,"strobeFrames":%d,"align":%d,"skipZero":%s}}',
@@ -1056,7 +1125,7 @@ PCSX.WebServer.Handlers['glitch_status'] = wrapHandler(function()
         #state.undoStack,
         #state.rewindRing,
         state.totalBlasts, state.frozenCount, state.activeAnchor,
-        table.concat(anchorList, ','), s3dJson, synth or 'null',
+        table.concat(anchorList, ','), s3dJson, (synth or 'null') .. extra,
         live.enabled and 'true' or 'false', live.everyN,
         live.startAddr, live.endAddr, live.intensity, jsonEscape(live.mode), live.step, live.strobeFrames,
         live.align, live.skipZero and 'true' or 'false'
@@ -1077,6 +1146,72 @@ PCSX.WebServer.Handlers['anchor_load'] = wrapHandler(function(req)
     local ok, err = loadAnchor(slot, parseBool(p.keep_freeze, false))
     if not ok then return jsonResponse('{"ok":false,"error":' .. jsonEscape(err) .. '}', '404 Not Found') end
     return jsonResponse(string.format('{"ok":true,"slot":%d}', slot))
+end)
+
+-- Session history and the disposable Evolution checkpoint are independent
+-- of the user's anchors, undo stack and disk save slots. All slices die with
+-- this emulator. UUIDs prevent a different browser tab reusing an old slot.
+PCSX.WebServer.Handlers['history_state'] = wrapHandler(function(req)
+    local p = parseParams(req)
+    local op, id = p.op, p.id or ''
+    local function fail(msg)
+        return jsonResponse('{"ok":false,"error":' .. jsonEscape(msg) .. '}', '409 Conflict')
+    end
+    if #id ~= 36 or not id:match('^[a-f0-9%-]+$') then return fail('Invalid history key.') end
+    state.history = state.history or {}
+    local history = state.history
+    if state.preview and state.frameCount > state.previewUntil then
+        state.preview, state.previewUntil = nil, nil
+    end
+    if state.preview and (op == 'preview' or op == 'snapshot' or op == 'restore') then
+        return fail('Another preview is rendering. Wait for it to finish.')
+    end
+    if op == 'snapshot' or op == 'preview' then
+        local entry = captureUndoSnapshot()
+        if not entry then return fail('No healthy PS1 frame available. Try again after recovery.') end
+        entry.id = id
+        if op == 'snapshot' then
+            table.insert(history, entry)
+            if #history > 12 then table.remove(history, 1) end
+        else
+            entry.lastBlastFrame = state.health.lastBlastFrame
+            state.preview = entry
+            state.previewUntil = state.frameCount + 900
+        end
+        return jsonResponse('{"ok":true,"frame":' .. entry.savedAtFrame .. '}')
+    end
+    if op == 'release' then
+        if state.preview and id == state.preview.id then
+            -- Freeze the rewind countdown during an audition. Otherwise a
+            -- lengthy render would evict a player's previous rewind point
+            -- the instant the original frame is restored.
+            local elapsed = state.frameCount - state.preview.savedAtFrame
+            state.lastRewindFrame = state.lastRewindFrame + elapsed
+            state.preview, state.previewUntil = nil, nil
+        end
+        return jsonResponse('{"ok":true}')
+    end
+    local entry
+    if op == 'return' then
+        entry = state.preview
+    elseif op == 'restore' then
+        for _, item in ipairs(history) do if item.id == id then entry = item; break end end
+    end
+    if not entry or entry.id ~= id then return fail('That history frame has expired.') end
+    local ok, err = pcall(function() return PCSX.loadSaveState(entry.saveState) end)
+    if not ok or err == false then return fail('Could not load the saved PS1 frame.') end
+    if op == 'restore' then
+        state.live.enabled = false
+        state.frozen, state.frozenCount = {}, 0
+        state.undoStack = {}
+        state.health.lastBlastFrame = -9999
+    else
+        state.previewUntil = state.frameCount + 900
+        state.health.lastBlastFrame = entry.lastBlastFrame + (state.frameCount - entry.savedAtFrame)
+    end
+    state.health.badPcFrames, state.health.staticRamFrames = 0, 0
+    safeInvalidateCache()
+    return jsonResponse('{"ok":true,"frame":' .. entry.savedAtFrame .. '}')
 end)
 
 PCSX.WebServer.Handlers['undo_push'] = wrapHandler(function()
@@ -3196,6 +3331,7 @@ function clearAllCircuitModules(restore)
     c.telemetry.zRevLastSig = {}
     c.telemetry.otHeads = {}
     c.gpuBends = {}
+    c.surface = nil
     c.waves = {}
     c.cables = {}
     c.vramFx = {}
@@ -3385,7 +3521,7 @@ local function sampleCircuitTelemetry()
     end
 
     -- Arm HWEvents for SPU audio triggers & DMA2 OT discovery
-    local needHw = (#c.gpuBends > 0) or (#c.cables > 0) or isDoaGpuActive() or isGermsGpuActive() or (#tel.otHeads < 2 and state.frameCount < 180)
+    local needHw = c.surface ~= nil or (#c.gpuBends > 0) or (#c.cables > 0) or isDoaGpuActive() or isGermsGpuActive() or (#tel.otHeads < 2 and state.frameCount < 180)
     if needHw and not c.hwEventsArmed then
         pcall(function()
             PCSX.HWEvents.clear()
@@ -3544,7 +3680,7 @@ local function transformSingleGpuPacket(mem, u32, u16, i16, wIdx, count, bends, 
         clutIdx = (wIdx + 3) * 2 + 1
         tpageIdx = (wIdx + (isGour and 6 or 5)) * 2 + 1
         local tpVal = u16[tpageIdx]
-        if bit.band(u16[clutIdx], 0x8000) ~= 0 or bit.band(tpVal, 0xF800) ~= 0 then
+        if (bit.band(tpVal, 0x180) ~= 0x100 and bit.band(u16[clutIdx], 0x8000) ~= 0) or bit.band(tpVal, 0xF800) ~= 0 then
             return false
         end
         tpageTx = bit.band(tpVal, 0x0F)
@@ -3571,10 +3707,25 @@ local function transformSingleGpuPacket(mem, u32, u16, i16, wIdx, count, bends, 
     local polyHash = bit.band(wIdx * 2654435761, 0xFFFF) / 65535.0
     local nv = #vOffs
 
+    -- Limit the local bend to the chosen page, palette and UV footprint.
+    -- Ignore blend bits in TPAGE. Direct-color polygons have no palette.
+    local surface = state.circuit.surface
+    local selected = false
+    if surface and isTex and bit.band(u16[tpageIdx], 0x19f) == surface.page
+        and (surface.page >= 256 or u16[clutIdx] == surface.clut) then
+        local u, v = 0, 0
+        for i = 1, nv do
+            local p = (wIdx + uvOffs[i]) * 4
+            u, v = u + mem[p], v + mem[p + 1]
+        end
+        selected = u >= surface.u * nv and u <= surface.right * nv
+            and v >= surface.v * nv and v <= surface.bottom * nv
+        if selected then surface.hits = surface.hits + 1 end
+    end
     -- Apply EVERY stacked GPU bend in sequence!
     for _, b in ipairs(bends) do
         local spreadProb = b.spread / 100.0
-        if polyHash <= spreadProb then
+        if polyHash <= spreadProb and (b ~= surface or selected) then
             local fx = b.fx
             local amp = b.strength / 100.0
             local ph = b.phase
@@ -4031,6 +4182,11 @@ end
 local function collectEffectiveGpuBends()
     local c = state.circuit
     local active = {}
+    if c.surface then
+        c.surface.phase = c.surface.phase + 0.108
+        c.surface.hits = 0
+        table.insert(active, c.surface)
+    end
     for _, b in ipairs(c.gpuBends) do
         if b.enabled then
             b.phase = (b.phase or 0) + (b.speed or 30) * 0.0045
@@ -4690,7 +4846,7 @@ function tickCircuitLab()
             uninstallSpuMipsHook()
         end
     end
-    if #state.circuit.gpuBends > 0 or #state.circuit.cables > 0 or isDoaGpuActive() or isGermsGpuActive() then
+    if state.circuit.surface or #state.circuit.gpuBends > 0 or #state.circuit.cables > 0 or isDoaGpuActive() or isGermsGpuActive() then
         tickPatchbayAndVramFx()
         runGpuPipelinePass()
     end

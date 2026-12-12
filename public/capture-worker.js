@@ -7,26 +7,107 @@ const SAMPLE_MS = 1000 / 15;
 const MAX_BYTES = 64 * 1024 * 1024;
 
 class ReplayBuffer {
-  constructor(seconds, limit = MAX_BYTES) {
+  constructor(seconds, limit = MAX_BYTES, fps = 15) {
     this.seconds = seconds;
+    this.fps = [15, 30, 60].includes(fps) ? fps : 15;
     this.limit = limit;
     this.frames = [];
+    this.audio = [];
+    this.audioBytes = 0;
     this.bytes = 0;
   }
 
   add(frame) {
     this.frames.push(frame);
     this.bytes += frame.bytes.length;
-    const cutoff = frame.at - this.seconds * 1000;
+    this.trim(frame.at);
+  }
+
+  addAudio({ pcm, rate, at }) {
+    if (!(pcm instanceof Int16Array) || !Number.isFinite(at) || !Number.isFinite(rate) ||
+        rate < 8000 || rate > 192000 || pcm.length !== 2 * Math.round(rate / 50)) return;
+    this.audio.push({ pcm, rate, at });
+    this.audioBytes += pcm.byteLength;
+    this.trim(at);
+  }
+
+  clearAudio() {
+    this.audio.length = this.audioBytes = 0;
+  }
+
+  trim(at) {
+    const cutoff = at - this.seconds * 1000;
+    while (this.audio.length && (this.audio[0].at + 20 <= cutoff ||
+           this.audioBytes > this.limit / 4 || this.audio.length > this.seconds * 50 + 1)) {
+      this.audioBytes -= this.audio.shift().pcm.byteLength;
+    }
     while (this.frames.length && (this.frames[0].at <= cutoff ||
-      this.bytes > this.limit || this.frames.length > this.seconds * 15)) {
+      this.bytes + this.audioBytes > this.limit || this.frames.length > this.seconds * this.fps)) {
       this.bytes -= this.frames.shift().bytes.length;
     }
   }
 
+  get interval() { return 1000 / this.fps; }
   get duration() {
     const f = this.frames;
-    return f.length ? f[f.length - 1].at - f[0].at + SAMPLE_MS : 0;
+    return f.length ? f[f.length - 1].at - f[0].at + this.interval : 0;
+  }
+}
+
+// Resample input blocks to stereo Opus at 48 kHz. Timestamps are measured
+// on the same clock as the video. Missing or disarmed time stays silent.
+function replayPcm(blocks, start, end) {
+  const available = blocks.filter(b => b.at < end && b.at + 20 > start);
+  if (!available.length) return null;
+  const pcm = new Int16Array(2 * Math.ceil((end - start) * 48));
+  for (const b of available) {
+    const offset = Math.round((b.at - start) * 48);
+    const length = b.pcm.length / 2;
+    for (let i = Math.max(0, -offset); i < 960 && offset + i < pcm.length / 2; i++) {
+      const x = i * length / 960;
+      const a = Math.floor(x), k = x - a, c = Math.min(a + 1, length - 1);
+      pcm[2*(i+offset)] = (1-k)*b.pcm[2*a] + k*b.pcm[2*c];
+      pcm[2*(i+offset)+1] = (1-k)*b.pcm[2*a+1] + k*b.pcm[2*c+1];
+    }
+  }
+  return pcm;
+}
+
+async function encodeOpus(pcm, cancelled) {
+  if (!pcm) return [];
+  if (typeof AudioEncoder === 'undefined') throw Error('Replay audio requires WebCodecs Opus. Choose Silent to export video alone.');
+  const chunks = [];
+  let failure;
+  const encoder = new AudioEncoder({
+    output(chunk) {
+      const bytes = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(bytes);
+      chunks.push({ at: chunk.timestamp / 1000, bytes });
+    },
+    error(error) { failure = error; },
+  });
+  try {
+    encoder.configure({ codec:'opus', sampleRate:48000, numberOfChannels:2, bitrate:128000 });
+    for (let offset = 0; offset < pcm.length; offset += 1920) {
+      if (cancelled()) return [];
+      if (failure) throw failure;
+      const data = new Int16Array(1920);
+      data.set(pcm.subarray(offset, offset + 1920));
+      const sample = new AudioData({ format:'s16', sampleRate:48000, numberOfFrames:960,
+        numberOfChannels:2, timestamp:Math.round(offset / 1920) * 20000, data });
+      try { encoder.encode(sample); } finally { sample.close(); }
+      if (encoder.encodeQueueSize > 48) {
+        await new Promise(resolve => setTimeout(resolve, 5));
+      }
+    }
+    await encoder.flush();
+    if (failure) throw failure;
+    if (!chunks.length) throw Error('Opus encoder produced no audio.');
+    const first = chunks[0].at;
+    for (const chunk of chunks) chunk.at -= first;
+    return chunks.filter(chunk => chunk.at < pcm.length / 96);
+  } finally {
+    if (encoder.state !== 'closed') encoder.close();
   }
 }
 
@@ -61,7 +142,7 @@ function element(id, ...parts) {
   return new Blob([uint(id), uint(marker + data.size), data]);
 }
 
-function webm(frames, width, height) {
+function webm(frames, width, height, interval = SAMPLE_MS, audio = []) {
   if (!frames.length) throw new Error('The replay buffer is empty.');
   const el = element;
   const writer = text('SCPH-ROT');
@@ -70,24 +151,41 @@ function webm(frames, width, height) {
     el(0x4282, text('webm')), el(0x4287, uint(2)), el(0x4285, uint(2)));
   const duration = new Uint8Array(8);
   const start = frames[0].at;
-  new DataView(duration.buffer).setFloat64(0, frames[frames.length - 1].at - start + SAMPLE_MS);
+  new DataView(duration.buffer).setFloat64(0, frames[frames.length - 1].at - start + interval);
   const info = el(0x1549a966, el(0x2ad7b1, uint(1000000)), el(0x4489, duration),
     el(0x4d80, writer), el(0x5741, writer));
-  const track = el(0x1654ae6b, el(0xae,
+  const tracks = [el(0xae,
     el(0xd7, uint(1)), el(0x73c5, uint(1)), el(0x83, uint(1)), el(0x86, text('V_VP8')),
-    el(0x23e383, uint(Math.round(SAMPLE_MS * 1e6))),
-    el(0xe0, el(0xb0, uint(width)), el(0xba, uint(height)))));
+    el(0x23e383, uint(Math.round(interval * 1e6))),
+    el(0xe0, el(0xb0, uint(width)), el(0xba, uint(height))))];
+  if (audio.length) {
+    const rate = new Uint8Array(8);
+    new DataView(rate.buffer).setFloat64(0, 48000);
+    const head = new Uint8Array(19);
+    head.set(text('OpusHead'));
+    head[8] = 1; head[9] = 2;
+    const view = new DataView(head.buffer);
+    view.setUint16(10, 312, true);
+    view.setUint32(12, 48000, true);
+    tracks.push(el(0xae, el(0xd7,uint(2)), el(0x73c5,uint(2)), el(0x83,uint(2)),
+      el(0x86,text('A_OPUS')), el(0x63a2,head), el(0x56aa,uint(6500000)), el(0x56bb,uint(80000000)),
+      el(0xe1,el(0xb5,rate),el(0x9f,uint(2)))));
+  }
+  const track = el(0x1654ae6b, ...tracks);
   const clusters = [], cues = [];
   let offset = info.size + track.size;
+  const packets = frames.map(frame => ({ track:0x81, at:frame.at-start, bytes:readVP8(frame.bytes) }));
+  for (const part of audio) packets.push({ ...part, track:0x82 });
+  packets.sort((a,b) => a.at - b.at);
   let index = 0;
-  while (index < frames.length) {
-    const origin = Math.round(frames[index].at - start);
+  while (index < packets.length) {
+    const origin = Math.round(packets[index].at);
     const blocks = [];
-    while (index < frames.length) {
-      const frame = frames[index];
-      const relative = Math.round(frame.at - start) - origin;
+    while (index < packets.length) {
+      const frame = packets[index];
+      const relative = Math.round(frame.at) - origin;
       if (relative >= 1000) break;
-      blocks.push(el(0xa3, Uint8Array.of(0x81, relative >>> 8, relative & 255, 0x80), readVP8(frame.bytes)));
+      blocks.push(el(0xa3, Uint8Array.of(frame.track, relative >>> 8, relative & 255, 0x80), frame.bytes));
       index++;
     }
     const cluster = el(0x1f43b675, el(0xe7, uint(origin)), ...blocks);
@@ -255,7 +353,7 @@ function runWorker() {
     }
   }
 
-  async function exportGif(frames, width, height) {
+  async function exportGif(frames, width, height, interval) {
     const scale = Math.min(1, 360 / width, 320 / height);
     const w = Math.round(width * scale), h = Math.round(height * scale);
     const out = new OffscreenCanvas(w, h);
@@ -265,7 +363,7 @@ function runWorker() {
     // Use 10 centisecond ticks with the actual sample timestamps, keeping
     // time through frame skips rather than speeding up a busy session.
     const start = frames[0].at;
-    const end = frames[frames.length - 1].at + SAMPLE_MS;
+    const end = frames[frames.length - 1].at + interval;
     let index = 0;
     for (let at = start; at < end; at += 100) {
       if (stopping) return null;
@@ -282,8 +380,12 @@ function runWorker() {
   self.onmessage = async ({ data }) => {
     try {
       if (data.type === 'reset') {
-        ring = new ReplayBuffer(data.seconds);
+        ring = new ReplayBuffer(data.seconds, MAX_BYTES, data.fps);
         canvas = ctx = null;
+      } else if (data.type === 'audio') {
+        ring.addAudio(data);
+      } else if (data.type === 'clearAudio') {
+        ring.clearAudio();
       } else if (data.type === 'sample') {
         await sample(data);
       } else if (data.type === 'cancel') {
@@ -293,9 +395,14 @@ function runWorker() {
         if (!ring.frames.length) throw new Error('No replay frames yet.');
         const cutoff = ring.frames[ring.frames.length - 1].at - data.seconds * 1000;
         const frames = ring.frames.filter((frame) => frame.at > cutoff);
-        const blob = data.format === 'gif' ? await exportGif(frames, canvas.width, canvas.height)
-          : webm(frames, canvas.width, canvas.height);
-        postMessage({ type: 'exported', blob: stopping ? null : blob, format: data.format });
+        const { width, height } = canvas;
+        const interval = ring.interval;
+        const isGif = data.format === 'gif';
+        const pcm = isGif ? null : replayPcm(ring.audio, frames[0].at, frames.at(-1).at + interval);
+        const audio = pcm ? await encodeOpus(pcm, () => stopping) : [];
+        const blob = stopping ? null : isGif ? await exportGif(frames, width, height, interval)
+          : webm(frames, width, height, interval, audio);
+        postMessage({ type: 'exported', blob: stopping ? null : blob, format: data.format, audio: !!audio.length });
       }
     } catch (e) {
       postMessage({ type: 'error', action: data.type, message: e.message });
@@ -303,5 +410,5 @@ function runWorker() {
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { ReplayBuffer, readVP8, webm, Gif, gifLzw, quantize };
+if (typeof module !== 'undefined') module.exports = { ReplayBuffer, readVP8, webm, Gif, gifLzw, quantize, replayPcm };
 else runWorker();

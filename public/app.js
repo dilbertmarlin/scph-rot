@@ -788,7 +788,7 @@ function drawVramOverlay() {
     ovCtx.restore();
   };
 
-  const vTargets = synthMemoryActive ? VramMap.buffers : app.profile?.vramTargets || [];
+  const vTargets = synthMemoryActive ? [...VramMap.buffers, ...(window.SynthLab?.regions() || [])] : app.profile?.vramTargets || [];
   for (const t of vTargets) {
     if (!t.overlayLabel || t.id === 'everything' || t.id === 'textures') continue;
     for (const box of VramMap.project(vramView, t.rect)) {
@@ -810,7 +810,7 @@ function drawVramOverlay() {
   const selectedBoxes = VramMap.project(vramView, app.targetRect);
   if (synthMemoryActive) {
     $('vramSelection').textContent = `${x},${y} · ${width} × ${height}`;
-    $('vramHint').textContent = vramView === VramMap.full ? '1024 × 512 · Only buffers A and B feed the synth.'
+    $('vramHint').textContent = vramView === VramMap.full ? '1024 × 512 · Display, feedback and source pages.'
       : selectedBoxes.length ? 'Display and draw swap each frame. Click a buffer or drag to select.'
       : 'Selection outside the buffers. Choose Full VRAM to see it.';
   }
@@ -2323,7 +2323,7 @@ async function fetchSavestates(autoPickTab = false) {
     renderWarps();
     if (autoPickTab && app.warps.length > 0) {
       const curKey = app.currentGame ? app.currentGame.gameKey : '';
-      const hasForCur = curKey && app.savestates.some((s) => s.gameKey === curKey);
+      const hasForCur = curKey && app.savestates.some(currentDiscSave);
       if (!hasForCur) setSavestateDrawerTab('warps');
     }
   } catch {}
@@ -2479,12 +2479,19 @@ async function importSavestatePackUI(file) {
   }
 }
 
+function currentDiscSave(entry) {
+  const game = app.currentGame;
+  if (!game) return false;
+  if (game.discHash && entry.discHash) return game.discHash === entry.discHash;
+  return game.gameKey === entry.gameKey;
+}
+
 function renderSavestates() {
   const el = $('savestateList');
   const all = app.savestates || [];
   const curKey = app.currentGame ? app.currentGame.gameKey : '';
   const filtered = (app.ssFilter === 'current' && curKey && app.connected)
-    ? all.filter((s) => s.gameKey === curKey)
+    ? all.filter(currentDiscSave)
     : all;
 
   $('ssCountLabel').textContent = `${filtered.length} saved`;
@@ -2534,6 +2541,10 @@ function renderSavestates() {
     const timeEl = document.createElement('div');
     timeEl.className = 'ss-time';
     timeEl.textContent = s.createdAt ? new Date(s.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    if (s.discHash) {
+      timeEl.textContent += ' · Disc ' + s.discHash.slice(0,8);
+      timeEl.title = 'Disc fingerprint · ' + s.discHash;
+    }
     meta.appendChild(nameEl);
     meta.appendChild(timeEl);
 
@@ -2884,6 +2895,8 @@ async function pollStatus() {
     app.defaultBios = data.defaultBios || '';
     if (data.gameIdentity) app.currentGame = data.gameIdentity;
     if (data.profile) applyProfileToUI(data.profile);
+    window.SurfaceTools?.onStatus(data);
+    window.SynthLab?.onStatus(data);
     window.LabStudio?.onStatus?.(data);
     window.Studio?.onStatus(data);
 
@@ -2993,6 +3006,8 @@ async function pollStatus() {
     screenCanvas.classList.remove('loaded');
     $('screenPlaceholder').classList.remove('hidden');
     VideoSynth.onStatus({ connected: false });
+    window.SurfaceTools?.onStatus({connected:false});
+    window.SynthLab?.onStatus({connected:false});
     window.LabStudio?.onStatus({ connected: false });
     window.Studio?.onStatus({ connected: false, autoRescue: $('chkAutoRescue').checked });
     updatePlayback({ connected: false });
@@ -3112,7 +3127,7 @@ function init() {
 
   $('btnChooseFolder').addEventListener('click', async () => {
     try {
-      notify('Opening Windows folder picker window...');
+      notify('Opening folder picker...');
       const r = await api('/api/dialog/folder', { initialDir: $('inputGamesDir').value.trim() });
       if (r.cancelled) { notify('Folder selection cancelled.'); return; }
       app.gamesDir = r.dir || '';
@@ -3137,7 +3152,7 @@ function init() {
 
   $('btnBrowseBios').addEventListener('click', async () => {
     try {
-      notify('Opening Windows BIOS file picker...');
+      notify('Opening BIOS file picker...');
       const r = await api('/api/dialog/bios', {});
       if (r.cancelled || !r.bios) { notify('BIOS selection cancelled.'); return; }
       $('inputBios').value = r.bios;

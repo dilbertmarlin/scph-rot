@@ -4,6 +4,7 @@
  * self-explaining presets when a supported PS1 game is running.
  */
 
+const { canonicalSerial } = require('./disc-identity');
 const { buffers } = require('./public/vram-map');
 
 const PROFILES = {
@@ -600,29 +601,11 @@ const PROFILES = {
   },
 };
 
-function resolveProfile({ synthActive, scene3dActive, discSerial, isoPath }) {
+function resolveProfile({ synthActive, scene3dActive, discSerial }) {
   if (synthActive) return PROFILES.synth;
   if (scene3dActive) return PROFILES.scene3d;
-  const serial = String(discSerial || '').trim().toUpperCase().replace(/-/g, '_');
-  const isoName = String(isoPath || '').toLowerCase();
-
-  // Exact serial match first
-  for (const prof of Object.values(PROFILES)) {
-    if (prof.serials && prof.serials.includes(serial)) return prof;
-  }
-  // Filename match for Tomb Raider 1 (exclude TR2 / TR3 / TR4 / TR5)
-  if (/tomb\s*raider/i.test(isoName) && !/tomb\s*raider\s*(ii|iii|iv|v|2|3|4|5|chronicles|last\s*revelation)/i.test(isoName)) {
-    return PROFILES.tomb_raider_1;
-  }
-  // Filename match for Dead or Alive
-  if (/dead\s*or\s*alive/i.test(isoName)) {
-    return PROFILES.dead_or_alive;
-  }
-  // Filename match for Germs: Nerawareta Machi
-  if (/\bgerms\b|nerawareta\s*machi/i.test(isoName)) {
-    return PROFILES.germs;
-  }
-  return PROFILES.generic;
+  const serial = canonicalSerial(discSerial);
+  return Object.values(PROFILES).find(profile => profile.serials.includes(serial)) || PROFILES.generic;
 }
 
 function buildDynamicVramTargets(profile, gpuInfo) {

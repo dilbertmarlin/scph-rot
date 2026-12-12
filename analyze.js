@@ -162,7 +162,34 @@ function textureScan(vram, gpu = {}, targets = []) {
   return best(candidates, 12);
 }
 
-function analyze({ samples, vram, gpu, targets, scene, synth = false }) {
+// Keep a byte only if it was quiet at rest and moved on every action pass.
+// The worker returns a mask so repeated comparisons never retain RAM dumps.
+function compareMotion(samples, previous) {
+  if (samples.length < 2 || samples.some(s => s.length < RAM)) throw Error('Incomplete RAM sample');
+  const mask = new Uint8Array(RAM), heat = Array(RAM / PAGE).fill(0), hits=[];
+  let changed = 0;
+  for (let start=0x10000; start<0x1f0000; start+=64) {
+    let count=0, first, last;
+    for(let i=start;i<start+64;i++) {
+      if(previous && !previous[i]) continue;
+      let moved=false;
+      for(let t=1;t<samples.length;t++) if(samples[t][i]!==samples[t-1][i]) { moved=true;break; }
+      if (!previous) { mask[i]=Number(!moved);continue; }
+      if (!moved) continue;
+      mask[i]=1; first??=i; last=i;
+      count++;changed++;heat[i>>12]++;
+    }
+    if(count) {
+      const lo=first & ~3, hi=last | 3;
+      hits.push(ramCandidate('activity','Action '+hex(lo),lo,hi,
+        count+' bytes moved only during the action',count + count/(hi-lo+1)));
+    }
+  }
+  return { mask, heat, changed, activity: best(hits, 16) };
+}
+
+function analyze({ samples, vram, gpu, targets, scene, synth = false, compare, previous }) {
+  if (compare) return compareMotion(samples, previous);
   if (samples.length !== 3 || samples.some(s => s.length < RAM) || (!synth && (!vram || vram.length < 1024 * 512 * 2))) {
     throw new Error('Incomplete emulator memory sample');
   }
@@ -232,6 +259,7 @@ function editProfile(profile, body) {
 function createLab({ getRawRam, getRawVram, getCurrentGameIdentity, engine, readJsonStore, writeJsonStore, readJson, sendJson,
   postVramRect, extractVramRect, sendBin, readBody, ensureCheckpoint }) {
   let scanning = false;
+  let quiet;
   return async function labRoute(req, res, pathname, query) {
     try {
       const { gameKey, gameTitle } = getCurrentGameIdentity();
@@ -302,6 +330,29 @@ function createLab({ getRawRam, getRawVram, getCurrentGameIdentity, engine, read
         verifyGame();
         return sendBin(res, Buffer.concat([before, merged]));
       }
+      if (pathname === '/api/lab/compare' && req.method === 'POST') {
+        if (scanning) fail('Another scan is running.',409);
+        const { pass, token }=await readJson(req);
+        verifyGame();
+        if (!['idle','action'].includes(pass)) fail('Choose an idle or action pass.');
+        if (pass==='action' && (!quiet || token!==quiet.token || quiet.gameKey!==gameKey || quiet.session!==session)) {
+          fail('Take a new idle sample for this session.',409);
+        }
+        scanning=true;
+        try {
+          const samples=[];
+          for(let i=0;i<6;i++) {
+            if(i) await delay(170);
+            verifyGame();
+            samples.push(await getRawRam());
+          }
+          const previous=pass==='action'?quiet.mask:null;
+          const {mask,...data}=await scanWorker({samples,previous,compare:true});
+          verifyGame();
+          quiet={gameKey,session,mask,token:randomUUID(),round:previous?quiet.round+1:0};
+          return sendJson(res,{ok:true,...data,round:quiet.round,token:quiet.token});
+        } finally {scanning=false;}
+      }
       if (pathname === '/api/lab/scan' && req.method === 'GET') {
         if (scanning) fail('A scan is already in progress.', 409);
         scanning = true;
@@ -328,4 +379,4 @@ function createLab({ getRawRam, getRawVram, getCurrentGameIdentity, engine, read
   };
 }
 
-module.exports = Object.assign(createLab, { analyze, scanWorker, editProfile, normalizeRegion });
+module.exports = Object.assign(createLab, { analyze, scanWorker, editProfile, normalizeRegion, compareMotion });

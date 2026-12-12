@@ -14,11 +14,11 @@ const current = { ...original, ...extras, echo: 29, route1: 106140 };
 const spiral = { ...extras, mode: 1, speed: 50, warp: 58, symmetry: 10, hue: 146, trails: 65, response: 80 };
 function status(synth = null) {
   const scene3d = { active: !synth };
-  return { ok: true, connected: true, streamConnected: true, synthBuilt: true, synthSupported: 3,
+  return { ok: true, connected: true, streamConnected: true, synthBuilt: true, synthSupported: 4,
     synth, scene3d, lua: { synth, scene3d } };
 }
-function legacy(patch, synthSupported = 3) {
-  const scene3d = { active: true, [synthSupported === 3 ? 'legacySynth' : 'synth']: patch };
+function legacy(patch, synthSupported = 4) {
+  const scene3d = { active: true, [synthSupported === 4 ? 'legacySynth' : 'synth']: patch };
   return { ...status(), scene3d, lua: { scene3d }, synthSupported };
 }
 
@@ -50,7 +50,7 @@ test('only the standalone program has writable synth controls', () => {
   for (const snapshot of [legacy(original), legacy(current), legacy(original, true), legacy(current, 2)]) {
     const s = SynthSession.read(snapshot);
     assert.equal(s.mode, 4);
-    assert.equal(s.upgrade, snapshot.synthSupported === 3 ? 'legacy' : 'host');
+    assert.equal(s.upgrade, snapshot.synthSupported === 4 ? 'legacy' : 'host');
     assert.equal(s.full, false);
     assert.equal(SynthSession.canChoose(s, 2), false);
   }
@@ -81,7 +81,7 @@ function panel(initial = status(), approve = false) {
   for (const key of ['speed','warp','symmetry','hue','trails','response']) {
     $('vs' + key[0].toUpperCase() + key.slice(1)).value = spiral[key];
   }
-  const patterns = Array.from({ length: 6 }, (_, i) => $('pattern' + (i + 1)));
+  const patterns = Array.from({ length: 11 }, (_, i) => $('pattern' + (i + 1)));
   const window = {};
   const document = {
     querySelectorAll: () => patterns,
@@ -116,7 +116,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 
 test('the title screen boots Video Synth without a 3D executable or a mode switch', async () => {
   const { synth, $, writes, calls, classes } = panel({ ok: true, connected: false, scene3dBuilt: false,
-    synthBuilt: true, synthSupported: 3 });
+    synthBuilt: true, synthSupported: 4 });
   $('startSynth').click();
   await tick();
   assert.deepEqual(calls, ['/api/status', 'stopAutomation', '/api/emulator/launch-synth']);

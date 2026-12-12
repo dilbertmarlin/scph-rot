@@ -1,14 +1,20 @@
 'use strict';
 
-const { execFileSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
 const { once } = require('node:events');
+const launcher = process.platform === 'win32' ? 'launch.bat' : './launch.sh';
+
+function browserCommand(url, platform = process.platform) {
+  if (platform === 'win32') return ['cmd.exe', ['/d', '/c', 'start', url]];
+  return [platform === 'darwin' ? 'open' : 'xdg-open', [url]];
+}
 
 async function waitForStudio({ server, tcpServer }) {
   try {
     await Promise.all([once(server, 'listening'), once(tcpServer, 'listening')]);
   } catch (error) {
     if (error.code !== 'EADDRINUSE') throw error;
-    throw new Error(`Port ${error.port} is busy. Check for another studio or application using it, then run launch.bat again.`);
+    throw new Error(`Port ${error.port} is busy. Check for another studio or application using it, then run ${launcher} again.`);
   }
 }
 
@@ -28,13 +34,13 @@ async function ensureStudio(port, build, startHost) {
     }
   }
   if (status?.ok !== true || typeof status.streamConnected !== 'boolean' || typeof status.scene3dBuilt !== 'boolean') {
-    throw new Error(`Could not verify SCPH-ROT on port ${port}. Check for another application or an unresponsive studio, then run launch.bat again.`);
+    throw new Error(`Could not verify SCPH-ROT on port ${port}. Check for another application or an unresponsive studio, then run ${launcher} again.`);
   }
-  if (status.synthSupported !== 3 || !build || status.studioBuild !== build) {
+  if (status.synthSupported !== 4 || !build || status.studioBuild !== build) {
     throw new Error([
       `A different version of SCPH-ROT is running on port ${port}.`,
       'Save your work and close PCSX-Redux. Press Ctrl+C in the old studio terminal,',
-      'then run launch.bat again. Closing the browser alone leaves the old host running.',
+      `then run ${launcher} again. Closing the browser alone leaves the old host running.`,
     ].join('\n'));
   }
   return url;
@@ -45,11 +51,14 @@ if (require.main === module) {
   ensureStudio(Number(process.env.PORT || 3333), studioBuild(), () => require('../server'))
     .then(url => {
       console.log(`[SCPH-ROT] Opening ${url}`);
-      try {
-        execFileSync('cmd.exe', ['/d', '/c', 'start', url], { windowsHide: true, stdio: 'ignore' });
-      } catch {
-        console.error(`[SCPH-ROT] Open ${url} in your browser.`);
-      }
+      // xdg-open can remain alive for the browser's lifetime. Keep both
+      // studio listeners responsive, even on a desktop with no default app.
+      const [program,args] = browserCommand(url);
+      const browser = spawn(program,args,{windowsHide:true,stdio:'ignore'});
+      const fallback = () => console.error(`[SCPH-ROT] Open ${url} in your browser.`);
+      browser.once('error',fallback);
+      browser.once('exit',code => { if (code) fallback(); });
+      browser.unref();
     })
     .catch(error => {
       console.error(`[SCPH-ROT] ${error.message}`);
@@ -58,4 +67,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { ensureStudio };
+module.exports = { ensureStudio, browserCommand };

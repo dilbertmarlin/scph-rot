@@ -53,6 +53,23 @@ function portBusy(port) {
   });
 }
 
+// A PID from the currently running child is the only ownership signal we
+// have on Linux. Never target a window or process by title or binary name.
+async function focusLinuxWindow(child, invoke = run) {
+  if (!child?.pid || child.killed || child.exitCode !== null || child.signalCode !== null) return false;
+  try {
+    const { stdout } = await invoke('wmctrl', ['-lp'], { timeout: 1200 });
+    for (const line of stdout.split('\n')) {
+      const [id,,pid] = line.trim().split(/\s+/);
+      if (!/^0x[a-f0-9]+$/i.test(id) || Number(pid) !== child.pid) continue;
+      if (child.exitCode !== null || child.signalCode !== null || child.killed) return false;
+      await invoke('wmctrl', ['-ia', id], { timeout: 1200 });
+      return true;
+    }
+  } catch { /* Wayland and minimal desktops may not support wmctrl. */ }
+  return false;
+}
+
 async function stopTree(pid, child) {
   if (process.platform === 'win32') {
     await run('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 4500 });
@@ -78,11 +95,13 @@ async function releaseEmulatorPort(config, child,
     // The child may already have exited between checking and stopping.
     if ((tracked && child.exitCode === null && child.signalCode === null) || await busy(config.port)) throw conflict();
   }
-  for (let i = 0; i < 8; i++) {
+  // Let Redux finish a graceful SIGTERM and release the HTTP listener.
+  const attempts = process.platform === 'linux' ? 40 : 8;
+  for (let i = 0; i < attempts; i++) {
     if (!await busy(config.port)) return;
     await delay(50);
   }
   throw conflict();
 }
 
-module.exports = { releaseEmulatorPort, findStudioPair, studioPair };
+module.exports = { releaseEmulatorPort, findStudioPair, studioPair, focusLinuxWindow };

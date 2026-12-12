@@ -24,6 +24,7 @@ scripts/Picker.exe
 
 # Node & OS clutter
 node_modules/
+dist/
 *.log
 .DS_Store
 Thumbs.db

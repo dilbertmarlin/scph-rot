@@ -1,29 +1,30 @@
 'use strict';
 
-// Wire order skips audio telemetry (words 8–12 of the SYN3 control block).
+const routing = require('./public/synth-routing');
+// Wire order skips audio telemetry (words 8–12 of the SYN4 control block).
 const legacyCount = 7;
 const fields = [
-  ['mode', 1, 6], ['speed', 0, 100], ['warp', 0, 100], ['symmetry', 3, 16],
+  ['mode', 1, 11], ['speed', 0, 100], ['warp', 0, 100], ['symmetry', 3, 16],
   ['hue', 0, 255], ['trails', 0, 100], ['response', 0, 100],
   ...['tear', 'drop', 'crush', 'slip', 'splice', 'echo'].map(name => [name, 0, 100]),
   ...Array.from({ length: 8 }, (_, i) => ['route' + (i + 1)]),
 ];
 const extrasOff = Object.fromEntries(fields.slice(legacyCount).map(([key]) => [key, 0]));
+const baseCount = fields.length;
+fields.push(...routing.controls);
 
 function validValue(value, index) {
   if (!Number.isInteger(value)) return false;
   const [, lo, hi] = fields[index];
   if (lo !== undefined) return value >= lo && value <= hi;
   if (value === 0) return true;
-  // An enabled route packs source, target and signed depth (biased by 100).
-  const source = Math.floor(value / 100000);
-  const target = Math.floor(value / 1000) % 100;
-  return source >= 1 && source <= 4 && target >= 1 && target <= 11 && value % 1000 <= 200;
+  return !!routing.decode(value);
 }
 
 function supported(patch) {
-  return !!patch && Object.keys(patch).length === fields.length &&
-    fields.every(([key], i) => validValue(patch[key], i));
+  const count = patch && Object.keys(patch).length;
+  return (count === baseCount || count === fields.length) &&
+    fields.slice(0, count).every(([key], i) => validValue(patch[key], i));
 }
 
 // Only the standalone program publishes a top-level patch. The older
@@ -51,10 +52,10 @@ function createSynthBridge({ sendControlToLua, pcsxLua, stopAllEffects, resetToC
     if (msg.startsWith('SYN')) {
       if (!isActive()) return;
       const parts = msg.split(' ');
-      if (parts.shift() !== 'SYN' || (parts.length !== legacyCount && parts.length !== fields.length)) return;
+      if (parts.shift() !== 'SYN' || ![legacyCount, baseCount, fields.length].includes(parts.length)) return;
       if (!parts.every((part, i) => /^[0-9]{1,6}$/.test(part) && validValue(Number(part), i))) return;
       // Short patches explicitly clear all previous damage and routing.
-      if (parts.length === legacyCount) msg += ' 0'.repeat(fields.length - legacyCount);
+      if (parts.length === legacyCount) msg += ' 0'.repeat(baseCount - legacyCount);
     }
     sendControlToLua(msg);
     return msg;
@@ -63,7 +64,7 @@ function createSynthBridge({ sendControlToLua, pcsxLua, stopAllEffects, resetToC
   async function set(body) {
     if (body && Object.keys(body).length === legacyCount) body = { ...body, ...extrasOff };
     if (!supported(body)) {
-      return { status: 400, data: { ok: false, error: 'Expected 7 or 21 valid integer synth controls.' } };
+      return { status: 400, data: { ok: false, error: 'Expected 7, 21 or 37 valid integer synth controls.' } };
     }
     const result = await pcsxLua('synth_set', body);
     if (result.status === 404 || (result.ok && !supported(result.data?.synth))) {

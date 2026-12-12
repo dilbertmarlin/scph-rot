@@ -38,13 +38,17 @@ const SynthEffects = (() => {
     send();
     notify(p.name + ' · ' + p.desc);
   }
+  function isDamageRoute(word) {
+    const target = decode(word)?.target;
+    return target >= 6 && target <= 11;
+  }
   function lights() {
     const vals = faders.map(n => +n.value);
     const buttons = $('vsPresets').querySelectorAll('.preset-tile > button:first-child');
     presets.forEach((p, i) => {
       buttons[i].setAttribute('aria-pressed', p.values.every((v, j) => v === vals[j]));
     });
-    $('vsClean').disabled = !vals.some(Boolean) && !routes.some(w => decode(w)?.target > 5);
+    $('vsClean').disabled = !vals.some(Boolean) && !routes.some(w => isDamageRoute(w));
     $('vsResetFx').disabled = !vals.some(Boolean);
   }
 
@@ -67,7 +71,7 @@ const SynthEffects = (() => {
     $('vsAddRoute').disabled = count === slots.length;
     $('vsRouteHelp').textContent = count ?
       'Negative depth reverses a route. Set Auto response to 0 in Synth for custom routes only.' :
-      'Pick a routing preset or add a route. Tune the bands below.';
+      'Map audio, oscillators, random steps or the beat envelope to a control.';
     for (const [i, word] of routes.entries()) {
       const route = decode(word);
       if (!route) continue;
@@ -103,7 +107,8 @@ const SynthEffects = (() => {
   function meters(levels) {
     if (!$('synthFxWorkspace').hidden && rows.childElementCount) {
       for (const row of rows.children) {
-        row.style.setProperty('--signal', Math.round(levels[row.dataset.source - 1] * 100) + '%');
+        if (!levels && row.dataset.source <= 4) continue;
+        row.style.setProperty('--signal', Math.round(Math.abs((row.dataset.source <= 4 ? levels[row.dataset.source - 1] : window.SynthLab?.levels[row.dataset.source - 5] / 255) || 0) * 100) + '%');
       }
     }
   }
@@ -141,7 +146,7 @@ const SynthEffects = (() => {
     $('vsClean').onclick = () => {
       beforeEdit();
       mix(effects.map(() => 0));
-      setRoutes(routes.map(w => decode(w)?.target > 5 ? 0 : w));
+      setRoutes(routes.map(w => isDamageRoute(w) ? 0 : w));
       send();
       notify('Synth corruption cleared. Picture controls and motion routes kept.');
     };
@@ -164,6 +169,10 @@ const SynthEffects = (() => {
     $('vsNoMap').onclick = () => replaceRoutes([]);
     $('vsBeatMap').onclick = () => { replaceRoutes(SynthRouting.damage); revealRouting(); };
     $('vsMotionMap').onclick = () => { replaceRoutes(SynthRouting.motion); revealRouting(); };
+    $('vsOrbitMap').onclick = () => {
+      replaceRoutes([encode(5, 16, 12), encode(6, 15, 10), encode(8, 4, 14), encode(5, 2, 31)]);
+      revealRouting();
+    };
     $('vsFxSliders').oninput = send;
     rack.ontoggle = syncCircuitVisibility;
     drawRoutes();

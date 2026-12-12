@@ -14,15 +14,19 @@ typedef struct {
 } SynthFrame;
 
 static int16_t synth_sine[1024];
-static uint32_t synth_clock, synth_tick;
-static int synth_age, synth_last, synth_level[4], synth_raw[4];
+static uint32_t synth_clock[2], synth_tick;
+static int synth_age, synth_last, synth_last_layer, synth_level[4], synth_raw[9];
 static uint8_t *synth_head;
 static int synth_order, synth_blend, synth_boost;
+static int synth_base, synth_material, synth_gain, synth_dual;
+static uint8_t *generator_limit;
 
 static void synth_init(SynthControl *ctrl) {
     for (int i = 0; i < 1024; ++i) synth_sine[i] = csin(i * 4);
     *ctrl = (SynthControl){ .mode = 1, .speed = 50, .warp = 58, .symmetry = 10,
-        .hue = 146, .trails = 65, .response = 80 };
+        .hue = 146, .trails = 65, .response = 80, .opacity = 65,
+        .layerSpeed = 40, .layerHue = 110, .zoom = 50, .rotate = 50,
+        .lfo1 = 23, .lfo2 = 41, .attack = 10, .release = 55, .layerWarp = 65 };
     ctrl->signature = SYNTH_MAGIC;
 }
 
@@ -68,8 +72,11 @@ static uint32_t shade(int hue, int light) {
 
 static inline uint32_t ink(int hue, int light) {
     uint32_t color = shade(hue, light);
-    if (!fx.crush) return color;
-    return (color ^ fx.bits[(hue & 255) >> 4]) & fx.palette;
+    if (fx.crush) color = (color ^ fx.bits[(hue & 255) >> 4]) & fx.palette;
+    if (synth_gain == 256) return color;
+    // Scale red and blue in parallel. Green gets its own multiplication.
+    return ((((color & 0xff00ffu) * synth_gain) >> 8) & 0xff00ffu) |
+           ((((color & 0x00ff00u) * synth_gain) >> 8) & 0x00ff00u);
 }
 
 static SynthPoint polar(int x, int y, int angle, int radius, uint32_t color) {
@@ -81,11 +88,23 @@ static SynthPoint polar(int x, int y, int angle, int radius, uint32_t color) {
 static inline void *synth_packet(unsigned bytes, SynthPoint *a) {
     int layer = synth_order--;
     if (fx.bend) layer = bend_packet(a, layer);
-    return layer >= 4 ? synth_packet_at(layer, bytes) : NULL;
+    if (layer < 4 || layer >= 2048 || bytes > (unsigned)(generator_limit - synth_head)) return NULL;
+    return synth_packet_at(synth_base + layer, bytes);
 }
 
+// Project the source in VRAM onto the destination polygons. UVs follow
+// the original vertices even when tear/splice moves a vertex. The PS1
+// reads the source as RGB555 with its STP bits set for additive blending.
+typedef struct {
+    POLY_G4_T base;
+    POLY_FT4_T sample;
+    DR_TPAGE_T restore;
+} SurfaceCommands;
+
 static void face(SynthPoint a, SynthPoint b, SynthPoint c, SynthPoint d) {
-    POLY_G4 *p = synth_packet(sizeof(POLY_G4), &a);
+    int x = a.x, y = a.y;
+    unsigned bytes = synth_material ? 4 + sizeof(SurfaceCommands) : sizeof(POLY_G4);
+    POLY_G4 *p = synth_packet(bytes, &a);
     if (!p) return;
     setPolyG4(p);
     setSemiTrans(p, synth_blend);
@@ -94,6 +113,24 @@ static void face(SynthPoint a, SynthPoint b, SynthPoint c, SynthPoint d) {
     setColor1(p, b.color);
     setColor2(p, c.color);
     setColor3(p, d.color);
+    if (synth_material) {
+        // Inline the second primitive in the same DMA packet, including
+        // restoration of the average blend mode for the next polygon.
+        SurfaceCommands *commands = (SurfaceCommands *)((uint32_t *)p + 1);
+        POLY_FT4_T *q = &commands->sample;
+        setlen(p, sizeof(SurfaceCommands)/4);
+        setPolyFT4_T(q);
+        setSemiTrans_T(q, 1);
+        setTPage(q, 2, 1, 320, 0);
+        q->clut = 0;
+        setRGB0(q, synth_material, synth_material, synth_material);
+        setXY4(q, a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y);
+        setUV4(q, limit(x*4/5,0,255), limit(y*4/5,0,191),
+            limit(b.x*4/5,0,255), limit(b.y*4/5,0,191),
+            limit(c.x*4/5,0,255), limit(c.y*4/5,0,191),
+            limit(d.x*4/5,0,255), limit(d.y*4/5,0,191));
+        setDrawTPage_T(&commands->restore, 0, 1, 0);
+    }
 }
 
 static void wire(SynthPoint a, SynthPoint b, uint32_t ca, uint32_t cb) {
@@ -105,34 +142,7 @@ static void wire(SynthPoint a, SynthPoint b, uint32_t ca, uint32_t cb) {
     setColor1(p, cb);
 }
 
-// Sample the displayed buffer into the other one with a slight zoom and
-// RGB attenuation. Page boundaries at x=192 and y=256 keep UVs in range.
-static void feedback(int trails) {
-    int zoom = 1 + (trails >> 4);
-    int gain = 24 + trails;
-    int sourceY = db ? 240 : 0;
-    for (int row = 0; row <= db; row++) {
-        int y0 = row ? 16 : 0, y1 = db && !row ? 16 : 240;
-        int v0 = (sourceY + y0) & 255;
-        int v1 = limit(v0 + y1 - y0, 0, 255);
-        int top = y0 ? y0 - zoom : -zoom;
-        int bottom = y1 == 240 ? y1 + zoom : y1 - zoom;
-        for (int col = 0; col < 2; ++col) {
-            int x = col ? 192 : 0;
-            int width = col ? 128 : 192;
-            int left = col ? 192 : -zoom;
-            int right = col ? 320 + zoom : 192;
-            POLY_FT4 *p = synth_packet_at(synth_order--, sizeof(POLY_FT4));
-            if (!p) return;
-            setPolyFT4(p);
-            setTPage(p, 2, 0, x, sourceY + y0);
-            setXY4(p, left, top, right, top, left, bottom, right, bottom);
-            setUV4(p, 0, v0, width, v0, 0, v1, width, v1);
-            setRGB0(p, gain, gain, gain);
-            p->clut = 0;
-        }
-    }
-}
+#include "synth_layers.h"
 
 // A moving tube made from alternating ridges and troughs, with pulses
 // travelling down its length. Only two projected rings are needed.
@@ -268,9 +278,33 @@ static void ribbons(const SynthFrame *s) {
 }
 
 #include "fractals.h"
+#include "generators.h"
 
-static void synth_draw(const SynthControl *ctrl) {
-    int mode = limit(ctrl->mode, 1, 6);
+static void draw_generator(int mode, SynthFrame *scene, int base, int material) {
+    synth_base = base;
+    synth_order = 2047;
+    // Reserve room for a complete second pass and draw state restoration
+    // even with maximum subdivision, material and packet splicing.
+    generator_limit = pktBuf[db] + (base==FIRST_GENERATOR ? 128000 : 256000);
+    synth_material = mode==11 ? 0 : (material*synth_gain + 100)/200;
+    switch (mode) {
+        case 1: spiral(scene); break;
+        case 2: kaleidoscope(scene); break;
+        case 3: julia_bloom(scene); break;
+        case 4: ribbons(scene); break;
+        case 5: crystal_grove(scene); break;
+        case 6: hypercube(scene); break;
+        case 7: mandelbulb(scene); break;
+        case 8: recursive_octahedra(scene); break;
+        case 9: lorenz(scene); break;
+        case 10: tribar(scene); break;
+        case 11: material_sheet(scene); break;
+    }
+}
+
+static void synth_draw(SynthControl *ctrl) {
+    int mode = limit(ctrl->mode, 1, 11);
+    int layer = limit(ctrl->layer, 0, 11), blend = limit(ctrl->blend, 0, 3);
     int response = limit(ctrl->response,0,100);
     uint32_t tick = ctrl->audioTick;
     if (tick != synth_tick) {
@@ -287,29 +321,45 @@ static void synth_draw(const SynthControl *ctrl) {
 
     int values[VS_TARGETS] = {
         ctrl->speed, ctrl->warp, ctrl->symmetry, ctrl->hue, ctrl->trails,
-        ctrl->tear, ctrl->drop, ctrl->crush, ctrl->slip, ctrl->splice, ctrl->echo
+        ctrl->tear, ctrl->drop, ctrl->crush, ctrl->slip, ctrl->splice, ctrl->echo,
+        ctrl->opacity, ctrl->layerSpeed, ctrl->layerHue, ctrl->zoom, ctrl->rotate,
+        ctrl->decay, ctrl->shift, ctrl->displace, ctrl->material, ctrl->layerWarp
     };
+    modulation_sources(ctrl);
     route_audio(ctrl, values);
-    synth_clock += values[VS_SPEED];
-    int t = (synth_clock >> 3) & 65535;
+    synth_clock[0] += values[VS_SPEED];
+    synth_clock[1] += values[VS_B_SPEED];
+    int t = (synth_clock[0] >> 3) & 65535;
     int trails = values[VS_TRAILS], echoReady = fx.echo;
     setup_fx(t, values);
     SynthFrame scene = {t, values[VS_WARP], values[VS_SYMMETRY],
         values[VS_HUE] + (t >> 6), synth_level[0], synth_level[1], synth_level[2], synth_level[3]};
     synth_head = pktBuf[db];
     synth_order = OT_LEN-1;
+    flush_texture_cache(synth_order--);
     synth_blend = trails > 0 && synth_last == mode;
     synth_boost = synth_blend ? 104 - trails : 0;
+    int opacity = layer ? values[VS_OPACITY] : 0;
+    synth_gain = blend ? 256 : 256 - (opacity*256+50)/100;
+    synth_dual = opacity && synth_gain;
     if (fx.echo) prepare_echo();
-    if (synth_blend) feedback(trails);
-    switch (mode) {
-        case 1: spiral(&scene); break;
-        case 2: kaleidoscope(&scene); break;
-        case 3: julia_bloom(&scene); break;
-        case 4: ribbons(&scene); break;
-        case 5: crystal_grove(&scene); break;
-        case 6: hypercube(&scene); break;
+    if (synth_blend) feedback(values,t);
+    if (synth_gain) draw_generator(mode,&scene,FIRST_GENERATOR,values[VS_MATERIAL]);
+    if (opacity) {
+        clear_layer();
+        set_plane(2198,320,256,1);
+        scene.t = (synth_clock[1] >> 3) & 65535;
+        scene.hue = values[VS_B_HUE] + (scene.t >> 6);
+        scene.warp = values[VS_B_WARP];
+        synth_gain = 256;
+        synth_blend = synth_boost = 0;
+        fx.count = 0;
+        draw_generator(layer,&scene,SECOND_GENERATOR,values[VS_MATERIAL]);
+        mix_layer(blend,opacity);
+    } else if (synth_last_layer) {
+        clear_layer();
     }
     if (synth_last == mode && (fx.slip || fx.echo)) overlay_fx(t, echoReady);
     synth_last = mode;
+    synth_last_layer = opacity;
 }

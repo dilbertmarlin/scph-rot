@@ -7,8 +7,12 @@
 
 #define SCREEN_W 320
 #define SCREEN_H 240
+#ifndef OT_LEN
 #define OT_LEN   2048
+#endif
+#ifndef PACKET_BYTES
 #define PACKET_BYTES 131072
+#endif
 
 static DISPENV disp[2];
 static DRAWENV draw[2];

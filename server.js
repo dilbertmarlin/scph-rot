@@ -15,8 +15,10 @@ const os = require('os');
 const zlib = require('zlib');
 const { spawn, execFileSync } = require('child_process');
 const { once } = require('node:events');
-const { releaseEmulatorPort, findStudioPair } = require('./emulator-process');
+const { releaseEmulatorPort, findStudioPair, focusLinuxWindow } = require('./emulator-process');
+const { findEmulator, pcsxStatesRoot: getPcsxReduxStatesRoot, emulatorLocation, studioDataRoot, linuxPicker } = require('./platform');
 const { allocateFrame, createVideoDecoder } = require('./video-stream');
+const { canonicalSerial, readBootSerial, discHash, compatibleDisc } = require('./disc-identity');
 const { PROFILES, resolveProfile, buildDynamicVramTargets } = require('./profiles');
 const { readJsonStore, writeJsonStore, createRackController, countRack } = require('./rack');
 const { createSynthBridge } = require('./synth-bridge');
@@ -32,8 +34,7 @@ const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const LUA_SCRIPT = path.join(ROOT_DIR, 'lua', 'glitch_bridge.lua');
 const EMULATOR_DIR = path.join(ROOT_DIR, 'emulator');
-const PCSX_EXE = path.join(EMULATOR_DIR, 'pcsx-redux.exe');
-const emulatorConfig = { exe: PCSX_EXE, lua: LUA_SCRIPT, port: PCSX_PORT };
+const emulatorConfig = exe => ({ exe, lua: LUA_SCRIPT, port: PCSX_PORT });
 const SCENE3D_EXE = path.join(ROOT_DIR, 'homebrew', 'scene3d.exe');
 const SYNTH_EXE = path.join(ROOT_DIR, 'homebrew', 'synth.exe');
 function builtinExe(id) {
@@ -41,19 +42,19 @@ function builtinExe(id) {
   if (id === 'scene3d') return SCENE3D_EXE;
   return '';
 }
-const DUMPS_DIR = path.join(ROOT_DIR, 'dumps');
-const SAVESTATES_DIR = path.join(ROOT_DIR, 'savestates');
+const DATA_DIR = studioDataRoot(ROOT_DIR);
+const DUMPS_DIR = path.join(DATA_DIR, 'dumps');
+const SAVESTATES_DIR = path.join(DATA_DIR, 'savestates');
 const SAVESTATES_CATALOG = path.join(SAVESTATES_DIR, 'catalog.json');
-const ORGANS_DIR = path.join(ROOT_DIR, 'organs');
+const ORGANS_DIR = path.join(DATA_DIR, 'organs');
 const ORGANS_CATALOG = path.join(ORGANS_DIR, 'catalog.json');
-const RECIPES_FILE = path.join(ROOT_DIR, 'recipes.json');
-const CONFIG_FILE = path.join(ROOT_DIR, 'config.json');
+const RECIPES_FILE = path.join(DATA_DIR, 'recipes.json');
+const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const DEFAULT_BIOS = process.env.PSX_BIOS || '';
 
 fs.mkdirSync(DUMPS_DIR, { recursive: true });
 fs.mkdirSync(SAVESTATES_DIR, { recursive: true });
 fs.mkdirSync(ORGANS_DIR, { recursive: true });
-fs.mkdirSync(path.join(ROOT_DIR, 'homebrew'), { recursive: true });
 
 function loadConfig() {
   const defaults = {
@@ -176,8 +177,8 @@ function ensurePickerExe() {
   }
 }
 
-// Opens our native Win32 GUI Picker.exe directly (no PowerShell quoting bugs)
-function openNativeWindowsDialog(mode, initialDir = '') {
+function openNativeDialog(mode, initialDir = '') {
+  if (process.platform === 'linux') return linuxPicker(mode,initialDir);
   return new Promise((resolve, reject) => {
     if (!ensurePickerExe()) {
       return reject(new Error('Native Picker.exe not found (and could not auto-compile scripts/Picker.cs)'));
@@ -1034,14 +1035,16 @@ function getCurrentGameIdentity() {
   const serial = (engine.discSerial || '').trim().toUpperCase();
   const gameKey = serial || (isoTitle ? isoTitle.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 48) : 'ps1_bios');
   const gameTitle = isoTitle || (engine.activeProfile && engine.activeProfile.id !== 'generic' ? engine.activeProfile.name : (serial || 'PS1 Session'));
-  return { gameKey, gameTitle };
+  return { gameKey, gameTitle, discHash: isoPath ? engine.launchHash || '' : '' };
 }
 
 async function createNamedSavestate(name) {
   const cleanName = String(name || '').trim().slice(0, 64) || `Bookmark ${new Date().toLocaleTimeString()}`;
   const id = `ss_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const stateName = `psxgs_${id}`;
+  const session = engine.sessionId;
   const { gameKey, gameTitle } = getCurrentGameIdentity();
+  const iso = engine.lastLaunchConfig.iso;
 
   const saveRes = await pcsxHttp(`/api/v1/state/save?name=${encodeURIComponent(stateName)}`, 'GET', null, 4000);
   if (!saveRes.ok) throw new Error(`PCSX-Redux could not save state (HTTP ${saveRes.status})`);
@@ -1056,10 +1059,13 @@ async function createNamedSavestate(name) {
     }
   } catch {}
 
+  const fingerprint = iso ? (await identifyImage(iso, true)).hash : '';
+  if (session !== engine.sessionId) throw Error('Session changed while creating bookmark.');
   const entry = {
     id,
     name: cleanName,
     stateName,
+    discHash: fingerprint,
     gameKey,
     gameTitle,
     profileId: engine.activeProfile ? engine.activeProfile.id : 'generic',
@@ -1074,17 +1080,6 @@ async function createNamedSavestate(name) {
   catalog.unshift(entry);
   saveSavestateCatalog(catalog);
   return { entry, savestates: catalog };
-}
-
-function getPcsxReduxStatesRoot() {
-  if (process.platform === 'win32') {
-    const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-    return path.join(appData, 'pcsx-redux');
-  }
-  if (process.platform === 'darwin') {
-    return path.join(os.homedir(), 'Library', 'Application Support', 'pcsx-redux');
-  }
-  return path.join(os.homedir(), '.config', 'pcsx-redux');
 }
 
 function normalizeSerialDir(gameKey) {
@@ -1123,7 +1118,7 @@ function getTargetSstatePath(stateName, gameKey, preferredSerialDir) {
   const root = getPcsxReduxStatesRoot();
   fs.mkdirSync(root, { recursive: true });
   const filename = `${path.basename(String(stateName || ''))}.sstate`;
-  const rawDir = preferredSerialDir || normalizeSerialDir(gameKey);
+  const rawDir = normalizeSerialDir(preferredSerialDir || gameKey).slice(0, 64);
   if (!rawDir || builtinExe(rawDir.toLowerCase()) || rawDir.toLowerCase() === 'ps1bios') {
     return path.join(root, filename);
   }
@@ -1140,69 +1135,50 @@ function getTargetSstatePath(stateName, gameKey, preferredSerialDir) {
   return path.join(sub, filename);
 }
 
-function matchLocalIsoForEntry(entry) {
+async function identifyImage(iso, current = false) {
+  const serial = current && engine.discSerial || await readBootSerial(iso).catch(() => '');
+  const hash = await discHash(iso);
+  if (current && engine.launchHash && hash !== engine.launchHash) {
+    throw Error('Disc image changed since launch. Reopen the disc before using a bookmark.');
+  }
+  return { iso, serial, hash };
+}
+
+async function matchLocalIsoForEntry(entry) {
   if (builtinExe(entry.profileId)) return '';
-  // 1. If the currently running game matches by serial or profileId, use its ISO directly!
-  const curId = getCurrentGameIdentity();
-  const curProfileId = engine.activeProfile ? engine.activeProfile.id : '';
-  if (engine.lastLaunchConfig.iso && fs.existsSync(engine.lastLaunchConfig.iso)) {
-    const sameSerial = entry.gameKey && curId.gameKey && entry.gameKey.toUpperCase() === curId.gameKey.toUpperCase();
-    const sameProf = entry.profileId && entry.profileId !== 'generic' && entry.profileId === curProfileId;
-    if (sameSerial || sameProf) return engine.lastLaunchConfig.iso;
-  }
-  // 2. Scan the user's configured games folder to auto-link their own copy of the disc!
-  const cfg = loadConfig();
-  if (!cfg.gamesDir || !fs.existsSync(cfg.gamesDir)) return '';
-  const games = scanGamesFolder(cfg.gamesDir);
-  const wantProf = entry.profileId || '';
-  if (wantProf && wantProf !== 'generic') {
-    for (const g of games) {
-      const p = resolveProfile({ scene3dActive: false, discSerial: '', isoPath: g.path });
-      if (p && p.id === wantProf) return g.path;
-    }
-  }
-  const cleanTitle = String(entry.gameTitle || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  if (cleanTitle.length >= 4) {
-    const match = games.find((g) => g.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').includes(cleanTitle));
-    if (match) return match.path;
+  const active = engine.lastLaunchConfig.iso;
+  const candidates = new Set([active, entry.iso]);
+  for (const iso of candidates) {
+    if (!iso || !fs.existsSync(iso)) continue;
+    const candidate = await identifyImage(iso, iso === active);
+    if (compatibleDisc(entry, candidate)) return iso;
   }
   return '';
 }
 
 async function loadNamedSavestate(id) {
+  const session = engine.sessionId;
   const catalog = loadSavestateCatalog();
   const entry = catalog.find((s) => s.id === id);
   if (!entry) throw new Error('Save state bookmark not found');
 
-  const responsive = await isPcsxResponsive(700);
-  const curId = getCurrentGameIdentity();
-  const curProf = engine.activeProfile ? engine.activeProfile.id : '';
-  // Portable packs omit machine paths and a local installation may have moved.
   const program = builtinExe(entry.profileId);
+  if (program && entry.gameKey !== entry.profileId) throw Error('Inconsistent built-in program bookmark.');
   const targetExe = program || entry.exe || '';
-  const entryHasIso = Boolean(entry.iso && fs.existsSync(entry.iso));
-  const sameExactPath = (engine.lastLaunchConfig.iso || '') === (entry.iso || '')
-    && (engine.lastLaunchConfig.exe || '') === targetExe;
-  const sameGameById = Boolean(
-    (!entryHasIso || !entry.iso)
-    && (
-      (entry.gameKey && curId.gameKey && entry.gameKey.toUpperCase() === curId.gameKey.toUpperCase())
-      || (entry.profileId && entry.profileId !== 'generic' && entry.profileId === curProf)
-    )
-  );
-  const sameGame = responsive && (program ? entry.profileId === curProf : sameExactPath || sameGameById);
+  const targetIso = targetExe ? '' : await matchLocalIsoForEntry(entry);
+  const biosOnly = !targetExe && !targetIso && !entry.iso && !entry.discHash && entry.gameKey === 'ps1_bios';
+  if (!targetExe && !targetIso && !biosOnly) {
+    throw new Error('Disc mismatch. Load the same disc and revision used to save "' + entry.gameTitle + '" and retry. New saves require identical image data.');
+  }
+  const responsive = await isPcsxResponsive(700);
+  if (session !== engine.sessionId) throw Error('Session changed while checking the disc. Retry loading the bookmark.');
+  const current = engine.lastLaunchConfig;
+  const sameGame = responsive && (program ? entry.profileId === engine.activeProfile.id :
+    targetExe ? targetExe === current.exe : biosOnly ? !current.iso && !current.exe && !engine.discSerial :
+    current.iso === targetIso);
 
   let relaunched = false;
   if (!sameGame) {
-    const targetIso = program ? '' : entryHasIso ? entry.iso : matchLocalIsoForEntry(entry);
-    if (!targetIso && !targetExe) {
-      throw new Error(`Please load your copy of "${entry.gameTitle || entry.gameKey}" first (or set your PS1 Games Folder in Load Game / BIOS) so this portable save state can load onto it.`);
-    }
-    // Remember auto-matched local disc path for future clicks
-    if (targetIso && targetIso !== entry.iso) {
-      entry.iso = targetIso;
-      saveSavestateCatalog(catalog);
-    }
     const bios = entry.bios && fs.existsSync(entry.bios) ? entry.bios :
       program ? 'OPENBIOS' : loadConfig().bios || engine.lastLaunchConfig.bios;
     await launchPCSX({ bios, iso: targetIso, exe: targetExe });
@@ -1233,7 +1209,7 @@ async function loadNamedSavestate(id) {
   return { ok: true, entry, relaunched };
 }
 
-function exportSavestatePack({ scope = 'current', profileId = '', gameKey = '' } = {}) {
+async function exportSavestatePack({ scope = 'current', profileId = '', gameKey = '' } = {}) {
   const catalog = loadSavestateCatalog();
   const curId = getCurrentGameIdentity();
   const activeProfId = profileId || (engine.activeProfile ? engine.activeProfile.id : '');
@@ -1241,10 +1217,11 @@ function exportSavestatePack({ scope = 'current', profileId = '', gameKey = '' }
 
   let selected = catalog;
   if (scope === 'current') {
-    selected = catalog.filter((s) =>
-      (activeGameKey && s.gameKey && s.gameKey.toUpperCase() === activeGameKey.toUpperCase())
-      || (activeProfId && activeProfId !== 'generic' && s.profileId === activeProfId)
-    );
+    if (activeGameKey !== curId.gameKey) throw Error('Session changed. Reopen the bookmark browser.');
+    const iso = engine.lastLaunchConfig.iso;
+    const disc = iso ? await identifyImage(iso, true) : null;
+    selected = catalog.filter(s => disc ? compatibleDisc(s, disc) :
+      !s.discHash && s.gameKey === activeGameKey);
   }
   if (selected.length === 0) {
     throw new Error('No save states found to export for this selection.');
@@ -1262,6 +1239,7 @@ function exportSavestatePack({ scope = 'current', profileId = '', gameKey = '' }
       name: s.name,
       description: s.description || '',
       gameKey: s.gameKey || '',
+      discHash: s.discHash || '',
       gameTitle: s.gameTitle || '',
       profileId: s.profileId || 'generic',
       serialDir: found.serialDir || normalizeSerialDir(s.gameKey),
@@ -1288,7 +1266,7 @@ function exportSavestatePack({ scope = 'current', profileId = '', gameKey = '' }
   return { buffer: gz, filename, count: packedEntries.length };
 }
 
-function importSavestatePack(rawBuf) {
+async function importSavestatePack(rawBuf) {
   if (!rawBuf || rawBuf.length < 16) throw new Error('Empty or invalid save-state pack file');
   let jsonText;
   if (rawBuf[0] === 0x1f && rawBuf[1] === 0x8b) {
@@ -1307,14 +1285,18 @@ function importSavestatePack(rawBuf) {
   let skipped = 0;
   let autoLinked = 0;
 
+  const currentIso = engine.lastLaunchConfig.iso;
+  const disc = currentIso ? await identifyImage(currentIso, true).catch(() => null) : null;
   // Iterate in reverse so catalog.unshift preserves pack order!
   for (let i = pack.entries.length - 1; i >= 0; i--) {
     const item = pack.entries[i];
-    if (!item || !item.name || !item.stateB64) { skipped++; continue; }
+    if (!item || !item.name || typeof item.stateB64 !== 'string' || typeof item.gameKey !== 'string'
+      || (item.discHash && (typeof item.discHash !== 'string' || !/^[a-f0-9]{64}$/.test(item.discHash)))
+      || (builtinExe(item.profileId) && (item.profileId !== item.gameKey || item.discHash))) { skipped++; continue; }
 
-    // Deduplicate by exact name + gameKey
+    // Keep same-named saves for different disc revisions separate.
     const dup = catalog.find(
-      (c) => c.name === item.name && (c.gameKey || '').toUpperCase() === (item.gameKey || '').toUpperCase()
+      (c) => c.name === item.name && (c.discHash || '') === (item.discHash || '') && (c.gameKey || '').toUpperCase() === (item.gameKey || '').toUpperCase()
     );
     if (dup) { skipped++; continue; }
 
@@ -1337,7 +1319,7 @@ function importSavestatePack(rawBuf) {
       } catch {}
     }
 
-    const matchedIso = matchLocalIsoForEntry(item);
+    const matchedIso = disc && !builtinExe(item.profileId) && compatibleDisc({ ...item, imported:true }, disc) ? currentIso : '';
     if (matchedIso) autoLinked++;
 
     catalog.unshift({
@@ -1346,6 +1328,7 @@ function importSavestatePack(rawBuf) {
       description: String(item.description || '').slice(0, 180),
       stateName,
       gameKey: String(item.gameKey || ''),
+      discHash: item.discHash || '',
       gameTitle: String(item.gameTitle || item.gameKey || 'Imported PS1 Game'),
       profileId: String(item.profileId || 'generic'),
       iso: matchedIso,
@@ -1812,15 +1795,15 @@ function updateNativeStatus(lua) {
   const native = synthBridge.readStatus(lua);
   Object.assign(lua, native);
   Object.assign(engine, native);
+  engine.legacySynth = lua.legacySynth || null;
 }
 
 async function refreshGameProfileAndVram(force = false) {
   const session = engine.sessionId;
   const now = Date.now();
   const current = () => ({ profile: engine.activeProfile, vramTargets: engine.vramTargets, gpuInfo: engine.gpuInfo });
-  // The synth owns two fixed pages. Avoid a texture scan and retain its
-  // identity while OpenBIOS is still booting, before SYN3 is published.
-  if (engine.synth || engine.scene3d.legacySynth ||
+  // The synth owns fixed pages. Avoid a texture scan while OpenBIOS boots.
+  if (engine.synth || engine.scene3d.legacySynth || engine.legacySynth ||
       (!engine.scene3d.active && engine.lastLaunchConfig.exe === SYNTH_EXE)) {
     if (engine.activeProfile.id !== 'synth') {
       engine.activeProfile = PROFILES.synth;
@@ -1850,7 +1833,7 @@ async function refreshGameProfileAndVram(force = false) {
       gpuInfo = r.data;
       engine.gpuInfo = gpuInfo;
       engine.lastGpuAnalyzeAt = now;
-      if (gpuInfo.discSerial) engine.discSerial = gpuInfo.discSerial;
+      if (!engine.discSerial) engine.discSerial = canonicalSerial(gpuInfo.discSerial);
     }
   } catch {
     if (engine.sessionId !== session) return current();
@@ -2602,8 +2585,9 @@ function sendBin(res, buf, contentType = 'application/octet-stream', status = 20
 }
 
 async function focusPCSXWindow() {
+  if (process.platform === 'linux') return focusLinuxWindow(engine.emulatorProc);
   if (process.platform !== 'win32') return false;
-  const pair = await findStudioPair(emulatorConfig);
+  const pair = await findStudioPair(emulatorConfig(findEmulator(ROOT_DIR)));
   if (!pair) return false;
   try {
     const ps = `
@@ -2630,34 +2614,37 @@ if ($p -and $p.ProcessName -eq 'pcsx-redux.main' -and $p.MainWindowHandle -ne 0)
 }
 
 async function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
-  if (!fs.existsSync(PCSX_EXE)) throw new Error(`PCSX-Redux not found at ${PCSX_EXE}`);
+  const location = emulatorLocation(ROOT_DIR);
   const args = ['-webserver', '-webserver-port', String(PCSX_PORT), '-dofile', LUA_SCRIPT, '-run'];
+  args.push(...location.args);
   const chosenBios = bios !== undefined ? String(bios).trim() : engine.lastLaunchConfig.bios;
   if (chosenBios === 'OPENBIOS') {
     // PCSX can keep its own BIOS path outside the emulator folder.
     const base = getPcsxReduxStatesRoot();
     let configured = '';
     try { configured = JSON.parse(fs.readFileSync(path.join(base,'pcsx.json'),'utf8')).emulator?.Bios || ''; } catch {}
-    const found = [path.join(EMULATOR_DIR,'openbios.bin'), path.join(base,'openbios.bin'), configured]
+    const found = [path.join(EMULATOR_DIR,'openbios.bin'), path.join(base,'openbios.bin'),
+      path.join(path.dirname(location.exe),'openbios.bin'), configured]
       .find(p => typeof p === 'string' && path.basename(p).toLowerCase() === 'openbios.bin' && fs.existsSync(p));
     if (found) args.push('-bios',found);
   } else if (chosenBios) {
     if (!fs.existsSync(chosenBios)) throw new Error(`BIOS not found: ${chosenBios}`);
-    args.push('-bios', chosenBios);
+    args.push('-bios', path.resolve(chosenBios));
   }
   const chosenIso = iso ? String(iso).trim() : '';
   if (chosenIso) {
     if (!fs.existsSync(chosenIso)) throw new Error(`Game image not found: ${chosenIso}`);
-    args.push('-iso', chosenIso);
+    args.push('-iso', path.resolve(chosenIso));
   }
   const chosenExe = exe ? String(exe).trim() : '';
   if (chosenExe) {
     if (!fs.existsSync(chosenExe)) throw new Error(`PS-EXE not found: ${chosenExe}`);
-    args.push('-loadexe', chosenExe);
+    args.push('-loadexe', path.resolve(chosenExe));
   }
 
+  const serial = await readBootSerial(chosenIso).catch(() => '');
   // Check the replacement files before interrupting the current session.
-  await releaseEmulatorPort(emulatorConfig, engine.emulatorProc);
+  await releaseEmulatorPort(emulatorConfig(location.exe), engine.emulatorProc);
   engine.emulatorProc = null;
   engine.luaSocket?.destroy();
   engine.luaSocket = null;
@@ -2693,18 +2680,23 @@ async function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
   engine.watchdog.solidScreenFrames = 0;
   engine.scene3d = { active: false };
   engine.synth = null;
-  engine.discSerial = '';
+  engine.legacySynth = null;
+  engine.discSerial = serial;
+  engine.launchHash = '';
+  const config = engine.lastLaunchConfig;
+  if (chosenIso) discHash(chosenIso).then(hash => {
+    if (config === engine.lastLaunchConfig) engine.launchHash = hash;
+  }).catch(() => {}); // Hash errors surface when creating or opening a bookmark.
   engine.gpuInfo = null;
   engine.lastGpuAnalyzeAt = 0;
   engine.activeProfile = resolveProfile({
     scene3dActive: chosenExe === SCENE3D_EXE,
     synthActive: chosenExe === SYNTH_EXE,
-    discSerial: '',
-    isoPath: chosenIso,
+    discSerial: serial,
   });
   engine.vramTargets = buildDynamicVramTargets(engine.activeProfile, null);
 
-  const child = spawn(PCSX_EXE, args, { cwd: EMULATOR_DIR, detached: true, stdio: 'ignore', windowsHide: false });
+  const child = spawn(location.exe, args, { cwd: location.cwd, detached: true, stdio: 'ignore', windowsHide: false });
   await once(child, 'spawn');
   child.unref();
   engine.emulatorProc = child;
@@ -2727,6 +2719,10 @@ const rackController = createRackController({
   prepareRam: async () => { await maybeSaveDiskUndo(); markPreBlastState(); },
   hasDump: source => fs.existsSync(path.join(DUMPS_DIR, path.basename(source))),
 });
+const surfaceRoute = require('./surfaces')({
+  engine, getRawRam, getRawVram, postVramRect, getCurrentGameIdentity,
+  ensureCheckpoint, pcsxLua, rackController, readJson, sendJson,
+});
 const analyze = require('./analyze')({
   getRawRam, getRawVram, getCurrentGameIdentity, engine, readJsonStore, writeJsonStore, readJson, sendJson,
   postVramRect, extractVramRect, sendBin, readBody, ensureCheckpoint,
@@ -2734,7 +2730,7 @@ const analyze = require('./analyze')({
 
 // Serialize rack operations so quick taps and automation cannot interleave a
 // capture, replacement and undo. Keep status, video and unrelated reads live.
-const rackRoutes = /^\/api\/(?:rack(?:\/controls)?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|lab\/vram|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|rebirth|warp\/jump|savestates\/load|emulator\/launch(?:-3d|-synth)?)$/;
+const rackRoutes = /^\/api\/(?:history|rack(?:\/controls)?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|lab\/vram|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|rebirth|warp\/jump|savestates\/load|emulator\/launch(?:-3d|-synth)?)$/;
 const trackEdits = /^\/api\/(?:circuit\/(?:(?:gpu|wave|spu|vram|cable)\/add|hw|mod\/(?:update|remove)|clear)|(?:tr1|doa|germs)\/loop|vram\/(?:glitch|ram-feed))$/;
 
 function beforeFaderGesture(before, body) {
@@ -2754,9 +2750,24 @@ async function handleRackRequest(req, res, pathname, query) {
   // Binary VRAM edits must not interleave with a launch or state restore.
   if (pathname === '/api/lab/vram') return analyze(req, res, pathname, query);
   const body = req.method === 'POST' ? await readJson(req) : {};
+  if (pathname === '/api/history') {
+    if (body.sessionId !== engine.sessionId || body.gameKey !== getCurrentGameIdentity().gameKey || engine.recovering) {
+      return sendJson(res, { ok: false, error: 'The PS1 session changed.' }, 409);
+    }
+    const r = await pcsxLua('history_state', {op:body.op, id:body.id});
+    if (r.ok && r.data.ok && body.op === 'restore') rackController.clear();
+    return sendJson(res, r.data, r.ok ? 200 : r.status);
+  }
+  if (req.method === 'POST' && ((body.sessionId !== undefined && body.sessionId !== engine.sessionId)
+      || (body.gameKey !== undefined && body.gameKey !== getCurrentGameIdentity().gameKey))) {
+    return sendJson(res, { ok:false, error:'The PS1 session changed.' }, 409);
+  }
   if (pathname === '/api/rack') {
     if (req.method === 'GET') return sendJson(res, { ok: true, ...await rackController.capture() });
-    if (req.method === 'POST') return sendJson(res, await rackController.apply(body));
+    if (req.method === 'POST') {
+      const preserve = body.historyRestore === true && body.history === false;
+      return sendJson(res, await rackController.apply(body, undefined, preserve));
+    }
   }
   if (pathname === '/api/seed') return sendJson(res, { ok: true, seed: await rackController.seed(body.seed) });
   if (pathname === '/api/rack/controls') {
@@ -2796,8 +2807,28 @@ const server = http.createServer(async (req, res) => {
 });
 
 async function handleRequest(req, res, pathname, query, sendJson) {
+    if (pathname.startsWith('/api/surfaces/')) return surfaceRoute(req, res, pathname, query);
+    if (pathname === '/api/synth/material' && req.method === 'GET') {
+      if (!Number.isInteger(engine.synth?.layerSpeed) || engine.recovering ||
+          String(engine.sessionId) !== query.get('session')) {
+        return sendJson(res, {ok:false,error:'Video Synth is unavailable.'}, 409);
+      }
+      return sendBin(res, extractVramRect(await getRawVram(),320,0,256,192));
+    }
+    if (pathname === '/api/synth/material' && req.method === 'POST') {
+      const pixels = await readBody(req, 256 * 192 * 2);
+      if (pixels.length !== 256 * 192 * 2) return sendJson(res, {ok:false, error:'Expected a 256 × 192 PS1 texture.'}, 400);
+      return rackController.serial(async () => {
+        if (!Number.isInteger(engine.synth?.layerSpeed) || engine.recovering ||
+            String(engine.sessionId) !== query.get('session')) {
+          return sendJson(res, {ok:false,error:'Start the current Video Synth before sending video.'}, 409);
+        }
+        await postVramRect(320, 0, 256, 192, pixels);
+        return sendJson(res, {ok:true});
+      });
+    }
     if (pathname.startsWith('/api/lab/')) return await analyze(req, res, pathname, query);
-    if (pathname.startsWith('/api/studio/')) return await require('./studio-store').handle({ req, res, pathname, query, readJson, sendJson, root: ROOT_DIR });
+    if (pathname.startsWith('/api/studio/')) return await require('./studio-store').handle({ req, res, pathname, query, readJson, sendJson, root: DATA_DIR });
 
     if (pathname === '/api/status' && req.method === 'GET') {
       const session = engine.sessionId;
@@ -2834,7 +2865,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
         streamConnected: Boolean(engine.luaSocket && !engine.luaSocket.destroyed),
         scene3dBuilt: fs.existsSync(SCENE3D_EXE),
         synthBuilt: fs.existsSync(SYNTH_EXE),
-        synthSupported: 3,
+        synthSupported: 4,
         synth: connected && lua ? engine.synth : null,
         sessionId: engine.sessionId,
         studioBuild: buildAtStartup,
@@ -2896,7 +2927,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
 
     if (pathname === '/api/dialog/folder' && req.method === 'POST') {
       const body = await readJson(req);
-      const picked = await openNativeWindowsDialog('folder', body.initialDir || engine.gamesDir);
+      const picked = await openNativeDialog('folder', body.initialDir || engine.gamesDir);
       if (!picked) return sendJson(res, { ok: true, cancelled: true, dir: engine.gamesDir });
       engine.gamesDir = picked;
       saveConfig({ gamesDir: picked });
@@ -2907,7 +2938,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
     if (pathname === '/api/dialog/bios' && req.method === 'POST') {
       const body = await readJson(req);
       const startDir = body.initialDir || (engine.lastLaunchConfig.bios && fs.existsSync(engine.lastLaunchConfig.bios) ? path.dirname(engine.lastLaunchConfig.bios) : '');
-      const picked = await openNativeWindowsDialog('bios', startDir);
+      const picked = await openNativeDialog('bios', startDir);
       if (!picked) return sendJson(res, { ok: true, cancelled: true });
       engine.lastLaunchConfig.bios = picked;
       saveConfig({ bios: picked });
@@ -2916,7 +2947,10 @@ async function handleRequest(req, res, pathname, query, sendJson) {
 
     if (pathname === '/api/emulator/focus' && req.method === 'POST') {
       const focused = await focusPCSXWindow();
-      return sendJson(res, { ok: focused, error: focused ? undefined : 'Start a PS1 session first.' }, focused ? 200 : 404);
+      const error = process.platform === 'linux' && engine.launchedSession
+        ? 'Switch to PCSX-Redux using your desktop. Window focus requires wmctrl on X11.'
+        : 'Start a PS1 session first.';
+      return sendJson(res, { ok: focused, error: focused ? undefined : error }, focused ? 200 : 404);
     }
 
     if (pathname === '/api/emulator/launch' && req.method === 'POST') {
@@ -2946,7 +2980,11 @@ async function handleRequest(req, res, pathname, query, sendJson) {
     }
 
     if (pathname === '/api/synth' && req.method === 'POST') {
-      const r = await synthBridge.set(await readJson(req));
+      const patch = await readJson(req);
+      if (query.has('session') && String(engine.sessionId) !== query.get('session')) {
+        return sendJson(res, {ok:false,error:'The PS1 session changed.'}, 409);
+      }
+      const r = await synthBridge.set(patch);
       return sendJson(res, r.data, r.status);
     }
 
@@ -3043,7 +3081,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
       const scope = query.get('scope') || 'current';
       const profileId = query.get('profileId') || '';
       const gameKey = query.get('gameKey') || '';
-      const pack = exportSavestatePack({ scope, profileId, gameKey });
+      const pack = await exportSavestatePack({ scope, profileId, gameKey });
       res.writeHead(200, {
         'Content-Type': 'application/octet-stream',
         'Content-Disposition': `attachment; filename="${pack.filename}"`,
@@ -3056,7 +3094,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
 
     if (pathname === '/api/savestates/import' && req.method === 'POST') {
       const rawBuf = await readBody(req, 64 * 1024 * 1024);
-      return sendJson(res, importSavestatePack(rawBuf));
+      return sendJson(res, await importSavestatePack(rawBuf));
     }
 
     // ---- BUILT-IN OPEN-SOURCE CHAPTER / LEVEL WARPER ----

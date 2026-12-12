@@ -1,11 +1,14 @@
 'use strict';
 
-// The live PSXF feed has video only. Optional audio comes from an explicitly
-// armed song or demo beat in Circuit Lab, never a microphone or desktop tap.
+// PSXF contains video only. Replay audio requires an explicit source.
+// A song tap never follows a change to microphone or another device.
 window.CaptureStudio = (() => {
   const byId = (id) => document.getElementById(id);
   const MAX_RECORD_BYTES = 256 * 1024 * 1024;
   const replayAvailable = !!(window.Worker && window.OffscreenCanvas && window.createImageBitmap);
+  const audioAvailable = !!(window.AudioEncoder && window.AudioWorkletNode);
+  const modules = new WeakMap();
+  let input = null, fps = 15;
   let source, dialog, worker, recording = null, exporting = false;
   let busy = false, next = 0, previous = 0, elapsed = 0, lastGame = '';
   let buffered = 0, resolution = '', error = '', lastUrl = '';
@@ -17,7 +20,7 @@ window.CaptureStudio = (() => {
     notify(message, level);
   }
 
-  function download(blob, kind, extension) {
+  function download(blob, kind, extension, audio) {
     if (!blob?.size) return report('The browser returned an empty recording.', 'err');
     if (lastUrl) URL.revokeObjectURL(lastUrl);
     lastUrl = URL.createObjectURL(blob);
@@ -27,13 +30,15 @@ window.CaptureStudio = (() => {
     link.hidden = false;
     link.textContent = 'Download again · ' + extension.toUpperCase();
     link.click();
-    report(extension.toUpperCase() + ' ready · ' + (blob.size / 1048576).toFixed(2) + ' MB');
+    const suffix = kind === 'replay' && extension === 'webm' ? (audio ? ' · Opus audio' : ' · silent') : '';
+    report(extension.toUpperCase() + ' ready · ' + (blob.size / 1048576).toFixed(2) + ' MB' + suffix);
   }
 
   function status() {
     return {
       recording: !!recording, recordingSeconds: recording ? (performance.now() - recording.start) / 1000 : 0,
       bufferedSeconds: Math.min(30, buffered / 1000), exporting, enabled: !!worker,
+      replayAudio: input?.tap ? input.mode : '', fps,
     };
   }
 
@@ -44,6 +49,81 @@ window.CaptureStudio = (() => {
   function song() {
     const audio = app.extAudio;
     return audio?.active && ['file', 'synth'].includes(audio.mode) && audio.ctx && audio.analyser ? audio : null;
+  }
+
+  function stopAudio(keep = false) {
+    const old = input;
+    input = null;
+    if (old?.tap) {
+      old.tap.port.close();
+      try { old.node.disconnect(old.tap); } catch {}
+      old.tap.disconnect();
+    }
+    for (const track of old?.stream?.getTracks() || []) track.stop();
+    if (old?.mode === 'share') old.ctx?.close().catch(() => {});
+    if (!keep) worker?.postMessage({ type: 'clearAudio' });
+    byId('capReplayAudio').value = keep ? 'ended' : '';
+  }
+
+  async function armAudio(mode) {
+    stopAudio();
+    if (!mode || !audioAvailable || !worker) return;
+    const owner = input = { mode };
+    byId('capReplayAudio').value = mode;
+    const ended = () => {
+      if (owner !== input) return;
+      stopAudio(true);
+      report('Audio ended. Select Silent to clear buffered sound.');
+    };
+    try {
+      if (mode === 'share') {
+        // Browsers require a picture for display sharing. Discard the video
+        // immediately. All recorded pixels still come from the PS1 canvas.
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video:true, audio:true, systemAudio:'include' });
+        if (owner !== input) {
+          for (const track of stream.getTracks()) track.stop();
+          return;
+        }
+        owner.stream = stream;
+        for (const track of stream.getVideoTracks()) track.stop();
+        const track = stream.getAudioTracks().find(t => t.readyState === 'live');
+        if (!track) throw Error('No audio shared. Choose a source that offers audio and enable sound in the picker.');
+        track.addEventListener('ended', ended, { once:true });
+        owner.ctx = new AudioContext({ sampleRate:48000 });
+        owner.node = owner.ctx.createMediaStreamSource(stream);
+      } else {
+        const audio = song();
+        if (!audio) throw Error('Start a song or demo beat in Synth or Patchbay first.');
+        owner.ctx = audio.ctx;
+        owner.node = audio.analyser;
+      }
+      const { ctx, node } = owner;
+      await ctx.resume();
+      if (owner !== input) return;
+      if (!modules.has(ctx)) modules.set(ctx, ctx.audioWorklet.addModule('/capture-audio.js'));
+      try { await modules.get(ctx); } catch (e) { modules.delete(ctx); throw e; }
+      if (owner !== input) return;
+      const tap = owner.tap = new AudioWorkletNode(ctx, 'scph-replay-input', { outputChannelCount:[1] });
+      let origin = performance.now() - ctx.currentTime * 1000;
+      tap.port.onmessage = ({ data }) => {
+        const now = performance.now();
+        if (input !== owner || !worker || !previous || now - previous > 250 || app.paused) return;
+        // Convert AudioContext time to the compressed video clock. Offset
+        // changes after sleep or suspension, never on an ordinary busy frame.
+        const offset = now - ctx.currentTime * 1000;
+        if (Math.abs(offset - origin) > 80) origin = offset;
+        const at = elapsed + origin + data.time * 1000 - previous;
+        worker.postMessage({ type:'audio', at, rate:data.rate, pcm:data.pcm }, [data.pcm.buffer]);
+      };
+      tap.onprocessorerror = ended;
+      node.connect(tap);
+      tap.connect(ctx.destination); // The processor produces silence.
+      report('Replay audio enabled. Select Silent to stop and clear it.');
+    } catch (e) {
+      if (input !== owner) return;
+      stopAudio();
+      report('Could not start replay audio. ' + e.message, 'warn');
+    }
   }
 
   const videoAvailable = () => !!(window.MediaRecorder && source.captureStream);
@@ -65,10 +145,12 @@ window.CaptureStudio = (() => {
       (hideTools ? byId('sessionFiles') : tools).append(byId('capOpen'));
     }
     byId('capQuickReplay').textContent = 'Save last ' + seconds + 's';
-    byId('capQuickReplay').title = 'Save the latest ' + seconds + ' seconds as a silent WebM. ' +
+    byId('capQuickReplay').title = 'Save the latest ' + seconds + ' seconds as WebM. ' +
       (error || available.toFixed(1) + ' seconds buffered.');
     byId('capCancel').hidden = !exporting;
     byId('capEnabled').disabled = !replayAvailable || exporting;
+    byId('capFps').disabled = !replayAvailable || exporting;
+    byId('capReplayAudio').disabled = !audioAvailable || !worker;
     byId('capSong').disabled = !!recording || !song();
     if (!recording && !song()) byId('capSong').checked = false;
     const clock = String(Math.floor(recordingSeconds / 60)).padStart(2, '0') + ':' +
@@ -88,6 +170,7 @@ window.CaptureStudio = (() => {
   }
 
   function disableReplay(reason = '') {
+    stopAudio();
     worker?.terminate();
     worker = null;
     exporting = busy = false;
@@ -123,11 +206,11 @@ window.CaptureStudio = (() => {
         if (data.type === 'error') {
           if (data.action === 'sample') return disableReplay(data.message);
           report(data.message, 'err');
-        } else if (data.blob) download(data.blob, 'replay', data.format);
+        } else if (data.blob) download(data.blob, 'replay', data.format, data.audio);
         else report('Export canceled.');
         refresh();
       };
-      active.postMessage({ type: 'reset', seconds: 30 });
+      active.postMessage({ type: 'reset', seconds: 30, fps });
       byId('capEnabled').checked = true;
       refresh();
     } catch (e) { disableReplay(e.message); }
@@ -136,6 +219,7 @@ window.CaptureStudio = (() => {
   // Called directly by renderRawPs1Frame. Don't let a slow encoder queue
   // frame copies, and don't fill a replay with long pauses from disconnects.
   function onFrame() {
+    window.GlitchHistory?.frame();
     if (!source) return;
     if (byId('captureTools').hidden) refresh();
     if (recording && !recording.stopping) {
@@ -147,13 +231,14 @@ window.CaptureStudio = (() => {
     if (now < next) return;
     const game = app.currentGame?.gameKey && [app.sessionId, app.currentGame.gameKey].join('|');
     if (game && lastGame && game !== lastGame) {
-      worker.postMessage({ type: 'reset', seconds: 30 });
+      stopAudio();
+      worker.postMessage({ type: 'reset', seconds: 30, fps });
       previous = elapsed = buffered = 0;
     }
     if (game) lastGame = game;
     if (previous) elapsed += Math.min(now - previous, 250);
     previous = now;
-    next = Math.max(next + 1000 / 15, now + 1000 / 30);
+    next = Math.max(next + 1000 / fps, now + 500 / fps);
     busy = true;
     const active = worker;
     const at = elapsed;
@@ -198,6 +283,7 @@ window.CaptureStudio = (() => {
   }
 
   function onAudioStop(analyser) {
+    if (input?.node === analyser) stopAudio(true);
     // The recording is connected to this specific AudioContext. Finish the
     // file before its track ends and never switch to a new source implicitly.
     if (!recording || recording.stopping || recording.audio?.node !== analyser) return;
@@ -276,7 +362,7 @@ window.CaptureStudio = (() => {
       <header class="caption"><i class="pix p12" aria-hidden="true"></i><h2 id="capTitle">Capture</h2><button class="window-key" id="capClose" aria-label="Close capture">×</button></header>
       <section>
         <label class="capToggle"><input type="checkbox" id="capEnabled" checked> Instant replay</label>
-        <p>Keep 30 seconds of silent PS1 video in memory at up to 15 fps. Turning replay off clears the buffer.</p>
+        <p>Keep up to 30 seconds or 64 MB in memory. Turning replay off or changing the frame rate clears the buffer.</p>
         <div class="capGrid">
           <label>Replay length<select id="capSeconds">
             <option value="10">10 seconds</option><option value="15" selected>15 seconds</option>
@@ -286,7 +372,17 @@ window.CaptureStudio = (() => {
             <option value="3">Last 3 seconds</option><option value="5" selected>Last 5 seconds</option>
             <option value="10">Last 10 seconds</option><option value="0">Full replay</option>
           </select></label>
+          <label>Replay rate<select id="capFps">
+            <option value="15">Up to 15 fps</option><option value="30">Up to 30 fps</option>
+            <option value="60">Up to 60 fps</option>
+          </select></label>
+          <label>WebM sound<select id="capReplayAudio">
+            <option value="">Silent</option><option value="song">Song / demo beat</option>
+            <option value="share" id="capShare">Share system audio…</option>
+            <option value="ended" disabled hidden>Buffered audio only</option>
+          </select></label>
         </div>
+        <p id="capAudioNote">Enable sound before the moment. Sharing may include other apps. The shared picture is discarded. Silent clears buffered sound. GIFs have no audio.</p>
         <div class="capMeter"><progress id="capFill" value="0" max="1" aria-label="Replay buffer"></progress><span id="capTime"></span></div>
         <div class="capGrid">
           <button class="btn btn-outline-teal" id="capWebm">Save replay · WebM</button>
@@ -319,6 +415,18 @@ window.CaptureStudio = (() => {
     bind('capQuickPng', savePng);
     bind('capCancel', () => worker?.postMessage({ type: 'cancel' }));
     byId('capEnabled').addEventListener('change', (e) => e.target.checked ? startReplay() : disableReplay());
+    byId('capShare').disabled = !navigator.mediaDevices?.getDisplayMedia;
+    if (!audioAvailable) byId('capAudioNote').textContent = 'Replay sound needs a browser with WebCodecs audio and AudioWorklet support.';
+    byId('capReplayAudio').addEventListener('change', (e) => armAudio(e.target.value));
+    byId('capFps').addEventListener('change', (e) => {
+      fps = Number(e.target.value);
+      if (!worker) return;
+      worker.terminate();
+      busy = false;
+      previous = elapsed = buffered = next = 0;
+      startReplay();
+    });
+    window.addEventListener('pagehide', () => stopAudio());
     byId('capSeconds').addEventListener('change', refresh);
     dialog.addEventListener('keydown', (e) => e.stopPropagation());
     dialog.addEventListener('click', (e) => {

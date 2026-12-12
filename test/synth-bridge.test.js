@@ -13,6 +13,29 @@ const patch = {
 };
 const message = controls => 'SYN ' + Object.values(controls).join(' ');
 
+test('SYN4 sends the full layer and feedback patch in PS1 word order', async () => {
+  const { controls, encode } = require('../public/synth-routing');
+  const full = { ...patch, ...Object.fromEntries(controls.map(([key,,,def])=>[key,def])),
+    mode:11, layer:7, blend:3, rotate:45, route8:encode(9,21,-62) };
+  const lines = [];
+  const bridge = createSynthBridge({isActive:()=>true, sendControlToLua:line=>lines.push(line),
+    pcsxLua:async (name,synth)=>({status:200,ok:true,data:{synth}})});
+  assert.equal(Object.keys(full).length,37);
+  assert.deepEqual((await bridge.set(full)).data.synth,full);
+  bridge.forwardControl(message(full));
+  for(const bad of [{layer:12},{blend:4},{attack:0},{layerWarp:null},{rotate:101},{route8:922100}]) {
+    assert.equal((await bridge.set({...full,...bad})).status,400);
+    bridge.forwardControl(message({...full,...bad}));
+  }
+  assert.deepEqual(lines,[message(full)]);
+});
+
+test('texture uploads preserve all five bits per channel and mark opaque black', () => {
+  const {packMaterial} = require('../public/synth-lab');
+  assert.deepEqual([...packMaterial([255,0,0,255, 0,255,0,255, 0,0,255,255, 0,0,0,255])],
+    [0x801f,0x83e0,0xfc00,0x8000]);
+});
+
 test('the synth profile has fixed feedback pages even after a previous program supplied a GPU atlas', () => {
   const scene = resolveProfile({ scene3dActive: true });
   const synth = resolveProfile({ synthActive: true, isoPath: 'Tomb Raider.cue' });
@@ -63,10 +86,10 @@ test('Seven original controls still work and clear previous effects and routes',
 test('HTTP and streaming controls reject invalid ranges and incomplete patches before forwarding', async () => {
   const bridge = createSynthBridge({ isActive: () => true, pcsxLua: assert.fail, sendControlToLua: assert.fail });
   const invalid = [
-    { mode: -1 }, { mode: 0 }, { mode: 7 }, { speed: 101 }, { warp: -1 }, { symmetry: 2 },
+    { mode: -1 }, { mode: 0 }, { mode: 12 }, { speed: 101 }, { warp: -1 }, { symmetry: 2 },
     { symmetry: 17 }, { hue: 256 }, { trails: 101 }, { response: -1 }, { speed: 2.5 },
     { tear: 101 }, { drop: -1 }, { crush: 1.5 }, { slip: 101 }, { splice: -1 }, { echo: 101 },
-    { route1: 1000 }, { route2: 501100 }, { route3: 100000 }, { route4: 112000 },
+    { route1: 1000 }, { route2: 1001100 }, { route3: 100000 }, { route4: 122000 },
     { route5: 101201 }, { route6: 311999 }, { route7: -1 }, { route8: 411200.1 },
   ];
   for (const change of invalid) {

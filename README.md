@@ -1,8 +1,8 @@
-# SCPH-ROT 2.1
+# SCPH-ROT 3.0
 
-Corrupt a running PlayStation game, dial in the effect and save the moment. SCPH-ROT connects a local Windows studio to PCSX-Redux. You can bend polygons, swap textures, scramble palettes, change sound and edit the PS1's memory while you play.
+Corrupt a running PlayStation game, dial in the effect and save the moment. SCPH-ROT connects a local studio to PCSX-Redux. You can bend polygons, swap textures, scramble palettes, change sound and edit the PS1's memory while you play.
 
-**[Download for Windows](https://github.com/dilbertmarlin/scph-rot/releases/latest/download/scph-rot-windows.zip)** · [Release notes](https://github.com/dilbertmarlin/scph-rot/releases/latest) · [Quick start](#quick-start-on-windows) · [Screenshot walkthrough](#screenshot-walkthrough)
+**[Download for Windows](https://github.com/dilbertmarlin/scph-rot/releases/latest/download/scph-rot-windows.zip)** · [Release notes](https://github.com/dilbertmarlin/scph-rot/releases/latest) · [Windows setup](#quick-start-on-windows) · [Linux setup](#linux-setup) · [Screenshot walkthrough](#screenshot-walkthrough)
 
 [Game corruption](#corrupting-games) · [Memory tools](#inspect-and-edit-memory) · [Workspaces](#workspaces) · [Capture](#capture) · [Recovery and shortcuts](#recovery-and-shortcuts) · [PS1 Video Synth](#ps1-video-synth)
 
@@ -32,6 +32,16 @@ Save your progress before launching another game, the cabin or the synth. They s
 
 </details>
 
+## Linux setup
+
+Linux support is experimental. The launcher and path handling have automated checks. A full desktop run still needs verification on Linux.
+
+1. Extract the source archive or clone the project. Install Node.js 18 or newer and a Linux build of PCSX-Redux with Lua and the web server enabled. The two included `.exe` files under `homebrew/` are PS1 programs. Leave them in place.
+2. Put the executable at `emulator/pcsx-redux` or `emulator/pcsx-redux.AppImage`, or install `pcsx-redux` on your PATH. Make sure the executable has execute permission. For a different location, run `PCSX_REDUX="/absolute/path/to/pcsx-redux" sh launch.sh`.
+3. Run `sh launch.sh` from the project. If the browser does not open, visit [the studio](http://127.0.0.1:3333). Choose your BIOS and game paths manually or use the optional Zenity or KDialog picker.
+
+PCSX-Redux uses `$XDG_CONFIG_HOME/pcsx-redux` (normally `~/.config/pcsx-redux`). To change it, set `PCSX_REDUX_STATES` before launching. The studio keeps data next to the code when writable and uses `$XDG_DATA_HOME/scph-rot` (normally `~/.local/share/scph-rot`) for a read-only installation. Back up both data folders.
+
 ## Screenshot walkthrough
 
 Follow one session from a clean checkpoint to a recorded performance. The screenshots show *Tomb Raider* at Croft Manor running in PCSX-Redux. You can follow along with another disc in a textured 3D room. The game-specific sliders and memory map will vary. Click any image for the full view.
@@ -60,7 +70,7 @@ Leave **Stack** checked and click **UV Barcode Tear**. The second effect stretch
 | Audition nine variations | Blend the original and the variation |
 | --- | --- |
 | [![Evolution showing Live 1 on the running game alongside eight more variations](docs/screenshots/evolution.jpg)](docs/screenshots/evolution.jpg) | [![A saved Croft Manor scene and a live variation mixed at 50/50 while Timeline records](docs/screenshots/game-mix.jpg)](docs/screenshots/game-mix.jpg) |
-| Go to **Studio → Evolution → Capture parent**. Choose **Try 1**. The tile changes to **Live 1** once it has a real game frame. **Restore parent** goes back to the original settings. | With the variation active, choose **Performance → A/B Mix → Set B**. In **Studio → Scenes**, click **→ A** on the scene from step 2. Return to **A/B Mix**, click **Play A** and drag toward B. |
+| Go to **Studio → Evolution → Capture parent**. Wait for nine PS1 frames to render. Select **Try 1** to apply its settings. **Restore parent** goes back to the original settings. | With the variation active, choose **Performance → A/B Mix → Set B**. In **Studio → Scenes**, click **→ A** on the scene from step 2. Return to **A/B Mix**, click **Play A** and drag toward B. |
 
 Sending a scene to a slot copies its controls without jumping back to its saved position. The fader interpolates shared settings. Switches change halfway through. For a more predictable variation, use **Lock parameters** before **Generate 9**.
 
@@ -90,9 +100,20 @@ Start with the part of the game you want to change. The **Apply to** row, the **
 
 **Nothing changed?** Resume playback, move into a 3D area and try a different surface. Loading screens, movies and menus can use different drawing paths. For texture edits, click **Auto-Find** after entering a new area. Turn **Stack** off to audition a preset on its own. Turn it back on to combine effects.
 
+### Pick a surface on screen
+
+[![A small wall section selected on the cabin, with the matching PS1 texture and the result of Bit rotate](docs/screenshots/pick-surface.jpg)](docs/screenshots/pick-surface.jpg)
+
+1. Save a checkpoint in a textured scene. In **Studio → Effects → Surfaces**, click **Pick**, then click the PS1 screen. Pause for a moving target. The studio maps textured polygons in RAM to likely texture coordinates. Choose another thumbnail if several polygons overlap.
+2. Try **Bit rotate** at a low amount, then **Corrupt**. For one-click edits, enable **Corrupt immediately on pick**. **Brush** paints along the pointer's path with the selected radius. **Unpin** lets you switch textures. The same patch can appear on several objects.
+3. Use **Bend live** to distort geometry that uses this area. **Stop bend** ends the live effect. Use **Undo** for texture writes. **To synth** saves a decoded copy to the local texture bank.
+4. **Textures** lists the pages and palettes found in the current polygon lists. Indexed textures use a color lookup table (CLUT). **Cycle palette** changes every surface sharing that palette. **Target VRAM** selects the source words for inspection.
+
+Pre-rendered movies, sprites and games that reuse packet memory can leave few matches. Try another frame, or choose **Textures → Decode a Video Memory selection**. Drag over the raw data in Video Memory, choose 4, 8 or 15 bits per pixel and enter the CLUT origin for indexed textures. Check the decoded preview before writing.
+
 ### Game profiles and 3D controls
 
-Check the badge beside **Instant Effects**. A recognized game adds controls below the monitor and named memory targets. Other titles use **Hardware GPU Auto-Detect**. Start with the generic GPU presets, then scan for targets in [Laboratory](#inspect-and-edit-memory). Different regions and revisions can store data in different places.
+Check the badge beside **Instant Effects**. The studio reads the disc boot serial when available and falls back to serial detection in emulated RAM. A filename alone cannot activate special controls. A recognized game adds controls below the monitor and named memory targets. Other titles use **Hardware GPU Auto-Detect**. Start with the generic GPU presets, then scan for targets in [Laboratory](#inspect-and-edit-memory). Different regions and revisions can store data in different places.
 
 | Profile | Try this in gameplay | Return the sliders to normal |
 | --- | --- | --- |
@@ -101,6 +122,8 @@ Check the badge beside **Instant Effects**. A recognized game adds controls belo
 | Germs · `SLPS_021.07` | On a street, try **TPage / VRAM Bleed** and **CLUT Palette Rot** separately. Change **Camera FOV** to stretch the view. | **Reset Germs** |
 
 **Jump to another area.** With a matching disc running, **Save States → Chapter Warp → Warp Here** offers 16 Tomb Raider destinations and 12 Germs chapters. Save a named spot first. Loading a bookmark or jumping to another chapter updates the clean checkpoint. Use **Export Pack** and **Import Pack** to move bookmarks between installations that have the matching disc.
+
+**Matching a bookmark.** New disc bookmarks include a SHA-256 fingerprint of the image. For a CUE this covers the layout and all referenced tracks. Repacking an image, changing formats or changing revisions can prevent a match. Load your matching copy before importing a pack or retrying a moved bookmark. The studio never guesses from a similar title. Old bookmarks without fingerprints can check only the serial or, for an unidentified local disc, its original path. A serial alone cannot distinguish every revision.
 
 ### Tear just the walls
 
@@ -132,6 +155,8 @@ Check the badge beside **Instant Effects**. A recognized game adds controls belo
 
 ## Inspect and edit memory
 
+**Find RAM by movement.** In **Laboratory → Discover**, expand **Find RAM by movement**. With the game running, stand still and click **1. Sample idle**. Click **2. Sample action** and turn or walk when prompted. Repeat the action pass to keep only addresses that changed on every pass and stayed quiet at idle. The **Activity** list ranks candidate ranges. **Inspect** or **Save** a result before using it as a RAM target. Animation and timers can still cause false matches.
+
 [![Video Memory showing the screen buffers, color palettes and texture pages alongside the Tomb Raider RAM activity scan](docs/screenshots/game-discover.jpg)](docs/screenshots/game-discover.jpg)
 
 Open **Laboratory → Discover → Scan game** during movement. Each block in the heatmap covers 4 KiB of main memory. Brighter blocks changed more during the scan. Use **Textures**, **Geometry**, **Lighting** and **Activity** to narrow the results. A busy block might hold a timer, animation or drawing commands. Scan results are clues, and the same address can serve a different purpose after a level change.
@@ -159,6 +184,14 @@ On a narrow window the workspaces move below the monitor. Scroll down to reach t
 
 **MIDI.** Go to **Performance → MIDI → Connect MIDI**, choose a macro, pad or the A/B fader, click **Learn**, then move a CC knob or play a note. Leaving the tab cancels Learn. Existing mappings keep working. Web MIDI requires a compatible browser and permission. In **Live**, choose a control by name to keep a macro fixed, or let it follow the active controls.
 
+### Restore a recent edit or audition variations
+
+**Studio → Scenes → Corruption history** keeps up to 12 temporary PS1 snapshots with thumbnails. Use **Keep frame** or leave **Auto-capture after edits** on. Restoring a frame replaces the current undo stack. Save a scene before switching programs or reloading the browser if you want to keep it.
+
+[![Nine frame captures rendered by the PS1 in Evolution, with the original two-layer synth restored](docs/screenshots/evolution-live.jpg)](docs/screenshots/evolution-live.jpg)
+
+In **Studio → Evolution**, choose **Capture parent** with the PS1 running. Evolution briefly takes over the emulator, restores the same starting state between variations, then returns to it. Keep the RAM loop and image pin off while rendering. Click a preview to apply its settings. **Lock parameters** preserves selected controls when you choose **Generate 9**.
+
 ### What should I save?
 
 | I want to keep… | Use | What comes back |
@@ -172,7 +205,11 @@ On a narrow window the workspaces move below the monitor. Scroll down to reach t
 
 ## Capture
 
-Open [Capture](docs/screenshots/capture.jpg) for a native-resolution PNG, silent WebM replay of the last 10, 15, 20 or 30 seconds, or a looping GIF. Replay uses up to 15 fps and a 64 MiB memory limit. Larger frames are scaled down and the available clip may be shorter. Turning replay off clears it.
+[![Capture configured for 30 fps instant replay with the built-in demo beat and an exported WebM with Opus audio](docs/screenshots/replay-sound.jpg)](docs/screenshots/replay-sound.jpg)
+
+Open **Capture...** to save a PNG, a looping GIF or a WebM of the last 10, 15, 20 or 30 seconds. Choose a replay rate of up to 15, 30 or 60 fps before the action. Changing the rate or turning replay off clears the buffer. The 64 MiB video budget can shorten clips or reduce resolution. The actual rate depends on the game, emulator and browser.
+
+**WebM sound** starts silent. Start a song or **Demo Beat** and choose **Song / demo beat** before the moment you want to save. For emulator sound, try **Share system audio…** where supported and enable audio in the browser's sharing dialog. Shared sound can include other apps. The studio discards the shared picture. Select **Silent** to end sharing and clear buffered sound. Audio requires WebCodecs and AudioWorklet support. GIFs are silent.
 
 For longer takes press **V** to start and stop live video. The browser chooses a supported codec and saves the recording at about 256 MiB if left running. Start a song or demo beat in Synth or Patchbay and opt in to include it. The PS1 video stream carries no game audio.
 
@@ -205,7 +242,7 @@ Choose **3D Test Scene**. Drag the monitor to look around. Turn **Stack** off to
 
 ## PS1 Video Synth
 
-Choose **Video Synth** on the title screen, then **Demo Beat** for a 128 BPM pulse. If another program is running, save your progress and choose **Load Game / BIOS → Video Synth**. Confirm to replace the current PS1 session. Once the synth starts, click any of the six patterns to switch instantly.
+Choose **Video Synth** on the title screen, then **Demo Beat** for a 128 BPM pulse. If another program is running, save your progress and choose **Load Game / BIOS → Video Synth**. Confirm to replace the current PS1 session. Choose **Originals** or **Fractals & video** to browse eleven patterns.
 
 [![Crystal Grove with the six synth patterns and live Demo Beat levels](docs/screenshots/synth.jpg)](docs/screenshots/synth.jpg)
 
@@ -217,7 +254,25 @@ Video Synth boots its own PS1 program, `homebrew/synth.exe`. It draws the geomet
 | **Spiral Tunnel** | **Kaleidoscope** | **Ribbon Orbit** |
 | ![Violet spiral of illuminated rings](public/synth-1.png) | ![Green and blue crystal petals](public/synth-2.png) | ![Intertwined ribbons with rainbow trails](public/synth-4.png) |
 
-Drag horizontally on the PS1 screen to change hue and vertically to change warp. Use the pattern selector under the monitor to switch looks while keeping the current effects and routes. All six patterns animate in silence.
+Drag horizontally on the PS1 screen to change hue and vertically to change warp. Use the pattern selector under the monitor to switch looks while keeping the current effects and routes. All eleven patterns animate in silence.
+
+| Mandelbulb | Polyhedral Nest | Strange Attractor | Impossible Loop | Video Prism |
+| --- | --- | --- | --- | --- |
+| ![Mandelbulb](public/synth-7.png) | ![Recursive polyhedra](public/synth-8.png) | ![Lorenz attractor](public/synth-9.png) | ![Impossible triangle](public/synth-10.png) | ![Moving material sheet](public/synth-11.png) |
+
+### Combine generators and feed the picture back
+
+[![Mandelbulb and Polyhedral Nest combined using the PS1 additive blend](docs/screenshots/synth-layers.jpg)](docs/screenshots/synth-layers.jpg)
+
+1. In **Studio → Synth**, choose **Mandelbulb**, then open **Layer B**. Set **Source B** to **Polyhedral Nest** and **Blend** to **Add**. Use **B level**, **B hue**, **B speed** and **B warp** to shape the second generator. Try **Average**, **Subtract** and **Glow**. Two dense generators can draw fewer distinct frames than the monitor refresh rate.
+2. Raise **Trails**. Open **Recursive feedback** and try **Zoom** at 55 with **Rotation** at 48. Both controls are neutral at 50. Use **Decay**, **Color shift** and **Displace** to shape the echoes.
+3. In **Effects → Modulation matrix**, try **LFO drift** without music. **Oscillators & envelope** sets the rates of the sine/square and triangle/random sources and the beat envelope's attack and release.
+
+### Feed a texture or live video into the PS1
+
+In **Texture & video**, pick a saved game texture, open a local image or video with **File…**, or choose **Camera** or **Screen** and approve the browser prompt. Input frames go to a 256 × 192 PS1 texture at up to 15 fps. **Video Prism** samples it directly. For other patterns, raise **Texture mix**. The emulated GPU renders the result.
+
+**Freeze** releases a live source and holds its last frame. **Save frame** keeps a still in this browser's texture bank. **Clear input** erases the current input page. A PS1 snapshot can contain the displayed frame, including private screen content. Check what is visible before exporting a save. Restoring a snapshot never grants camera or sharing access.
 
 ### Corrupt the synth
 
@@ -229,7 +284,7 @@ Press **B** or choose **Corrupt Synth** to try a random combination. Open **Effe
 
 1. Click **Map Audio...** and choose **Demo Beat**, **Load Song...** or **Mic**. You can also drop a song onto the audio panel.
 2. Choose **Beat damage** to send bass to vertex tear, mids to RGB echo, highs to color rot and beats to scan slip. **Motion** replaces the routes with a set of picture controls.
-3. Use **+ Add route** to create up to eight connections. Each can drive any of the six glitches or speed, warp, symmetry, hue or trails. Multiple bands can drive one control. Negative depth pulls a control down as the band gets louder.
+3. Use **+ Add route** to create up to eight connections. Choose from nine sources and 21 destinations across motion, corruption, layer B, feedback and texture mix. Multiple bands can drive one control. Negative depth pulls a control down as the band gets louder.
 4. Adjust center frequency, width and threshold for each band below the spectrum. Set **Synth → Auto response** to zero to isolate your custom routes.
 
 **Undo** reverses the last edit. **Reset sliders** zeros the six glitch controls. **Clear FX** also removes routes to those controls, keeping motion routes and the current pattern. **Stop All** stops the audio and clears all effects and routes while the current pattern keeps running. **Reset to Clean** restores the checkpoint if available and clears corruption and routes. To switch programs, save your work and choose **Load Game / BIOS → 3D Test Scene** or open a disc.
@@ -242,7 +297,7 @@ Save a **Scene** to keep the pattern, controls and routing. Press **T** to recor
 | --- | --- |
 | [![Ribbon Orbit in the two PS1 frame buffers alongside the synth corruption controls](docs/screenshots/synth-memory.jpg)](docs/screenshots/synth-memory.jpg) | [![The same two pages in physical memory with the remaining VRAM empty](docs/screenshots/synth-full-vram.jpg)](docs/screenshots/synth-full-vram.jpg) |
 
-Choose **Video Memory → Synth buffers** to see both 320 × 240 pages side by side. The PS1 draws into one page while displaying the other, then swaps them. Click a buffer or drag a rectangle to select it for **Laboratory → VRAM**. The coordinates refer to physical memory in both layouts. **Full VRAM** shows all 1024 × 512 words. The synth clears VRAM on startup and uses only Buffer A at (0, 0) and Buffer B at (0, 240).
+Choose **Video Memory → Synth buffers** to see both 320 × 240 pages side by side. The PS1 draws into one page while displaying the other, then swaps them. Click a buffer or drag a rectangle to select it for **Laboratory → VRAM**. The coordinates refer to physical memory in both layouts. **Full VRAM** shows all 1024 × 512 words. The two display buffers begin at (0, 0) and (0, 240). **INPUT** begins at (320, 0) and **LAYER B** at (320, 256) when in use.
 
 ### Perform with the synth
 
@@ -259,14 +314,14 @@ Choose **Video Memory → Synth buffers** to see both 320 × 240 pages side by s
 2. Keep your old installation as a backup. Extract the new ZIP into a fresh, writable folder. To bring over local data, copy the folders and files below if present. Leave the new program files in place.
 3. Run **`launch.bat`** from the new folder. The launcher checks the host version. Older save states can restore the combined cabin and synth program. Its synth controls are read-only. Choose **Restart Video Synth…** to start the standalone program.
 
-Older synth-only timelines can play in Video Synth. Takes that switch between programs, edit the cabin’s memory, or use the retired Wave Terrain pattern stop with a warning before playback. To view an older combined scene, open its bookmark in **Save States**.
+Earlier versions of the standalone synth can also appear read-only when loaded from a bookmark. Start the new Video Synth to use layers, feedback and the new generators. Older synth-only timelines can play in Video Synth. Takes that switch between programs, edit the cabin’s memory, or use the retired Wave Terrain pattern stop with a warning before playback. To view an older combined scene, open its bookmark in **Save States**.
 
 | Location | Data |
 | --- | --- |
 | `savestates/` and `%APPDATA%\pcsx-redux` | SCPH-ROT's bookmark catalog and thumbnails live in the project. PCSX-Redux stores the corresponding states and memory cards in its own data folder. Back up both. |
 | `studio-data/`, `dumps/`, `organs/` | Scenes, timelines, RAM dumps and harvested samples. |
 | `config.json`, `recipes.json`, `user-profiles.json` | Launcher preferences, rack recipes and custom targets. |
-| Browser storage | Favorites, shortcuts, macros and MIDI mappings stay with the browser profile and local address. |
+| Browser storage | The texture bank, favorites, shortcuts, macros and MIDI mappings stay with the browser profile and local address. |
 
 ## Features
 
@@ -308,6 +363,8 @@ Both PS1 executables are included. To rebuild them, place **PSn00bSDK 0.24 (win3
 | `public/` | Studio, Performance, Laboratory, automation and capture UI plus the replay worker |
 | `homebrew/` | Native PS1 programs for the cabin (`src/main.c`) and Video Synth (`src/synth.c`), shared GPU setup, build script and prebuilt executables |
 | `launch.bat` | One-click Windows launcher (auto-installs PCSX-Redux on first run & opens the studio) |
+| `launch.sh`, `platform.js` | Linux launcher, paths and desktop integration |
+| `disc-identity.js`, `surfaces.js` | Disc recognition, save matching, polygon picking and texture decoding |
 | `scripts/setup-emulator.ps1` | Fetches the latest official PCSX-Redux Win64 build into `emulator/` |
 | `scripts/Picker.cs` | Native Win32 folder & BIOS file picker source |
 

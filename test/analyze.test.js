@@ -122,6 +122,23 @@ test('lab endpoints allow scoped profile recall and reject stale game reads and 
   assert.equal(store[0].name, 'Demo');
 });
 
+test('guided discovery rejects idle noise, stack and non-repeatable changes', async () => {
+  const { compareMotion } = require('../analyze');
+  const a = Buffer.alloc(0x200000), b=Buffer.from(a);
+  b[0x30100]=1;
+  const idle=compareMotion([a,b],null);
+  const walk=Buffer.from(b);
+  for(const n of [0x200,0x30201,0x40500,0x1f0800])walk[n]=3;
+  const once=compareMotion([a,walk],idle.mask);
+  assert.equal(once.changed,2);
+  walk[0x40500]=0;
+  const twice=compareMotion([a,walk],once.mask);
+  assert.equal(twice.changed,1);
+  assert.equal(twice.heat[0x30],1);
+  assert.equal(twice.activity[0].start,0x30200);
+  assert.equal(twice.activity[0].end,0x30203);
+});
+
 test('synth discovery uses its two buffers and keeps regions from the older combined executable', async () => {
   const fixture = emptySamples();
   const engine = { sessionId: 27, scene3d: { active: false }, synth: { mode: 3 } };

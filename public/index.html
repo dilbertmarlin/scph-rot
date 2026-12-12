@@ -7,10 +7,13 @@
   <link rel="icon" href="rot-mark.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="studio.css" />
+  <link rel="stylesheet" href="history.css" />
   <link rel="stylesheet" href="capture.css" />
   <link rel="stylesheet" href="lab.css" />
   <link rel="stylesheet" href="performance.css" />
   <link rel="stylesheet" href="synth.css" />
+  <link rel="stylesheet" href="synth-lab.css" />
+  <link rel="stylesheet" href="surfaces.css" />
 </head>
 <body data-workspace="studio">
   <dialog id="programInfo" aria-labelledby="infoTitle">
@@ -119,7 +122,7 @@
               <button class="seg" data-filter="all">All Games</button>
             </div>
             <button class="btn btn-sm" id="btnExportPack" title="Export portable .scphrot-pack (local PC paths stripped so anyone can import it onto their own disc)">Export Pack</button>
-            <button class="btn btn-sm" id="btnImportPack" title="Import a portable .scphrot-pack save-state bundle (auto-matches your own discs)">Import Pack</button>
+            <button class="btn btn-sm" id="btnImportPack" title="Import a portable .scphrot-pack save-state bundle (checks the loaded disc)">Import Pack</button>
             <input type="file" id="inputImportPack" accept=".scphrot-pack,.json,.gz" class="hidden" />
             <span class="lib-count" id="ssCountLabel">0 saved</span>
           </div>
@@ -1188,19 +1191,21 @@
         </div>
         <div class="synth-sliders" id="vsFxSliders"></div>
         <div class="row-between">
-          <h3 id="vsRouteTitle">Frequency routing</h3>
+          <h3 id="vsRouteTitle">Modulation matrix</h3>
           <button class="btn btn-sm btn-outline-teal" id="vsAddRoute">+ Add route</button>
         </div>
         <div id="vsPatchbay" role="group" aria-labelledby="vsRouteTitle">
           <div class="row-gap">
             <button class="btn btn-sm" id="vsBeatMap" title="Replace routes with bass spikes, midrange ghosts, high color rot and beat slips">Beat damage</button>
             <button class="btn btn-sm" id="vsMotionMap" title="Replace routes with bass warp, midrange hue, high trails and beat symmetry">Motion</button>
+            <button class="btn btn-sm" id="vsOrbitMap" title="Animate the feedback and picture with two internal oscillators">LFO drift</button>
             <button class="btn btn-sm" id="vsNoMap">Clear routes</button>
           </div>
           <div class="vs-route-head"><span>Source</span><span>Destination</span><span>Depth</span></div>
           <div id="vsRoutes"></div>
           <p class="studio-note" id="vsRouteHelp">Pick a routing preset or add a route. Tune the bands below.</p>
         </div>
+        <div id="vsModControls"></div>
         <div id="vsFxAudio"></div>
         <details id="vsRack">
           <summary>Circuit Lab</summary>
@@ -1212,6 +1217,10 @@
           <button class="btn btn-teal" id="vsPlay">Start Video Synth</button>
         </div>
         <p class="studio-note" id="vsInfo" role="status"></p>
+        <div class="row-gap" id="patternBanks">
+          <button class="btn btn-sm" aria-pressed="true">Originals</button>
+          <button class="btn btn-sm" aria-pressed="false">Fractals &amp; video</button>
+        </div>
         <div class="synth-patterns" role="group" aria-label="Visual pattern">
           <button class="btn" data-pattern="1" aria-pressed="true"><img src="synth-1.png" width="52" height="39" alt="" />Spiral Tunnel</button>
           <button class="btn" data-pattern="2" aria-pressed="false"><img src="synth-2.png" width="52" height="39" alt="" />Kaleidoscope</button>
@@ -1219,6 +1228,11 @@
           <button class="btn" data-pattern="4" aria-pressed="false"><img src="synth-4.png" width="52" height="39" alt="" />Ribbon Orbit</button>
           <button class="btn" data-pattern="5" aria-pressed="false"><img src="synth-5.png" width="52" height="39" alt="" />Crystal Grove</button>
           <button class="btn" data-pattern="6" aria-pressed="false"><img src="synth-6.png" width="52" height="39" alt="" />Hypercube</button>
+          <button class="btn" data-pattern="7" aria-pressed="false" hidden><img src="synth-7.png" width="52" height="39" alt="" />Mandelbulb</button>
+          <button class="btn" data-pattern="8" aria-pressed="false" hidden><img src="synth-8.png" width="52" height="39" alt="" />Polyhedral Nest</button>
+          <button class="btn" data-pattern="9" aria-pressed="false" hidden><img src="synth-9.png" width="52" height="39" alt="" />Strange Attractor</button>
+          <button class="btn" data-pattern="10" aria-pressed="false" hidden><img src="synth-10.png" width="52" height="39" alt="" />Impossible Loop</button>
+          <button class="btn" data-pattern="11" aria-pressed="false" hidden><img src="synth-11.png" width="52" height="39" alt="" />Video Prism</button>
         </div>
         <div class="row-between">
           <h3>Picture controls</h3>
@@ -1253,6 +1267,7 @@
             <input type="range" id="vsResponse" aria-label="Auto response" min="0" max="100" value="80" />
           </label>
         </div>
+        <div id="synthModules"></div>
         <h3>Audio input</h3>
         <div id="vsAudio"></div>
       </section>
@@ -1287,7 +1302,10 @@
   <script src="synth-routing.js"></script>
   <script src="synth-effects.js"></script>
   <script src="synth-session.js"></script>
+  <script src="synth-lab.js"></script>
   <script src="synth.js"></script>
+  <script src="history.js"></script>
   <script src="studio.js"></script>
+  <script src="surfaces.js"></script>
 </body>
 </html>
