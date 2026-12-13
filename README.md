@@ -2,7 +2,9 @@
 
 Corrupt a running PlayStation game, dial in the effect and save the moment. SCPH-ROT connects a local studio to PCSX-Redux. You can bend polygons, swap textures, scramble palettes, change sound and edit the PS1's memory while you play.
 
-**[Download for Windows](https://github.com/dilbertmarlin/scph-rot/releases/latest/download/scph-rot-windows.zip)** · [Release notes](https://github.com/dilbertmarlin/scph-rot/releases/latest) · [Windows setup](#quick-start-on-windows) · [Linux setup](#linux-setup) · [macOS setup](#macos-setup) · [Screenshot walkthrough](#screenshot-walkthrough)
+**[Download for Windows](https://github.com/dilbertmarlin/scph-rot/releases/latest/download/scph-rot-windows.zip)** · [Release notes](https://github.com/dilbertmarlin/scph-rot/releases/latest) · [Screenshot walkthrough](#screenshot-walkthrough)
+
+**Platform setup** · [Windows](#quick-start-on-windows) · [Linux (experimental)](#linux-setup) · [macOS on Apple Silicon (experimental)](#macos-setup)
 
 [Game corruption](#corrupting-games) · [Memory tools](#inspect-and-edit-memory) · [Workspaces](#workspaces) · [Capture](#capture) · [Recovery and shortcuts](#recovery-and-shortcuts) · [PS1 Video Synth](#ps1-video-synth)
 
@@ -374,7 +376,7 @@ Both PS1 executables are included. To rebuild them, place **PSn00bSDK 0.24 (win3
 | `public/` | Studio, Performance, Laboratory, automation and capture UI plus the replay worker |
 | `homebrew/` | Native PS1 programs for the cabin (`src/main.c`) and Video Synth (`src/synth.c`), shared GPU setup, build script and prebuilt executables |
 | `launch.bat` | One-click Windows launcher (auto-installs PCSX-Redux on first run & opens the studio) |
-| `launch.sh`, `platform.js` | Linux launcher, paths and desktop integration |
+| `launch.sh`, `platform.js` | Linux and macOS launcher, cross-platform paths and desktop integration |
 | `disc-identity.js`, `surfaces.js` | Disc recognition, save matching, polygon picking and texture decoding |
 | `scripts/setup-emulator.ps1` | Fetches the latest official PCSX-Redux Win64 build into `emulator/` |
 | `scripts/Picker.cs` | Native Win32 folder & BIOS file picker source |
