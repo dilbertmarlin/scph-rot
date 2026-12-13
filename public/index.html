@@ -14,25 +14,28 @@
   <link rel="stylesheet" href="synth.css" />
   <link rel="stylesheet" href="synth-lab.css" />
   <link rel="stylesheet" href="surfaces.css" />
+  <link rel="stylesheet" href="quick.css" />
 </head>
-<body data-workspace="studio">
+<body data-workspace="quick" data-standby>
   <dialog id="programInfo" aria-labelledby="infoTitle">
     <form method="dialog">
       <div class="caption"><i class="pix p23" aria-hidden="true"></i><strong id="infoTitle">SCPH-ROT</strong><button aria-label="Close" class="window-key">×</button></div>
       <div class="help-content" id="aboutContent">
         <img src="wordmark.svg" alt="SCPH-ROT" width="226" height="30" />
-        <p>PS1 Glitch Studio, version 2.0</p>
+        <p>PS1 Glitch Studio<span id="aboutVersion"></span></p>
         <p>A real-time editor for PlayStation graphics, memory and audio using PCSX-Redux.</p>
       </div>
       <div class="help-content" id="quickContent">
         <p><b>Getting started</b></p>
         <p>Choose 3D Test Scene to explore the cabin, Video Synth to play with patterns, or Load Game / BIOS to select a disc.</p>
+        <p><b>Simple</b> lets you try one effect at a time. Click a picture, adjust Strength and use Clear to remove the effect. Try a different pattern or play a song in Video Synth.</p>
+        <p>Choose <b>Advanced</b> below the monitor for the full set of tools. Switch views at any time without restarting the PS1. This browser remembers your choice.</p>
         <p><b>Studio</b> builds a look. Use Effects and Synth, save Scenes, try variations in Evolution or record moves on the Timeline.</p>
         <p><b>Performance</b> puts pads and macros on Live. Store two looks in A/B Mix and connect a controller in MIDI.</p>
         <p><b>Laboratory</b> scans for targets in Discover. Inspect RAM or VRAM and keep useful targets in Profile.</p>
         <p><b>Video Synth</b></p>
         <p>Video Synth is a separate PS1 program. Save your current session before launching it. Pick a pattern and drag on the PS1 screen to change hue and warp. Try Demo Beat or drop a song onto Audio input.</p>
-        <p>While the synth runs, open Effects to corrupt the picture. Use Map Audio to send a frequency band to a picture control or glitch. Negative depth reverses the movement. Set Auto response to zero to see just your own routes.</p>
+        <p>In Advanced, open Studio → Effects to stack effects. Use Map Audio to send a frequency band to a picture control or glitch. Negative depth reverses the movement. Set Auto response to zero to see just your own routes.</p>
         <p>In Video Memory, the synth’s two buffers swap between display and drawing. Click either buffer or drag to select part of it for the Laboratory inspector.</p>
         <p><b>Recovery</b></p>
         <p>Click Save Checkpoint before experimenting. Undo reverses the last change. Reset to Clean restores the checkpoint.</p>
@@ -237,9 +240,9 @@
               <img class="title-logo" src="wordmark.svg" alt="SCPH-ROT" width="302" height="40" />
               <div class="standby-tag">PS1 GLITCH STUDIO</div>
               <nav class="start-choices" aria-label="Start a session">
-                <button id="startDemo">3D Test Scene</button>
-                <button id="startSynth">Video Synth</button>
-                <button id="startLibrary">Load Game / BIOS</button>
+                <button id="startDemo" aria-label="3D Test Scene">3D Test Scene<small>Try effects on the cabin. No disc needed.</small></button>
+                <button id="startSynth" aria-label="Video Synth">Video Synth<small>Play with patterns and music.</small></button>
+                <button id="startLibrary" aria-label="Load Game / BIOS">Load Game / BIOS<small>Open a PlayStation disc image.</small></button>
               </nav>
             </div>
           </div>
@@ -504,6 +507,10 @@
       <div class="action-group utilities">
         <button id="btnOpenSettings" aria-haspopup="dialog" title="Controller, keyboard, recovery and emulator settings"><i class="pix p3" aria-hidden="true"></i>Settings<span class="pad-dot" id="padDot"></span></button>
         <button id="openHelp" aria-haspopup="dialog" title="Quick reference and keyboard shortcuts"><i class="help-icon" aria-hidden="true">?</i>Help</button>
+        <div class="view-choice" role="group" aria-label="Interface">
+          <button id="chooseSimple" aria-pressed="true" title="One effect at a time">Simple</button>
+          <button id="chooseAdvanced" aria-pressed="false" title="Studio, Performance and Laboratory">Advanced</button>
+        </div>
       </div>
     </div>
 
@@ -527,6 +534,25 @@
         <span id="vsUpgradeText"></span>
         <button class="btn btn-sm" id="vsReload">Restart Video Synth…</button>
       </div>
+      <section id="quickWorkspace" class="studio-panel" aria-label="Simple controls" hidden>
+        <div id="quickPattern" hidden>
+          <img id="quickPatternImage" width="64" height="48" alt="">
+          <label id="quickPatternSlot" for="vsPattern">Visual pattern</label>
+        </div>
+        <div class="quick-heading">
+          <h2><i class="pix p21" aria-hidden="true"></i> Quick effects</h2>
+          <button class="btn btn-sm" id="quickClear" disabled>Clear</button>
+        </div>
+        <div id="quickGrid" role="group" aria-label="Choose one effect"></div>
+        <p id="quickHint" class="quick-hint"></p>
+        <label class="quick-level">
+          <span class="slider-head">Strength <output class="slider-val" id="quickValue" for="quickStrength">55%</output></span>
+          <input type="range" id="quickStrength" min="1" max="100" value="55">
+        </label>
+        <button id="quickRandom" class="btn btn-teal full">Surprise me <span class="kbd"></span></button>
+        <div id="quickAudio" hidden></div>
+        <p id="quickTip"></p>
+      </section>
     <section class="controls-col" id="studioWorkspace">
       <!-- ONE-CLICK INSTANT GLITCH PRESETS (AUTO-LOADED PER GAME PROFILE!) -->
       <div class="card presets-card">
@@ -1286,7 +1312,7 @@
   </main>
 
   <footer class="status-strip" id="statusStrip" role="status">
-    <span class="status-msg"><i class="status-pill-dot" id="toastDot"></i><span id="toastMsg">Ready. Use OpenBIOS for the built-in scene.</span></span>
+    <span class="status-msg"><i class="status-pill-dot" id="toastDot"></i><span id="toastMsg">Choose a session to start.</span></span>
     <button id="timelineStatus" aria-controls="timelineWorkspace" title="Open Studio Timeline" hidden></button>
     <span id="activeTargetBadge">Targeting: Screen</span>
     <span class="status-hint" id="checkpointBadge">Auto-Checkpoint Ready</span>
@@ -1305,6 +1331,8 @@
   <script src="synth-lab.js"></script>
   <script src="synth.js"></script>
   <script src="history.js"></script>
+  <script src="quick-effects.js"></script>
+  <script src="quick.js"></script>
   <script src="studio.js"></script>
   <script src="surfaces.js"></script>
 </body>

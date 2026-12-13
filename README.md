@@ -1,10 +1,10 @@
-# SCPH-ROT 3.0
+# SCPH-ROT 3.0.1
 
 Corrupt a running PlayStation game, dial in the effect and save the moment. SCPH-ROT connects a local studio to PCSX-Redux. You can bend polygons, swap textures, scramble palettes, change sound and edit the PS1's memory while you play.
 
 **[Download for Windows](https://github.com/dilbertmarlin/scph-rot/releases/latest/download/scph-rot-windows.zip)** · [Release notes](https://github.com/dilbertmarlin/scph-rot/releases/latest) · [Windows setup](#quick-start-on-windows) · [Linux setup](#linux-setup) · [Screenshot walkthrough](#screenshot-walkthrough)
 
-[Game corruption](#corrupting-games) · [Memory tools](#inspect-and-edit-memory) · [Workspaces](#workspaces) · [Capture](#capture) · [Recovery and shortcuts](#recovery-and-shortcuts) · [PS1 Video Synth](#ps1-video-synth)
+[Simple mode](#simple-mode) · [Game corruption](#corrupting-games) · [Memory tools](#inspect-and-edit-memory) · [Workspaces](#workspaces) · [Capture](#capture) · [Recovery and shortcuts](#recovery-and-shortcuts) · [PS1 Video Synth](#ps1-video-synth)
 
 [![SCPH-ROT running Tomb Raider with palette corruption, live effect pads, the A/B fader and macros](docs/screenshots/game-live.jpg)](docs/screenshots/game-live.jpg)
 
@@ -12,12 +12,12 @@ Corrupt a running PlayStation game, dial in the effect and save the moment. SCPH
 
 1. Install [Node.js 18 or newer](https://nodejs.org/). Extract the Windows ZIP to a writable folder. No npm packages are required.
 2. Double-click **`launch.bat`**. On first run it downloads PCSX-Redux into `emulator/` and opens [the studio](http://127.0.0.1:3333). Keep the terminal open. The browser, Node host and emulator run on the same computer.
-3. On the [start screen](docs/screenshots/studio.jpg), choose an input.
+3. On the [start screen](docs/screenshots/start.jpg), choose a session.
 
 | Start with | First thing to try |
 | --- | --- |
-| **Load Game / BIOS** | In the [disc library](docs/screenshots/game-launcher.jpg), set your BIOS and click **Choose Folder...** to scan for games. Click **Play** next to a disc. Follow the walkthrough below. |
-| **3D Test Scene** | Explore the included cabin without a disc. Click **Save Checkpoint**, then **Studio → Effects → VHS Texture Tear**. Press **U** to undo. |
+| **Load Game / BIOS** | In the [disc library](docs/screenshots/game-launcher.jpg), set your BIOS and click **Choose Folder...** to scan for games. Click **Play** next to a disc. Once you reach a 3D area, try **Twist**. |
+| **3D Test Scene** | Explore the included cabin without a disc. Click **Wave**, move **Strength**, then press **U** to undo. |
 | **Video Synth** | Pick a pattern, drag on the monitor and press **B** to corrupt it. See the [synth guide](#ps1-video-synth) for frequency routing and feedback. |
 
 Save your progress before launching another game, the cabin or the synth. They share one emulator session. Supply your own disc images and any retail BIOS you use.
@@ -32,6 +32,16 @@ Save your progress before launching another game, the cabin or the synth. They s
 
 </details>
 
+## Simple mode
+
+SCPH-ROT opens in **Simple** on first use. Try **3D Test Scene** for the quickest start. Once the cabin appears, choose a picture under **Quick effects**. Try **Wave** at 55%, then **Melt**. Each click replaces the previous quick effect. **Surprise me** (**B**) picks another one.
+
+[![Simple mode with Wave bending the cabin at 55% strength, six effect previews and Undo below](docs/screenshots/simple.jpg)](docs/screenshots/simple.jpg)
+
+- **Undo** steps back one change. **Clear** removes the quick effect. Both let you keep playing. If you added other effects in Advanced, those can still be running.
+- **Advanced** below the monitor opens Studio, Performance and Laboratory. Use it to stack effects, edit memory or save a scene. Return to **Simple** without restarting the PS1. Your browser remembers your choice.
+- In a game, try a 3D room. Menus, movies and flat backgrounds may barely change. **Save Checkpoint** gives you a place to return with **Reset to Clean**.
+
 ## Linux setup
 
 Linux support is experimental. The launcher and path handling have automated checks. A full desktop run still needs verification on Linux.
@@ -44,7 +54,7 @@ PCSX-Redux uses `$XDG_CONFIG_HOME/pcsx-redux` (normally `~/.config/pcsx-redux`).
 
 ## Screenshot walkthrough
 
-Follow one session from a clean checkpoint to a recorded performance. The screenshots show *Tomb Raider* at Croft Manor running in PCSX-Redux. You can follow along with another disc in a textured 3D room. The game-specific sliders and memory map will vary. Click any image for the full view.
+Choose **Advanced** below the monitor to follow one session from a clean checkpoint to a recorded performance. The screenshots show *Tomb Raider* at Croft Manor running in PCSX-Redux. You can follow along with another disc in a textured 3D room. The game-specific sliders and memory map will vary. Click any image for the full view.
 
 ### 1. Save a checkpoint and try your first effect
 
@@ -170,7 +180,7 @@ The VRAM preview interprets raw words as 15-bit color. Indexed textures often lo
 
 ## Workspaces
 
-Each workspace remembers the last tab you used while the studio stays open. The monitor, capture tools and recovery buttons stay in place when you switch.
+Select **Advanced** below the monitor to see all three workspaces. Each workspace remembers the last tab you used while the studio stays open. The monitor, capture tools and recovery buttons stay in place when you switch.
 
 | Workspace | Tools |
 | --- | --- |
@@ -227,14 +237,16 @@ Change these defaults in **Settings**. Keyboard Play keeps **Z** for the PS1 Squ
 | Key | Action | Key | Action |
 | --- | --- | --- | --- |
 | U | Undo | R | Reset to Clean |
-| B | Corrupt shapes or synth | F | Expand preview |
+| B | Surprise me in Simple, corrupt shapes or synth in Advanced | F | Expand preview |
 | P | Save PNG | L | Save replay |
 | V | Start or stop video | K | Stop All |
-| T | Start or finish a take | Y | Play or stop a take |
+| T | Start or finish a take in Advanced | Y | Play or stop a take in Advanced |
+
+In Simple, **T** and **Y** open the Timeline so you can see the controls before recording or playing a take.
 
 ## Practice without a disc
 
-Choose **3D Test Scene**. Drag the monitor to look around. Turn **Stack** off to test the cabin presets separately. **Mirror House Feedback** paints the live view on the house, **RAM Mountain Texture** uses game memory for the mountain and **Twist 3D Mesh** changes geometry. Click **Reset to Clean** to restore the cabin.
+Choose **3D Test Scene**. Drag the monitor to look around. Choose **Advanced → Studio → Effects** and turn **Stack** off to test the cabin presets separately. **Mirror House Feedback** paints the live view on the house, **RAM Mountain Texture** uses game memory for the mountain and **Twist 3D Mesh** changes geometry. Click **Reset to Clean** to restore the cabin.
 
 | Clean cabin used for preset previews | Corrupted cabin on the title screen |
 | :---: | :---: |
@@ -242,7 +254,13 @@ Choose **3D Test Scene**. Drag the monitor to look around. Turn **Stack** off to
 
 ## PS1 Video Synth
 
-Choose **Video Synth** on the title screen, then **Demo Beat** for a 128 BPM pulse. If another program is running, save your progress and choose **Load Game / BIOS → Video Synth**. Confirm to replace the current PS1 session. Choose **Originals** or **Fractals & video** to browse eleven patterns.
+Choose **Video Synth** on the title screen, then **Demo Beat** for a 128 BPM pulse. If another program is running, save your progress and choose **Load Game / BIOS → Video Synth**. Confirm to replace the current PS1 session. In **Simple**, select **Julia Bloom** under **Visual pattern**, then try **Afterglow**. Drag on the monitor to change the shape and color.
+
+[![Julia Bloom in Simple mode with Afterglow, pattern selector and audio controls](docs/screenshots/simple-synth.jpg)](docs/screenshots/simple-synth.jpg)
+
+The six synth effects adjust the same faders you see in **Advanced → Studio → Effects**. Choosing a tile replaces the manual fader mix. **Clear** zeros those faders and leaves audio routing in place. **Undo** brings the mix back.
+
+Choose **Advanced → Studio → Synth**, then **Originals** or **Fractals & video** to browse eleven patterns.
 
 [![Crystal Grove with the six synth patterns and live Demo Beat levels](docs/screenshots/synth.jpg)](docs/screenshots/synth.jpg)
 

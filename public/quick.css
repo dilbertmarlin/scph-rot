@@ -1,0 +1,127 @@
+/* The view switch stays in the same place in both layouts. */
+.view-choice { display: flex; margin-left: 5px; }
+.view-choice button { font-weight: bold; }
+.view-choice button[aria-pressed=true]:enabled {
+  color: white;
+  background: var(--blue-bar);
+  box-shadow: var(--inset);
+}
+.start-choices small { display: none; }
+@container standby ((min-height: 380px) and (min-width: 520px)) or ((min-height: 540px) and (max-aspect-ratio: 4/5)) {
+  body[data-workspace=quick] .start-choices small {
+    display: block;
+    margin-top: 4px;
+    font: normal clamp(12px, 1.25cqw, 17px)/1.3 var(--sans);
+    letter-spacing: normal;
+    color: #deebff;
+    text-transform: none;
+  }
+}
+@container standby (max-aspect-ratio: 4/5) {
+  body[data-workspace=quick] .start-block {
+    width: min(84%, 400px);
+    margin: auto auto 7cqh;
+  }
+  body[data-workspace=quick] .start-choices button {
+    font-size: clamp(14px, 4.5cqw, 21px);
+    min-height: 42px;
+  }
+  body[data-workspace=quick] .start-choices { gap: 6px; margin-top: 4cqh; }
+}
+body[data-workspace=quick][data-standby] .studio {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "monitor" "session";
+}
+body[data-workspace=quick][data-standby] :is(
+  #dockSplitter, .side-workspace, .effect-actions, .monitor-header, .monitor-playback,
+  #btnOpenSavestates:has(#savestateCountBadge.hidden), #checkpointBadge, #fpsBadge, #capOpen
+) { display: none; }
+body[data-workspace=quick] :is(
+  #viewSwitch, .mode-switch, .scene3d-bar, .target-bar, .advanced-drawer,
+  #activeTargetBadge, #vsQuick, #btnRestart, #capQuickReplay
+) { display: none; }
+body[data-workspace=quick] .monitor-status {
+  display: flex;
+  justify-content: flex-start;
+  padding-left: 5px;
+  font: bold 12px var(--sans);
+}
+#quickWorkspace {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#quickWorkspace > * + * { margin: 0; }
+#quickWorkspace > :not(#quickGrid) { flex: none; }
+.quick-heading, #quickPattern {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+#quickWorkspace h2 { font-size: 14px; }
+#quickClear { min-width: 66px; min-height: 26px; }
+#quickPattern img {
+  image-rendering: pixelated;
+  border: 1px solid var(--border-hi);
+}
+#quickPatternSlot { font-weight: bold; flex: 1; }
+#quickPatternSlot select { display: block; width: 100%; margin-top: 4px; min-height: 28px; }
+#quickGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1;
+  min-height: 235px;
+  max-height: 520px;
+}
+#quickGrid .quick-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 5px 6px 7px;
+  gap: 5px;
+  font: bold 13px/16px var(--sans);
+}
+#quickGrid .quick-tile[aria-pressed=true] {
+  background: var(--selected);
+  color: var(--amber);
+  box-shadow: var(--inset);
+  outline: 1px solid var(--amber);
+  outline-offset: -3px;
+}
+#quickGrid .quick-tile:focus-visible { outline: 2px solid white; outline-offset: 0; }
+.quick-tile img {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  object-fit: cover;
+  image-rendering: pixelated;
+  border: 1px solid var(--line);
+}
+.quick-hint { color: var(--teal); min-height: 1.3em; }
+.quick-level { display: grid; gap: 5px; }
+.quick-level .slider-head, .quick-level .slider-val { font-size: 13px; }
+#quickRandom { min-height: 34px; font-size: 13px; }
+#quickTip { line-height: 1.45; color: var(--muted); }
+#quickAudio :is(.fft-spec-wrap, .fft-tune-bar, .fft-bars, #btnAudioMic) { display: none; }
+#quickAudio .rack-mini-btn { min-height: 25px; }
+@media (max-height: 760px) {
+  #quickWorkspace { gap: 6px; padding: 8px; }
+}
+@media (max-width: 960px) {
+  body[data-workspace=quick][data-standby] .studio { min-height: calc(100dvh - 27px); }
+  body[data-workspace=quick][data-standby] #screenStage {
+    aspect-ratio: auto;
+    max-height: none;
+    min-height: 310px;
+  }
+  #quickGrid { flex: none; height: clamp(255px, 70vw, 370px); }
+}
+@media (max-width: 520px) {
+  .view-choice { margin-left: auto; }
+  .session-actions .utilities { width: 100%; }
+  #quickGrid .quick-tile { font-size: 12px; }
+}

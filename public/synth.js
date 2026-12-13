@@ -50,7 +50,8 @@ window.VideoSynth = (() => {
     $('studioWorkspace').hidden = !studio || effects;
     $('synthFxWorkspace').hidden = !effects;
     SynthEffects.show(effects);
-    if (effects) $('vsFxAudio').append(audio);
+    if (active() && document.body.dataset?.workspace==='quick') $('quickAudio').append(audio);
+    else if (effects) $('vsFxAudio').append(audio);
     else if (!$('synthWorkspace').hidden) $('vsAudio').append(audio);
     else if (audio.parentNode !== audioHome) audioHome.insertBefore(audio, audioNext);
     upgradeNotice();
@@ -105,6 +106,7 @@ window.VideoSynth = (() => {
       b.setAttribute('aria-pressed', allowed && i + 1 === selected);
     });
     readouts();
+    window.QuickStudio?.sync();
   }
 
   function values() {
@@ -265,6 +267,7 @@ window.VideoSynth = (() => {
       if (oldPattern) { selected = 1; patch(defaults[0]); }
       const desired = values();
       if (mode !== selected || fields.some((key, i) => synth[key] !== desired[i])) return switchMode(selected);
+      notify(name() + ' running on PS1.');
     }
     if (!changed && ready && performance.now() - editedAt < 250) return;
     const current = values();
@@ -296,7 +299,7 @@ window.VideoSynth = (() => {
       if (active()) transmit();
     });
     $('startSynth').onclick = () => {
-      Studio.show('studio', 'synth');
+      if(document.body.dataset?.workspace!=='quick') Studio.show('studio', 'synth');
       start();
     };
     $('btnLaunchSynth').onclick = () => {

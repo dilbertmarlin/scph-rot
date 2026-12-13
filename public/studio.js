@@ -39,7 +39,7 @@ window.Studio = (() => {
   }
   const click=(id,fn)=>$(id).addEventListener('click',run(fn));
   const rangeIds=[...document.querySelectorAll('.studio input[type=range][id]')].map(n=>n.id)
-    .filter(id=>!['audioSeek','bandWidth','bandThresh','bandFreq','hwSpuSpeed','hwCdScratch','rectX','rectY','rectW','rectH'].includes(id));
+    .filter(id=>!['quickStrength','audioSeek','bandWidth','bandThresh','bandFreq','hwSpuSpeed','hwCdScratch','rectX','rectY','rectW','rectH'].includes(id));
   const synthIds=rangeIds.filter(id=>$(id).closest('#vsSliders,#vsFxSliders,#tab-circuit,#extAudioBox'));
   const gameIds=rangeIds.filter(id=>!$(id).closest('#vsSliders,#vsFxSliders'));
   const flags=['chkAutoOrbit','chkTr1LightPulse','chkDoaNeonLights','chkDoaArenaWave','chkGermsAcidFog','chkGermsGiantProps'];
@@ -82,20 +82,27 @@ window.Studio = (() => {
   }
   // The three workspaces own different tools. Visiting another workspace
   // preserves the current Studio page and the controls inside it.
-  function show(work,tab) {
+  let lastAdvanced='studio';
+  function show(work,tab,initial=false) {
     if(work !== 'studio' || (tab && tab !== 'evolve')) window.GlitchHistory?.cancel();
     if(workspace!==work) {
       if(workspace==='performance') PerformanceDeck.leave();
       if(workspace==='lab') LabStudio.close();
     }
+    const simple=work==='quick';
+    if(simple && app.viewMode==='vram') $('viewScreen').click();
+    if(!simple) lastAdvanced=work;
     workspace=work;
     document.body.dataset.workspace=work;
+    $('chooseSimple').setAttribute('aria-pressed',simple);
+    $('chooseAdvanced').setAttribute('aria-pressed',!simple);
     const studio=work==='studio';
     if(studio && tab) studioTab=tab;
     $('studioTools').hidden=!studio;
     const name=studio && studioTab!=='main'?studioTab:work;
     for(const n of document.querySelectorAll('.side-workspace > section')) n.hidden=n.id!==name+'Workspace';
     VideoSynth.show();
+    window.QuickStudio?.sync();
     for(const b of document.querySelectorAll('button[data-workspace]')) b.setAttribute('aria-pressed',b.dataset.workspace===work);
     for(const b of $('studioTools').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===studioTab);
     if(document.querySelector('.studio').classList.contains('theater')) $('btnToggleTheater').click();
@@ -106,7 +113,8 @@ window.Studio = (() => {
     if(name==='lab') LabStudio.open();
     if(name==='scenes'||name==='timeline') loadList(name==='scenes'?'scenes':'tracks').catch(report);
     if(name==='timeline') Automation.draw();
-    if(innerWidth<=900 && document.activeElement!==$('startSynth')) document.querySelector('.side-workspace').scrollIntoView({block:'nearest'});
+    if(!initial && innerWidth<=900 && document.activeElement!==$('startSynth') &&
+       (!simple || app.connected)) document.querySelector('.side-workspace').scrollIntoView({block:'nearest'});
   }
   function decoratePreset(btn,p) {
     const wrap=el('div','preset-tile');
@@ -154,6 +162,7 @@ window.Studio = (() => {
       $(id).title=names[action]+' ('+keys[action]+')';
     }
     $('vsCorrupt').querySelector('.kbd').textContent=keys.warp;
+    $('quickRandom').querySelector('.kbd').textContent=keys.warp;
   }
   function shortcut(e) {
     if(e.shiftKey || e.isComposing || e.key.length!==1) return false;
@@ -162,7 +171,12 @@ window.Studio = (() => {
     e.preventDefault();
     if(e.repeat) return true;
     const buttons={undo:'btnUndoGlitch',reset:'btnResetClean',warp:'btnWarpShapes',expand:'btnToggleTheater',record:'trackRecord',play:'trackPlay',stop:'btnStopAll'};
-    if(action==='warp' && VideoSynth.active()) $('vsCorrupt').click();
+    if(workspace==='quick' && action==='warp') $('quickRandom').click();
+    else if(workspace==='quick' && (action==='record'||action==='play')) {
+      show('studio','timeline');
+      notify('Use the Timeline controls to record or play a take.');
+    }
+    else if(action==='warp' && VideoSynth.active()) $('vsCorrupt').click();
     else if(buttons[action]) $(buttons[action]).click();
     else run(()=>CaptureStudio[{png:'savePng',replay:'saveReplay',video:'toggleRecording'}[action]]())();
     return true;
@@ -197,6 +211,8 @@ window.Studio = (() => {
       session=next;gestures.clear();++epoch;++sessionGeneration;
       Automation.stop();PerformanceDeck.clear();clearEvolution();
       lastRack=null; lastLive=null;
+      // Never let the previous session's module IDs reach the live sliders.
+      app.circuitModules=[];
       if(data.connected && !data.recovering) fetchRack().then(()=>PerformanceDeck.render()).catch(report);
       else PerformanceDeck.render();
     }
@@ -209,6 +225,7 @@ window.Studio = (() => {
     if (!rack) return;
     lastRack=clone(rack);
     app.circuitModules=rack.modules||[];
+    window.QuickStudio?.sync();
     app.circuitTr1Modes=rack.tr1Modes||[];
     app.circuitDoaModes=rack.doaModes||[];
     app.circuitGermsModes=rack.germsModes||[];
@@ -361,6 +378,11 @@ window.Studio = (() => {
     }
   }
   function trackInput(e) {
+    if(lastRack && e.target.id==='quickStrength' && !VideoSynth.active()) {
+      const m=QuickEffects.current(lastRack.modules);
+      if(m) m.strength=+e.target.value;
+      return;
+    }
     if(!lastRack || !e.target.matches('#circuitRackList input[type=range]')) return;
     const d=e.target.dataset;
     const m=lastRack.modules.find(m=>m.id===Number(d.rackId)) ||
@@ -840,6 +862,17 @@ window.Studio = (() => {
       beforeSlider=null;
     });
     window.CaptureStudio.init();window.LabStudio.init();window.PerformanceDeck.init();
+    QuickStudio.init();
+    $('chooseSimple').onclick=()=>{
+      if(workspace==='quick') return;
+      show('quick');
+      store('advanced',false);
+    };
+    $('chooseAdvanced').onclick=()=>{
+      if(workspace==='quick') show(lastAdvanced);
+      store('advanced',true);
+    };
+    show(read('advanced',false)?'studio':'quick',undefined,true);
     init();
   }
   return {start,decoratePreset,shortcut,shortcutKey:action=>keys[action],pinList,onStatus,onAction,reflectRack,fetchRack,snap,snapshot,ranges,apply,show,restoreGesture,stopAutomation};

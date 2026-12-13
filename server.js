@@ -22,6 +22,7 @@ const { canonicalSerial, readBootSerial, discHash, compatibleDisc } = require('.
 const { PROFILES, resolveProfile, buildDynamicVramTargets } = require('./profiles');
 const { readJsonStore, writeJsonStore, createRackController, countRack } = require('./rack');
 const { createSynthBridge } = require('./synth-bridge');
+const QuickEffects = require('./public/quick-effects');
 const buildAtStartup = require('./studio-build').studioBuild();
 
 const PORT = Number(process.env.PORT || 3333);
@@ -2730,7 +2731,7 @@ const analyze = require('./analyze')({
 
 // Serialize rack operations so quick taps and automation cannot interleave a
 // capture, replacement and undo. Keep status, video and unrelated reads live.
-const rackRoutes = /^\/api\/(?:history|rack(?:\/controls)?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|lab\/vram|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|rebirth|warp\/jump|savestates\/load|emulator\/launch(?:-3d|-synth)?)$/;
+const rackRoutes = /^\/api\/(?:history|rack(?:\/(?:controls|quick))?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|lab\/vram|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|rebirth|warp\/jump|savestates\/load|emulator\/launch(?:-3d|-synth)?)$/;
 const trackEdits = /^\/api\/(?:circuit\/(?:(?:gpu|wave|spu|vram|cable)\/add|hw|mod\/(?:update|remove)|clear)|(?:tr1|doa|germs)\/loop|vram\/(?:glitch|ram-feed))$/;
 
 function beforeFaderGesture(before, body) {
@@ -2761,6 +2762,26 @@ async function handleRackRequest(req, res, pathname, query) {
   if (req.method === 'POST' && ((body.sessionId !== undefined && body.sessionId !== engine.sessionId)
       || (body.gameKey !== undefined && body.gameKey !== getCurrentGameIdentity().gameKey))) {
     return sendJson(res, { ok:false, error:'The PS1 session changed.' }, 409);
+  }
+  if (pathname === '/api/rack/quick') {
+    const { sessionId, gameKey, fx, strength } = body;
+    const valid = () => sessionId === engine.sessionId && gameKey === getCurrentGameIdentity().gameKey &&
+      !engine.recovering && engine.activeProfile.id !== 'synth' &&
+      !engine.synth && !engine.legacySynth && !engine.scene3d.legacySynth;
+    if (!valid()) return sendJson(res, {ok:false, error:'Start a game or the 3D Test Scene to use these effects.'}, 409);
+    if (fx !== '' && !QuickEffects.games.some(effect => effect.fx === fx)) {
+      return sendJson(res, {ok:false, error:'Choose a quick effect.'}, 400);
+    }
+    if ((fx || strength !== undefined) && (!Number.isInteger(strength) || strength < 1 || strength > 100)) {
+      return sendJson(res, {ok:false, error:'Choose a strength from 1 to 100.'}, 400);
+    }
+    const before = await rackController.capture();
+    const modules = QuickEffects.change(before.rack.modules, fx, strength);
+    if (modules === before.rack.modules) return sendJson(res, {ok:true, ...before});
+    if (fx) await ensureCheckpoint();
+    if (!valid()) return sendJson(res, {ok:false, error:'The PS1 session changed.'}, 409);
+    const rack = { ...before.rack, modules };
+    return sendJson(res, await rackController.apply({rack}, before, true));
   }
   if (pathname === '/api/rack') {
     if (req.method === 'GET') return sendJson(res, { ok: true, ...await rackController.capture() });
@@ -2869,6 +2890,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
         synth: connected && lua ? engine.synth : null,
         sessionId: engine.sessionId,
         studioBuild: buildAtStartup,
+        studioVersion: require('./package.json').version,
         scene3d: connected && lua ? engine.scene3d : { active: false },
         discSerial: engine.discSerial,
         gameIdentity: getCurrentGameIdentity(),

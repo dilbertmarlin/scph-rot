@@ -61,7 +61,17 @@ const SynthRouting = (() => {
   ].map(([name, values], i) => ({
     name, values, desc: effects[i][2], id: 'synth-fx-' + (i+1), image: 'synth-fx-' + (i+1) + '.png',
   }));
-  return {sources, controls, effects, targets, slots, encode, decode, normalize, damage, motion, presets};
+  // A single Strength control scales the largest fader. Both views can
+  // recognize the same preset, even after a scene recall or a level change.
+  function quickMix(preset, level) {
+    const peak = Math.max(...preset.values);
+    return preset.values.map(value => Math.round(value * level / peak));
+  }
+  function matchMix(values) {
+    const level = Math.max(...values);
+    return level ? presets.findIndex(p => quickMix(p,level).every((v,i) => v === values[i])) : -1;
+  }
+  return {sources, controls, effects, targets, slots, encode, decode, normalize, damage, motion, presets, quickMix, matchMix};
 })();
 
 if (typeof module !== 'undefined') module.exports = SynthRouting;

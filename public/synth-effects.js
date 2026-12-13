@@ -38,6 +38,12 @@ const SynthEffects = (() => {
     send();
     notify(p.name + ' · ' + p.desc);
   }
+  function quick(values, record = true) {
+    if (!VideoSynth.active() || VideoSynth.limited()) return;
+    if (record) beforeEdit();
+    mix(values);
+    send();
+  }
   function isDamageRoute(word) {
     const target = decode(word)?.target;
     return target >= 6 && target <= 11;
@@ -45,8 +51,9 @@ const SynthEffects = (() => {
   function lights() {
     const vals = faders.map(n => +n.value);
     const buttons = $('vsPresets').querySelectorAll('.preset-tile > button:first-child');
-    presets.forEach((p, i) => {
-      buttons[i].setAttribute('aria-pressed', p.values.every((v, j) => v === vals[j]));
+    const selected = SynthRouting.matchMix(vals);
+    buttons.forEach((button, i) => {
+      button.setAttribute('aria-pressed', i === selected);
     });
     $('vsClean').disabled = !vals.some(Boolean) && !routes.some(w => isDamageRoute(w));
     $('vsResetFx').disabled = !vals.some(Boolean);
@@ -177,5 +184,5 @@ const SynthEffects = (() => {
     rack.ontoggle = syncCircuitVisibility;
     drawRoutes();
   }
-  return {init, show, preview, preset, lights, setRoutes, meters, faders, routes: () => routes.slice()};
+  return {init, show, preview, preset, quick, lights, setRoutes, meters, faders, routes: () => routes.slice()};
 })();

@@ -1836,10 +1836,11 @@ function syncCircuitVisibility() {
 let circuitRequest = 0, circuitBusy = false;
 async function refreshCircuitStatus() {
   const request = ++circuitRequest;
+  const session = app.sessionId;
   circuitBusy = true;
   try {
     const r = await api('/api/circuit/status');
-    if (request !== circuitRequest || !app.connected) return;
+    if (request !== circuitRequest || !app.connected || session !== app.sessionId) return;
     app.circuitModules = r.modules || [];
     app.circuitTr1Modes = r.tr1Modes || [];
     app.circuitDoaModes = r.doaModes || [];
@@ -2712,6 +2713,7 @@ async function launchFromLibrary(path, config, title) {
   if (VideoSynth.active() && !confirm('Close Video Synth and start ' + title + '? Unsaved changes will be lost.')) return;
   try {
     Studio.stopAutomation();
+    notify('Starting ' + title + '…');
     await api(path, config);
     $('launcherDrawer').close();
     if (!$('synthWorkspace').hidden) Studio.show('studio', 'main');
@@ -2822,6 +2824,12 @@ function updatePlayback({ connected, canRebirth: canRewind, flow }) {
 
 function updateSceneLabel() {
   if (!app.connected) return;
+  if (document.body.dataset?.workspace === 'quick') {
+    const title = VideoSynth.active() ? 'Video Synth · ' + VideoSynth.name()
+      : app.scene3dActive ? '3D Test Scene' : app.currentGame?.gameTitle || 'PS1 game';
+    $('connLabel').textContent = title + (app.paused ? ' (Paused)' : '');
+    return;
+  }
   $('connLabel').textContent = VideoSynth.active()
     ? 'Video Synth · ' + VideoSynth.name() + (app.paused ? ' (Paused)' : '')
     : app.paused ? 'PS1 Connected (Paused)' : app.scene3dActive
@@ -2899,6 +2907,8 @@ async function pollStatus() {
     window.SynthLab?.onStatus(data);
     window.LabStudio?.onStatus?.(data);
     window.Studio?.onStatus(data);
+    window.QuickStudio?.onStatus(data);
+    if (data.studioVersion && !$('aboutVersion').textContent) $('aboutVersion').textContent = ', version ' + data.studioVersion;
 
     const ssBadge = $('savestateCountBadge');
     const ssCnt = Number(data.savestateCount || 0);
@@ -2957,7 +2967,7 @@ async function pollStatus() {
       $('screenStage').classList.toggle('interactive', app.scene3dActive);
 
       if (app.scene3dActive && !was3D && !VideoSynth.starting()) {
-        notify('3D PS1 Scene live at 60 FPS! Drag on the screen or use WASD to move, or target House/Trees/Mountain!');
+        notify('3D Test Scene ready. Drag to look around or use WASD to move.');
       }
 
       // Only pull camera back from PS1 if Gentle Pan is active (never fight manual camera!)
@@ -3010,6 +3020,7 @@ async function pollStatus() {
     window.SynthLab?.onStatus({connected:false});
     window.LabStudio?.onStatus({ connected: false });
     window.Studio?.onStatus({ connected: false, autoRescue: $('chkAutoRescue').checked });
+    window.QuickStudio?.onStatus({connected:false});
     updatePlayback({ connected: false });
     $('connDot').className = 'status-dot';
     $('connLabel').textContent = 'Controller Server Offline';
