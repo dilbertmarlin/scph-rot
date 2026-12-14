@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
-const { findEmulator, emulatorLocation, pcsxStatesRoot, linuxPicker } = require('../platform');
+const { findEmulator, emulatorLocation, pcsxStatesRoot, linuxPicker, macPicker } = require('../platform');
 const { focusLinuxWindow } = require('../emulator-process');
 const { browserCommand } = require('../scripts/launch');
 
@@ -20,6 +20,7 @@ test('Linux launcher is LF-only and browser opens without shell expansion', () =
   assert.doesNotMatch(launcher,/\r/);
   const url = 'http://127.0.0.1:3333';
   assert.deepEqual(browserCommand(url,'linux'),['xdg-open',[url]]);
+  assert.deepEqual(browserCommand(url,'darwin'),['open',[url]]);
   assert.deepEqual(browserCommand(url,'win32'),['cmd.exe',['/d','/c','start',url]]);
 });
 
@@ -36,6 +37,77 @@ test('Linux searches executable override, local binary, AppImage, then absolute 
   assert.equal(findEmulator(root,{...options,env,canRun:exists(all)}),custom);
   assert.throws(() => findEmulator(root,{...options,env,canRun:exists([bin])}),/PCSX_REDUX/);
   assert.throws(() => findEmulator(root,{...options,canRun:exists(['pcsx-redux'])}),/execute permission/);
+});
+
+test('macOS searches app bundles before bare executables and honors an explicit override', () => {
+  const home = '/Users/PS1 DJ';
+  const mac = {...options,platform:'darwin',home};
+  const bundle = '/PCSX-Redux.app/Contents/MacOS/PCSX-Redux';
+  const candidates = [root+'/emulator'+bundle,home+'/Applications'+bundle,'/Applications'+bundle,
+    root+'/emulator/pcsx-redux','/usr/local/bin/pcsx-redux'];
+  for (const [i,file] of candidates.entries()) {
+    assert.equal(findEmulator(root,{...mac,canRun:exists(candidates.slice(i))}),file);
+  }
+  const custom = '/Volumes/My Apps'+bundle;
+  const env = {PCSX_REDUX:custom};
+  assert.equal(findEmulator(root,{...mac,env,canRun:exists([...candidates,custom])}),custom);
+  assert.throws(() => findEmulator(root,{...mac,env,canRun:exists(candidates)}),/PCSX_REDUX/);
+  assert.throws(() => findEmulator(root,{...mac,canRun:exists([])}),/PCSX-Redux\.app/);
+  assert.throws(() => findEmulator(root,{...mac,canRun:exists(['pcsx-redux',root+'/emulator/pcsx-redux.AppImage'])}),/PCSX-Redux\.app/);
+});
+
+test('macOS uses the same portable directory for launch and state lookup', () => {
+  const home = '/Users/PS1 DJ';
+  const mac = {platform:'darwin',home,env:{},canRun:()=>true};
+  const exe = root+'/emulator/PCSX-Redux.app/Contents/MacOS/PCSX-Redux';
+  const cwd = home+'/Library/Application Support/pcsx-redux';
+  const disk = {mkdirSync() {},accessSync() {}};
+  assert.equal(pcsxStatesRoot(mac),cwd);
+  assert.deepEqual(emulatorLocation(root,{...mac,disk}),{exe,cwd,args:['-portable',cwd]});
+  const override = '/Volumes/DJ "東京"/Redux States';
+  mac.env.PCSX_REDUX_STATES = override;
+  assert.equal(pcsxStatesRoot(mac),override);
+  assert.deepEqual(emulatorLocation(root,{...mac,disk}),{exe,cwd:override,args:['-portable',override]});
+});
+
+test('macOS uses one static picker script and passes paths as individual arguments', async () => {
+  const home = '/Users/DJ';
+  const folder = home+`/東京 "Games" & DJ's $(example)`;
+  const bios = folder+'/BIOS 日本語.bin';
+  const calls = [];
+  const disk = {statSync:dir => ({isDirectory:() => dir === folder})};
+  const invoke = async (tool,args,opts) => {
+    calls.push([tool,args,opts]);
+    return {stdout:args[2] === 'folder' ? folder+'/\n' : bios+'\n'};
+  };
+  const mac = {home,disk,invoke};
+  assert.equal(await macPicker('folder',folder,mac),folder+'/');
+  assert.equal(await macPicker('bios',bios,mac),bios);
+  const script = calls[0][1][1];
+  assert.ok(!script.includes(home));
+  assert.match(script,/choose folder/);
+  assert.match(script,/choose file/);
+  assert.match(script,/on error number -128\s+return ""/);
+  assert.deepEqual(calls,[
+    ['/usr/bin/osascript',['-e',script,'folder',folder],{encoding:'utf8'}],
+    ['/usr/bin/osascript',['-e',script,'bios',home],{encoding:'utf8'}],
+  ]);
+});
+
+test('macOS falls back from stale folders and distinguishes cancel from picker failure', async () => {
+  const home = '/Users/DJ';
+  const disk = {statSync() { throw new Error('unmounted'); }};
+  const starts = [];
+  const invoke = async (tool,args) => {
+    starts.push(args[3]);
+    return {stdout:'\n'};
+  };
+  assert.equal(await macPicker('folder','/Volumes/Old Disk',{home,disk,invoke}),'');
+  assert.equal(await macPicker('bios','',{home,disk,invoke}),'');
+  assert.deepEqual(starts,[home,home]);
+  const failure = () => { throw Object.assign(new Error('failed'),{code:1}); };
+  await assert.rejects(macPicker('bios','',{home,disk,invoke:failure}),/BIOS field/);
+  await assert.rejects(macPicker('folder','',{home,disk,invoke:failure}),/games folder field/);
 });
 
 test('Redux and the host use the same writable Linux state directory for XDG and explicit overrides', () => {
