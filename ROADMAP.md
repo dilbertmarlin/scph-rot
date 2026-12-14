@@ -12,6 +12,6 @@ Hands-on reports help cover what the automated tests can’t see. On Linux and A
 
 ## Expand game profile coverage
 
-The studio can detect textures in many games, but named controls depend on a game’s memory layout. To propose a profile or verify another disc revision, share the title, region, disc serial and a repeatable scene where a specific surface or mesh would be useful to isolate. Describe what **Auto-Find** picks today. Keep the disc and save files private.
+Check the [games we've mapped](docs/Game-profiles.md) and help verify another disc edition, or [use an LLM to investigate a new game](docs/Adding-a-game-with-an-LLM.md). Start with one object you can isolate in a repeatable scene. Submit the profile in a pull request. If you need a collaborator, [share your assistant's research report](https://github.com/dilbertmarlin/scph-rot/issues/new?template=game_profile.md).
 
 See [Contributing](CONTRIBUTING.md) for issue forms and local test instructions.

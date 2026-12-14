@@ -2,6 +2,16 @@
 
 You can help by reproducing a bug, correcting a guide, testing a platform or sending a focused code change. Start with the [roadmap](ROADMAP.md) and [open issues](https://github.com/dilbertmarlin/scph-rot/issues) to see where someone is already working.
 
+## Reverse engineer a game with an LLM
+
+Choose one object in a game you know. Check the [game profiles](docs/Game-profiles.md). Our [LLM guide](docs/Adding-a-game-with-an-LLM.md) includes starter prompts and traces a Tomb Raider preset from the studio to the emulator.
+
+You can contribute a repeatable observation, test a different disc revision or implement a control. Share what you saw in PCSX-Redux separately from what the model suggested. Keep raw game data out of AI chats and submissions.
+
+For a new profile, add the tested serial and controls to `profiles.js`, cover matching and unrelated discs in `test/disc-identity.test.js`, and document the evidence and limitations in [Game profiles and research](docs/Game-profiles.md).
+
+**Send working code directly as a pull request.** Ask your assistant to complete the [game profile report](.github/ISSUE_TEMPLATE/game_profile.md) from your observations, code changes and test results. Review its draft and use it as the pull request description. If you only have partial findings and want another contributor's help, use the same draft in a [research issue](https://github.com/dilbertmarlin/scph-rot/issues/new?template=game_profile.md) instead.
+
 ## Report a problem or suggest a change
 
 - [Report a bug](https://github.com/dilbertmarlin/scph-rot/issues/new?template=bug_report.yml) with the shortest steps that trigger it. If a game fails, try **3D Test Scene** too. That helps separate game-specific problems from launcher or emulator problems.
@@ -38,4 +48,4 @@ Open `Guide.html` in a browser with the studio stopped. Follow the changed links
 
 ## Open a pull request
 
-Keep one change per pull request. Link the related issue and explain what changes for the user. Include a regression test for a fix when practical. Report which tests passed, which platforms you tried and what remains unverified. For a visual change, a cropped before-and-after example from the cabin or synth helps reviewers compare the results.
+Keep one change per pull request. Link a related issue if one exists and explain what changes for the user. Include a regression test for a fix when practical. Report which tests passed, which platforms you tried and what remains unverified. For a visual change, a cropped before-and-after example from the cabin or synth helps reviewers compare the results.

@@ -1,5 +1,11 @@
 # Publishing SCPH-ROT
 
+## Game profile contributions
+
+When helping a contributor research or add a PS1 game profile, prepare the submission for them. Read `.github/ISSUE_TEMPLATE/game_profile.md` and fill in its Markdown body from the actual diff, test output and observations the contributor supplied. Follow the instructions in the template. Return a suggested title and a complete pull request description for working code, or an issue draft for partial findings. A separate issue is optional. Leave unknowns explicit and let the contributor review the draft before posting anything. See `docs/Adding-a-game-with-an-LLM.md` for the research workflow.
+
+## Release process
+
 For every update to `main`, review the README, Wiki and offline guide together. Keep the latest GitHub release in sync with program updates. Ask for approval for the main push, Wiki push, tag and release together. Wait for approval before publishing. A prior release's approval covers only that release.
 
 Use small version increments. Default to the next patch for refinements and fixes, and group new capabilities into minor releases. Keep the current major version unless the user explicitly requests a major release.

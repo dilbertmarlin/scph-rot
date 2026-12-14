@@ -17,6 +17,11 @@
 <li><a href="#First-session">Your first session</a></li>
 <li><a href="#Walkthrough">Illustrated walkthrough</a></li>
 </ul>
+<h2 id="contents-game-profiles">Game profiles</h2>
+<ul>
+<li><a href="#Game-profiles">Game profiles and research</a></li>
+<li><a href="#Adding-a-game-with-an-LLM">Add a game with an LLM</a></li>
+</ul>
 <h2 id="contents-create-a-look">Create a look</h2>
 <ul>
 <li><a href="#Game-corruption">Corrupting games</a></li>
@@ -40,7 +45,7 @@
 
 </nav>
 <main>
-<section id="Home" data-source-sha256="122c0a9f1d62eb452fb64eb5e8a263e34596c6a14588378298f7f3f9e4145830">
+<section id="Home" data-source-sha256="69765e67f81940340ade9a69f27dd4e59c4292eecbc5d588901c072c4f670c6b">
 <h1 id="Home-scph-rot-illustrated-guide">SCPH-ROT illustrated guide</h1>
 <p>New to the studio? Choose <strong>3D Test Scene</strong>, point the camera at the cabin and try <strong>Wave</strong>. Press <strong>U</strong> to undo it. You can explore most of the studio before loading a disc.</p>
 <h2 id="Home-start-here">Start here</h2>
@@ -49,6 +54,12 @@
 <li><a href="#First-session">Your first session</a> — Try six quick effects in the cabin and switch between Simple and Advanced.</li>
 <li><a href="#Walkthrough">Illustrated walkthrough</a> — Turn a clean checkpoint into a recorded performance, one step at a time.</li>
 </ul>
+<h2 id="Home-game-profiles">Game profiles</h2>
+<ul>
+<li><a href="#Game-profiles">Game profiles and research</a> — See what we've mapped in Tomb Raider, Dead or Alive and Germs, and which editions need testing.</li>
+<li><a href="#Adding-a-game-with-an-LLM">Add a game with an LLM</a> — Use the starter prompts to reverse engineer one effect in a game you know.</li>
+</ul>
+<p><strong>Have a working profile?</strong> <a href="https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md">Send a pull request</a>. Your coding assistant can write up the findings and tests for you.</p>
 <h2 id="Home-create-a-look">Create a look</h2>
 <ul>
 <li><a href="#Game-corruption">Corrupting games</a> — Pick a wall, change its texture or make the room move to a beat.</li>
@@ -253,7 +264,173 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-corruption" data-source-sha256="09ac86bd5d8668f90bbe9f69742f5b6133b7848e63cea190527008b607915bd6">
+<section id="Game-profiles" data-source-sha256="4fd0dd0235cf7e19076a4f8db4bca49ec60f0d96f9766e3bf3b68b70e59c030e">
+<h1 id="Game-profiles-game-profiles-and-research">Game profiles and research</h1>
+<p>SCPH-ROT has dedicated controls for <strong>Tomb Raider</strong>, <strong>Dead or Alive</strong> and <strong>Germs: Nerawareta Machi</strong>. A game profile tells the studio where a game keeps things like walls, character models and textures. That lets you bend the room while leaving the character alone, or change one fighter without changing the other.</p>
+<p><strong>Want to add your favorite PS1 game?</strong> <a href="#Adding-a-game-with-an-LLM">Build a game profile with an LLM</a>. Start with one effect you can reproduce, test it in PCSX-Redux and have your assistant draft the pull request description.</p>
+<h2 id="Game-profiles-which-discs-have-we-mapped">Which discs have we mapped?</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Game</th>
+<th>Disc serial used for research</th>
+<th>Other serials that select this profile</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tomb Raider</td>
+<td><code>SLUS_001.52</code></td>
+<td><code>SLES_000.24</code>, <code>SLPS_006.17</code></td>
+</tr>
+<tr>
+<td>Dead or Alive</td>
+<td><code>SLUS_006.06</code></td>
+<td><code>SLPS_012.89</code>, <code>SLES_012.59</code></td>
+</tr>
+<tr>
+<td>Germs: Nerawareta Machi</td>
+<td><code>SLPS_021.07</code></td>
+<td>None listed</td>
+</tr>
+</tbody>
+</table></div>
+<p>The research column identifies the builds described in the emulator bridge. The other serials come from the studio's profile list. <strong>Those additional editions still need gameplay checks.</strong> Memory locations can change between regions and even between revisions with the same serial.</p>
+<p>With the game running, choose <strong>Advanced → Studio → Effects</strong>. The badge beside <strong>Instant Effects</strong> shows the active profile. To find your disc serial, open <strong>Laboratory</strong>, expand <strong>Hardware</strong> and look at <strong>Profile</strong>. If you see a name instead of a code like <code>SLUS_001.52</code>, the studio may be using a fallback name. Renaming a game file won't activate a profile.</p>
+<h2 id="Game-profiles-what-each-profile-can-change">What each profile can change</h2>
+<p>Save a checkpoint in a playable scene before trying the controls below the monitor. Start with one control at a time. Use <strong>Reset to Clean</strong> if a change persists after resetting the sliders.</p>
+<h3 id="Game-profiles-tomb-raider">Tomb Raider</h3>
+<p>The studio follows the game's room and mesh tables to separate walls, lighting, Lara, enemies and props. In video memory, the world textures and character textures have their own selections. <strong>Chapter Warp</strong> offers 16 destinations, including Lara's Home.</p>
+<p><strong>Try it at Croft Manor.</strong> Stand by a doorway, raise <strong>Cave Wall Melt</strong> and watch the frame. Choose <strong>Reset TR1</strong>, then raise <strong>Lara Body Warp</strong>. Compare which parts of the picture move. The <a href="#Walkthrough">illustrated walkthrough</a> shows how to turn the same room into a performance.</p>
+<h3 id="Game-profiles-dead-or-alive">Dead or Alive</h3>
+<p>The studio looks up the two fighters' model data separately and follows the joint data for the skeleton. You can also select each fighter's textures, the arena sky and floor, or the hit sparks. There are no built-in chapter warps for this profile.</p>
+<p><strong>Try it during a fight.</strong> Raise <strong>Fighter 1 Warp</strong> with <strong>Fighter 2 Warp</strong> at zero. Use <strong>Reset DOA</strong>, then try <strong>Arena Wave</strong>. If you're checking a different disc edition, report whether the first change affected just one fighter and whether that held in the next round.</p>
+<h3 id="Game-profiles-germs-nerawareta-machi">Germs: Nerawareta Machi</h3>
+<p>The studio scans for loaded PlayStation 3D models (TMDs) and groups them into town geometry, props and sky. Texture targets include buildings, streets, signs, mutants and the clock and map. <strong>Chapter Warp</strong> offers 12 destinations.</p>
+<p><strong>Try it outdoors.</strong> Find a street with a clear skyline. Change <strong>Camera FOV</strong>, choose <strong>Reset Germs</strong>, then try <strong>TPage / VRAM Bleed</strong>. Compare the shift in perspective with the change in textures. Repeat after entering a building to check which targets remain useful.</p>
+<h2 id="Game-profiles-what-about-other-games">What about other games?</h2>
+<p><strong>GPU Auto-Detect</strong> is the starting point for discs without a dedicated profile. Enter a textured scene, click <strong>Auto-Find</strong> and try <a href="#Game-corruption-pick-a-surface-on-screen">picking a surface</a>. You can also <a href="#Memory-find-a-target">save a target in Laboratory</a> for your own sessions. Local targets stay on your computer until you choose to share your research.</p>
+<p>For help with warps, matching bookmarks or resetting a specific game, see <a href="#Game-corruption-game-profiles-and-3d-controls">Game profiles and 3D controls</a>.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Adding-a-game-with-an-LLM" data-source-sha256="8fee971b28318729d331fb47c996f1fe4a3372091ef96a6e97675a1a67fbb29c">
+<h1 id="Adding-a-game-with-an-LLM-add-a-ps1-game-with-an-llm">Add a PS1 game with an LLM</h1>
+<p><strong>Pick a game you know well and one thing you'd love to control.</strong> Maybe you want to bend the grandstands in a racing game while the car stays intact. An AI coding assistant can help you reverse engineer how the game draws that scene and turn your observations into a control for everyone.</p>
+<p>Check the <a href="#Game-profiles">existing profiles</a> and <a href="https://github.com/dilbertmarlin/scph-rot/issues?q=is%3Aissue%20is%3Aopen%20%22Game%20profile%22">open game research</a> to see what others have found. <strong>Working profiles can go straight into a pull request.</strong> Your assistant can prepare the write-up from the work you do together.</p>
+<h2 id="Adding-a-game-with-an-LLM-give-the-assistant-a-concrete-question">1. Give the assistant a concrete question</h2>
+<p>Use your own disc image and a local copy of the <a href="https://github.com/dilbertmarlin/scph-rot">SCPH-ROT repository</a>. Start the game in PCSX-Redux through the studio. Switch to <strong>Advanced</strong>, then open <strong>Laboratory → Hardware</strong> and look for the serial beside <strong>Profile</strong>. Note the region or revision if you know it. Choose <strong>Save Checkpoint</strong> and save a named spot in <strong>Save States</strong>.</p>
+<p>Open the project in a coding assistant that can read the source. Replace the brackets in this prompt. If you're using a chat assistant, paste the relevant public source excerpts and describe what you see in the emulator.</p>
+<pre><code class="language-text">Help me add a game profile to SCPH-ROT for [game title].
+My copy is [disc serial, region or revision if known].
+I can repeat this scene by [level and how to reach this view].
+I want to change [one object or effect] while keeping [other object] intact.
+
+Read profiles.js and trace one Tomb Raider preset through server.js
+and lua/glitch_bridge.lua. Explain which parts we can reuse.
+Start with a read-only experiment in the studio. Tell me what to do,
+what to record and what result would disprove your idea. Wait for
+my observations before proposing edits. Keep confirmed observations
+separate from guesses. Never invent an address or assume another
+game or disc revision uses the same layout.
+
+Use only the project source and the observations I share. Keep disc
+images, BIOS files, saves, backups and memory dumps out of the chat
+and the repository. Leave all changes local for review.
+</code></pre>
+<h2 id="Adding-a-game-with-an-LLM-test-one-idea-in-the-emulator">2. Test one idea in the emulator</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>If you want to isolate…</th>
+<th>Try this first</th>
+<th>Tell the assistant what happened</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A texture</td>
+<td>In <strong>Studio → Effects → Surfaces</strong>, choose <strong>Pick</strong> and click the object. Inspect the preview.</td>
+<td>Which part of the object appears? Does anything else use the same texture?</td>
+</tr>
+<tr>
+<td>A moving object</td>
+<td>In <strong>Laboratory → Discover → Find RAM by movement</strong>, sample idle, then sample one action twice.</td>
+<td>Which ranges change during the action and stay quiet at idle? What happens if you only move the camera?</td>
+</tr>
+<tr>
+<td>A palette</td>
+<td>In <strong>Video Memory</strong>, compare a surface and its colors before and after a lighting change.</td>
+<td>Does the same texture stay visible while the palette changes? Which other objects change color?</td>
+</tr>
+</tbody>
+</table></div>
+<p>Repeat the observation after loading the checkpoint and in a second scene or after a restart. Report when the target moves or disappears. A changing number could be an animation timer. Ask the assistant for a comparison that would distinguish it from the object you want.</p>
+<p>For example, you could tell the assistant, “The same texture appears on the sign and the pit wall. I only want to change the sign. How can I check whether they share a texture page or just a palette?”</p>
+<p>Keep raw files local. Share small observations such as a texture rectangle, a display mode or the name of a control. <a href="#Memory">RAM and video memory</a> explains how to inspect a candidate. If you'd like another contributor to take over, skip to step 5.</p>
+<h2 id="Adding-a-game-with-an-LLM-follow-a-real-tomb-raider-preset">3. Follow a real Tomb Raider preset</h2>
+<p><strong>Cave Vertex Bit-Rot</strong> is a useful example of a control that needs game-specific research. Search the project for these names in order.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Where to look</th>
+<th>What to follow</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/dilbertmarlin/scph-rot/blob/main/profiles.js">profiles.js</a></td>
+<td><code>resolveProfile</code> selects <code>tomb_raider_1</code> by serial. The preset <code>tr1_rooms_bitrot</code> specifies the action <code>tr1_glitch</code> and mode <code>rooms_bitrot</code>.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/dilbertmarlin/scph-rot/blob/main/public/app.js">public/app.js</a> and <a href="https://github.com/dilbertmarlin/scph-rot/blob/main/server.js">server.js</a></td>
+<td>The browser sends the preset ID to <code>/api/preset/run</code>. The host looks it up in the active profile and dispatches the action to the Lua bridge.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/dilbertmarlin/scph-rot/blob/main/lua/glitch_bridge.lua">lua/glitch_bridge.lua</a></td>
+<td>The <code>tr1_glitch</code> handler captures an undo snapshot. <code>applyTr1Glitch</code> calls <code>ensureTr1Cache</code> to locate the loaded room data before changing vertices.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/dilbertmarlin/scph-rot/blob/main/test/disc-identity.test.js">test/disc-identity.test.js</a></td>
+<td>The tests show how a matching serial selects a profile and how a similar filename can still lead to generic controls.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A first contribution can be as small as one named texture selection. Look at <code>world_tex</code> in <code>profiles.js</code>. It gives the <strong>Cave &amp; Wall Textures</strong> button a rectangle in video memory. Record your own selection's X, Y, width and height in VRAM words and rows. Check whether the same rectangle still holds the texture after reloading the level.</p>
+<p>Ask the assistant to check <code>buildDynamicVramTargets</code> before adding a fixed rectangle. A nonempty <code>vramTargets</code> list replaces the automatic list, so check that the screen, texture and palette selections you need are still available. New geometry controls need their own evidence for how the game stores and reloads the model.</p>
+<h2 id="Adding-a-game-with-an-LLM-build-and-test-the-control">4. Build and test the control</h2>
+<p>Once you can repeat the result, give your assistant a second prompt.</p>
+<pre><code class="language-text">I observed [steps, results, exceptions and disc serial].
+Propose the smallest change that makes this target available in the
+studio. Show me the files you would change and why. Reuse existing
+controls where possible. Keep unknown discs on generic detection.
+If the target cannot be identified reliably, stop and explain what
+evidence is missing.
+
+After I review the plan, implement it locally. Test the intended
+serial, an unrelated disc, unavailable targets and reset behavior.
+Update the game profiles guide with the tested scope and limitations.
+Run npm test. List any checks that still need a real play session.
+</code></pre>
+<p>Review the changes and try them in PCSX-Redux. Check a clean launch, a scene change, Undo or reset, and a different game if available. The synthetic demo can check the interface. Only a real session can show whether the effect reaches the right object.</p>
+<h2 id="Adding-a-game-with-an-LLM-have-your-llm-write-the-submission">5. Have your LLM write the submission</h2>
+<p>Tell your assistant what happened in the play test, including anything that failed. Give it this last prompt. If it can't read the repository, paste the <a href="https://github.com/dilbertmarlin/scph-rot/blob/main/.github/ISSUE_TEMPLATE/game_profile.md">game profile report template</a> with the prompt.</p>
+<pre><code class="language-text">Fill out .github/ISSUE_TEMPLATE/game_profile.md for me. Use the
+changes we made, actual test output and my play-test notes. Give me
+a title and the completed Markdown for my pull request description.
+If we only have research so far, write an issue draft instead.
+
+Separate what I saw in PCSX-Redux from simulated tests and your
+hypotheses. Mark missing facts as Unknown or Not tested. Remove the
+template instructions, private paths and all placeholders. Show me
+the draft for review. Do not post it.
+</code></pre>
+<p><strong>Working code.</strong> Check that the draft accurately describes the effect and tests. Follow the <a href="https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md">contribution guide</a> to rebuild the manuals and open a pull request from your branch to <code>main</code>. Use the draft as its description. You can skip opening an issue.</p>
+<p><strong>Partial research.</strong> If you want help, add the draft to an existing discussion or replace the template text in a <a href="https://github.com/dilbertmarlin/scph-rot/issues/new?template=game_profile.md">new game research issue</a>. Mention the one test or change that would move the investigation forward.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Game-corruption" data-source-sha256="fef50fd24f03673d7b9749a7af78152539c3e01633ab2390e6d606782c043565">
 <h1 id="Game-corruption-corrupting-games">Corrupting games</h1>
 <p>Start with the part of the game you want to change. The <strong>Apply to</strong> row, the <strong>Memory Target</strong> buttons and the rack address different parts of the PS1.</p>
 <div class="table"><table>
@@ -308,7 +485,8 @@
 </ol>
 <p>Pre-rendered movies, sprites and games that reuse packet memory can leave few matches. Try another frame, or choose <strong>Textures → Decode a Video Memory selection</strong>. Drag over the raw data in Video Memory, choose 4, 8 or 15 bits per pixel and enter the CLUT origin for indexed textures. Check the decoded preview before writing.</p>
 <h2 id="Game-corruption-game-profiles-and-3d-controls">Game profiles and 3D controls</h2>
-<p>Check the badge beside <strong>Instant Effects</strong>. The studio reads the disc boot serial when available and falls back to serial detection in emulated RAM. A filename alone cannot activate special controls. A recognized game adds controls below the monitor and named memory targets. Other titles use <strong>Hardware GPU Auto-Detect</strong>. Start with the generic GPU presets, then scan for targets in <a href="#Memory">Laboratory</a>. Different regions and revisions can store data in different places.</p>
+<p>Check the badge beside <strong>Instant Effects</strong>. The studio reads the disc boot serial when available and falls back to serial detection in emulated RAM. A filename alone cannot activate special controls. See <a href="#Game-profiles">Game profiles and research</a> for recognized serials and the editions used to map each game.</p>
+<p>A recognized game adds controls below the monitor and named memory targets. Other titles use <strong>GPU Auto-Detect</strong>. Start with the generic GPU presets, then scan for targets in <a href="#Memory">Laboratory</a>. You can <a href="#Adding-a-game-with-an-LLM">use an LLM to develop a new profile</a> from your findings.</p>
 <div class="table"><table>
 <thead>
 <tr>

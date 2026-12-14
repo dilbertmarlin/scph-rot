@@ -8,6 +8,13 @@ New to the studio? Choose **3D Test Scene**, point the camera at the cabin and t
 - [Your first session](First-session.md) — Try six quick effects in the cabin and switch between Simple and Advanced.
 - [Illustrated walkthrough](Walkthrough.md) — Turn a clean checkpoint into a recorded performance, one step at a time.
 
+## Game profiles
+
+- [Game profiles and research](Game-profiles.md) — See what we've mapped in Tomb Raider, Dead or Alive and Germs, and which editions need testing.
+- [Add a game with an LLM](Adding-a-game-with-an-LLM.md) — Use the starter prompts to reverse engineer one effect in a game you know.
+
+**Have a working profile?** [Send a pull request](https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md). Your coding assistant can write up the findings and tests for you.
+
 ## Create a look
 
 - [Corrupting games](Game-corruption.md) — Pick a wall, change its texture or make the room move to a beat.

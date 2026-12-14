@@ -27,6 +27,10 @@ Choose **Load Game / BIOS**, select your BIOS or OpenBIOS and click **Choose Fol
 
 In **Simple**, each picture replaces the previous quick effect. Switch to **Advanced** under the monitor to combine effects, pick a surface on screen, edit video memory or map a MIDI controller. Save a scene to recall the game and its effects together, or record a performance as a GIF or WebM.
 
+## Help us map more PS1 games
+
+We've mapped [Tomb Raider, Dead or Alive and Germs](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles). What would you like to bend next? [Use an LLM to reverse engineer a game profile](https://github.com/dilbertmarlin/scph-rot/wiki/Adding-a-game-with-an-LLM), test it in PCSX-Redux and [send a pull request](CONTRIBUTING.md). The starter prompts have your assistant write up the results for you.
+
 ## Choose your platform
 
 | System | Getting started |

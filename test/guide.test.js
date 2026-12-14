@@ -14,6 +14,21 @@ const pages = fs.readdirSync(path.join(root, 'docs')).filter(file => file.endsWi
 const ids = [...guide.matchAll(/ id="([^"]+)"/g)].map(match => match[1]);
 const repo = 'https://github.com/dilbertmarlin/scph-rot';
 
+test('the game research table lists the serials recognized for each disc profile', () => {
+  const { PROFILES, resolveProfile } = require('../profiles');
+  const table = read('docs/Game-profiles.md').split(/\r?\n/).filter(line => line.startsWith('| ') && line.includes('`'));
+  const games = Object.values(PROFILES).filter(profile => profile.serials.length);
+  assert.equal(table.length, games.length, 'Update the game profiles table when adding a game');
+  for (const { id, name, serials } of games) {
+    const title = name.replace(/ \(PS1\)$/, '');
+    const row = table.find(line => line.split('|')[1].trim() === title);
+    assert.ok(row, title);
+    const listed = Array.from(row.matchAll(/`([A-Z]{4}_\d{3}\.\d{2})`/g), match => match[1]);
+    assert.deepEqual(listed.sort(), [...serials].sort(), title);
+    for (const discSerial of listed) assert.equal(resolveProfile({ discSerial }).id, id);
+  }
+});
+
 test('the README advertises the release version, latest download and both guides', () => {
   const readme = read('README.md');
   assert.equal(readme.split(/\r?\n/, 1)[0], '# SCPH-ROT ' + version);
@@ -55,13 +70,18 @@ test('the offline guide includes each chapter and resolves all local links and i
 
 test('README and manual links point to existing Wiki chapters and headings', () => {
   const wiki = repo + '/wiki/';
-  for (const file of ['README.md', ...pages.map(page => 'docs/' + page)]) {
+  for (const file of ['README.md', 'CONTRIBUTING.md', 'ROADMAP.md', ...pages.map(page => 'docs/' + page)]) {
     for (const [, url] of read(file).matchAll(/\]\(([^)]+)\)/g)) {
       const [link, section] = url.split('#');
       if (link.startsWith(wiki) || pages.includes(link)) {
         const page = link.startsWith(wiki) ? link.slice(wiki.length) : link.slice(0, -3);
         assert.ok(pages.includes(page + '.md'), url);
         if (section) assert.ok(ids.includes(page + '-' + section), url);
+      } else if (link.startsWith(repo + '/issues/new?template=')) {
+        const template = new URL(link).searchParams.get('template');
+        assert.ok(fs.statSync(path.join(root, '.github/ISSUE_TEMPLATE', template)).isFile(), url);
+      } else if (link.startsWith(repo + '/blob/main/')) {
+        assert.ok(fs.statSync(path.join(root, link.slice((repo + '/blob/main/').length))).isFile(), url);
       } else if (!/^https?:/.test(link)) {
         assert.ok(fs.statSync(path.resolve(root, path.dirname(file), link)).isFile(), url);
       }
