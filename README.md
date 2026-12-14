@@ -1,4 +1,4 @@
-# SCPH-ROT 3.0.1
+# SCPH-ROT 3.1.0
 
 Corrupt a running PlayStation game, dial in the effect and save the moment. SCPH-ROT connects a local studio to PCSX-Redux. You can bend polygons, swap textures, scramble palettes, change sound and edit the PS1's memory while you play.
 
