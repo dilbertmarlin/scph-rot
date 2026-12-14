@@ -46,6 +46,10 @@ Both PS1 executables are included. To rebuild them, place **PSn00bSDK 0.24 (win3
 
 ## Documentation changes
 
-Edit the Markdown pages in `docs/` and list new chapters in `docs/Home.md`. Run `pwsh -File scripts/build-guide.ps1` with PowerShell 7 to regenerate `Guide.html` and prepare the Wiki pages in `dist/wiki/`. Review both outputs before publishing. Readers only need a browser to open the offline guide.
+Keep the quick start in `README.md`. Edit the detailed instructions in `docs/` and list each Markdown chapter once in `docs/Home.md`. Review the screenshots when a control changes. Readers only need a browser to open the offline guide.
+
+1. Run `npm run docs:build` with PowerShell 7. It reads the version from `package.json`, updates the README heading and builds `Guide.html` and the Wiki pages in `dist/wiki/`.
+2. Run `npm run docs:check` to compare those files with the sources, then `npm test` to check the links, chapter text and illustrations. Look through the rendered guide before committing.
+3. For a release, review changes in the separate Wiki repository before copying in the generated pages and sidebar. Run `npm run docs:check -- -WikiPath dist/wiki-git` with the path to the Wiki checkout to verify it. These commands leave publication to the maintainer.
 
 When reporting a bug, include your operating system, Node.js and PCSX-Redux versions, and the shortest steps that reproduce it. [Open an issue](https://github.com/dilbertmarlin/scph-rot/issues) or send a pull request with a focused change and the results of `npm test`. Do not attach games, BIOS files or personal saves.

@@ -6,6 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "docs:build": "pwsh -NoProfile -File scripts/build-guide.ps1",
+    "docs:check": "pwsh -NoProfile -File scripts/build-guide.ps1 -Check",
     "test": "node --test"
   },
   "repository": {

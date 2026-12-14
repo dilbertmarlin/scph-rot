@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { version } = require('../package.json');
@@ -11,6 +12,27 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const guide = read('Guide.html');
 const pages = fs.readdirSync(path.join(root, 'docs')).filter(file => file.endsWith('.md'));
 const ids = [...guide.matchAll(/ id="([^"]+)"/g)].map(match => match[1]);
+const repo = 'https://github.com/dilbertmarlin/scph-rot';
+
+test('the README advertises the release version, latest download and both guides', () => {
+  const readme = read('README.md');
+  assert.equal(readme.split(/\r?\n/, 1)[0], '# SCPH-ROT ' + version);
+  for (const target of ['/releases/latest', '/releases/latest/download/scph-rot-windows.zip', '/wiki']) {
+    assert.ok(readme.includes('](' + repo + target + ')'), target);
+  }
+  assert.ok(readme.includes('Guide.html'));
+});
+
+test('the offline guide was rebuilt after edits to the chapter sources', () => {
+  const hashes = new Map([...guide.matchAll(/<section id="([^"]+)" data-source-sha256="([a-f0-9]+)">/g)]
+    .map(([, page, hash]) => [page + '.md', hash]));
+  assert.deepEqual([...hashes.keys()].sort(), [...pages].sort(), 'Run npm run docs:build');
+  for (const file of pages) {
+    const source = read('docs/' + file).replace(/\r\n/g, '\n');
+    const expected = createHash('sha256').update(source).digest('hex');
+    assert.equal(hashes.get(file), expected, file + ' changed. Run npm run docs:build');
+  }
+});
 
 test('the offline guide includes each chapter and resolves all local links and illustrations', () => {
   assert.ok(guide.includes('<title>SCPH-ROT ' + version + ' ·'));
@@ -32,7 +54,7 @@ test('the offline guide includes each chapter and resolves all local links and i
 });
 
 test('README and manual links point to existing Wiki chapters and headings', () => {
-  const wiki = 'https://github.com/dilbertmarlin/scph-rot/wiki/';
+  const wiki = repo + '/wiki/';
   for (const file of ['README.md', ...pages.map(page => 'docs/' + page)]) {
     for (const [, url] of read(file).matchAll(/\]\(([^)]+)\)/g)) {
       const [link, section] = url.split('#');

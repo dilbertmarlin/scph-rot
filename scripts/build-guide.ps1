@@ -1,5 +1,6 @@
 #requires -Version 7.0
-# Build the local manual and a publishable Wiki from the same Markdown files.
+# With -Check, compare in memory and never write to the release tree or Wiki.
+param([switch]$Check, [string]$WikiPath)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $docs = Join-Path $root 'docs'
@@ -7,8 +8,13 @@ $version = (Get-Content -LiteralPath "$root/package.json" -Raw | ConvertFrom-Jso
 $repo = 'dilbertmarlin/scph-rot'
 $wiki = "https://github.com/$repo/wiki"
 $images = "https://raw.githubusercontent.com/$repo/v$version"
-$output = "$root/dist/wiki"
-[IO.Directory]::CreateDirectory($output) | Out-Null
+if ($WikiPath -and !$Check) { throw 'Use -WikiPath only with -Check. Build into dist/wiki first.' }
+$output = if ($WikiPath) { (Resolve-Path -LiteralPath $WikiPath).Path } else { "$root/dist/wiki" }
+
+$readme = Get-Content -LiteralPath "$root/README.md" -Raw
+$heading = '\A# SCPH-ROT \d+\.\d+\.\d+(?=\r?\n)'
+if ($readme -cnotmatch $heading) { throw 'Expected the SCPH-ROT version heading in README.md.' }
+$readme = $readme -creplace $heading, "# SCPH-ROT $version"
 
 # Home defines the reading order, the chapter links and both sidebars.
 $index = Get-Content -LiteralPath "$docs/Home.md" -Raw
@@ -42,14 +48,18 @@ function ConvertTo-GuideSection([string]$source, [string]$page) {
 }
 
 $contents = ConvertTo-GuideSection $sidebar 'contents'
-Set-Content -LiteralPath "$output/_Sidebar.md" -Value (ConvertTo-WikiPage $sidebar) -Encoding utf8NoBOM
+$onlinePages = [ordered]@{
+    '_Sidebar.md' = "[v$version](https://github.com/$repo/releases/tag/v$version) · " + (ConvertTo-WikiPage $sidebar)
+}
 $chapters = foreach ($page in $pages) {
     $source = Get-Content -LiteralPath "$docs/$page.md" -Raw
-    $online = ConvertTo-WikiPage $source
-    Set-Content -LiteralPath "$output/$page.md" -Value $online.TrimEnd() -Encoding utf8NoBOM
+    $onlinePages["$page.md"] = ConvertTo-WikiPage $source
+    # Allow npm test to detect even text-only edits without requiring PowerShell.
+    $bytes = [Text.Encoding]::UTF8.GetBytes($source.Replace("`r`n", "`n"))
+    $hash = (Get-FileHash -Algorithm SHA256 -InputStream ([IO.MemoryStream]::new($bytes))).Hash.ToLowerInvariant()
     $body = ConvertTo-GuideSection $source $page
     @"
-<section id="$page">
+<section id="$page" data-source-sha256="$hash">
 $body
 <a class="back" href="#contents">↑ Contents</a>
 </section>
@@ -76,5 +86,28 @@ $($chapters -join "`n")
 </body>
 </html>
 "@
-Set-Content -LiteralPath "$root/Guide.html" -Value $guide -Encoding utf8NoBOM
-Write-Output "Built Guide.html and $($pages.Count) Wiki pages in dist/wiki/."
+
+function Sync-GuideFile([string]$file, [string]$expected) {
+    $expected = $expected.Replace("`r`n", "`n").TrimEnd("`n") + "`n"
+    if (Test-Path -LiteralPath $file -PathType Leaf) {
+        $current = [IO.File]::ReadAllText($file).Replace("`r`n", "`n")
+        if ($current -ceq $expected) { return }
+    }
+    if ($Check) { throw "Missing or stale documentation at $file. Rebuild and review the differences." }
+    [IO.File]::WriteAllText($file, $expected)
+}
+
+if (Test-Path -LiteralPath $output) {
+    $extra = (Get-ChildItem -LiteralPath $output -File -Filter '*.md').Name |
+        Where-Object { $_ -and $_ -cnotin $onlinePages.Keys }
+    if ($extra) { throw "Review unexpected Wiki pages before continuing: $($extra -join ', ')" }
+} elseif (!$Check) {
+    [IO.Directory]::CreateDirectory($output) | Out-Null
+}
+Sync-GuideFile "$root/README.md" $readme
+Sync-GuideFile "$root/Guide.html" $guide
+foreach ($file in $onlinePages.Keys) {
+    Sync-GuideFile "$output/$file" $onlinePages[$file]
+}
+$action = if ($Check) { 'Verified' } else { 'Prepared' }
+Write-Output "$action README.md, Guide.html, $($pages.Count) Wiki pages and sidebar for v$version."
