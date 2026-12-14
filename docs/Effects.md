@@ -1,0 +1,183 @@
+# Effects
+
+Try **3D Test Scene → Wave** at 55% and watch the edges of the cabin. Click **Clear**. To keep those edges straight while the paint moves, add **Liquid UVs** in Circuit Lab. The first effect moves the corners of polygons. The second moves the texture on them.
+
+In a game, start in a textured 3D area. Menus and movies may barely respond. **Save Checkpoint** before editing memory. **Undo** reverses the last change and **Reset to Clean** returns to your checkpoint. **Stop All** ends active effects and clears rack history. Some changes to memory can remain.
+
+## Quick effects for games and the cabin
+
+In **Simple**, click a picture and drag **Strength**. Each choice replaces the previous quick effect. **Clear** removes it while keeping any other rack modules you added in Advanced. **Surprise me** chooses a different tile.
+
+| Quick effect | What to watch | Same effect in Circuit Lab |
+| --- | --- | --- |
+| Wave | Vertical edges ripple from side to side. | H-Sync Wave |
+| Melt | Sections of the scene sag at different rates. | Gravity Melt |
+| Twist | Corners turn around the center of the screen. | Vortex Swirl |
+| Color shift | Colors cycle across shaded faces. | Gouraud Acid |
+| Shatter | Whole triangles and quads break away from their neighbors. | Polygon Shatter |
+| Spikes | One corner stretches out from each affected face. | Geo Spikes |
+
+## Instant Effects
+
+Open **Advanced → Studio → Effects**. The badge identifies the active game profile. Each preset chooses its own targets. Turn **Stack** off to try presets separately. Leave it on to combine them. In **Circuit Lab → Active Signal Rack**, click **ON** to bypass a module and **BYP** to hear or see it again.
+
+### Games
+
+| Preset | Result |
+| --- | --- |
+| TPage VRAM Hijack | Surfaces read other texture pages or color depths. Pieces of the screen can appear on walls. |
+| CLUT Memory Rot | Indexed textures read colors from other palette locations. Direct-color textures can stay unchanged. |
+| UV Barcode Tear | The GPU stretches narrow strips of a texture across a surface. |
+| Polygon Razor Spikes | Changes to coordinate bits make corners jump, leaving sharp stray triangles. |
+| GP0 Vector Wireframe | Outlines replace filled polygons. |
+| Depth Collapse & Dark-Matter | Draw order changes and overlapping surfaces darken each other. |
+| Hall of Mirrors (No-Clear) | Old frames linger as the texture pattern repeats. Move the camera to build trails. |
+| RAM Texture Storm | A scrolling stream of game memory replaces texture data. |
+
+### Game-specific presets
+
+Recognized discs offer a selection of the presets above plus their own effects. Try these after the level or fight has loaded.
+
+| Game | Preset | Result |
+| --- | --- | --- |
+| Tomb Raider | Cave Vertex Bit-Rot | Flips bits in room coordinates, breaking up walls and floors. |
+| Tomb Raider | Skeletal Mesh Fracture | Distorts individual meshes in Lara’s body. |
+| Tomb Raider | Inside-Out Dark-Matter | Reverses draw order and darkens overlaps. Look for distant rooms appearing in front of closer walls. |
+| Tomb Raider | Hall of Mirrors Void | Combines frame trails with tiling textures. |
+| Dead or Alive | Fighter Mesh Bit-Rot | Distorts the shapes of both fighters. |
+| Dead or Alive | Broken Rig Joint Snap | Changes the offsets between joints, stretching or displacing limbs. |
+| Dead or Alive | Depth Collapse & X-Ray | Shuffles draw order and uses subtractive blending for dark silhouettes. |
+| Germs | TMD Vertex Bit-Rot | Displaces vertices in the town’s building and street models. |
+| Germs | Void Smear (No-Clear) | Skips screen clears and drops backdrop polygons so previous frames show through. |
+
+### 3D Test Scene
+
+| Preset | Result |
+| --- | --- |
+| Twist 3D Mesh | Bends the cabin, trees and landscape in memory once. |
+| Pulsing 3D Melt Loop | Repeatedly warps and restores the scene geometry. |
+| Acid Scene Textures | Rotates color bits across all four scene textures once. |
+| VHS Texture Tear | Continuously shifts horizontal rows in the scene textures. |
+| Mirror House Feedback | Copies the live picture into the house texture. Move closer to see the repeated image. |
+| RAM Mountain Texture | Streams scrolling memory data onto the mountain. |
+
+## GPU controls
+
+Open **Circuit Lab → GPU**. Choose a pad, set **Bend Strength**, **Motion Speed** and **Poly Reach**, then click **+ Stack GPU Bend**. Lower **Poly Reach** to affect fewer polygons. The six pads in the Quick effects table are also available here.
+
+### Textures and color
+
+| Pad | What changes |
+| --- | --- |
+| TPage Hijack | Redirects texture reads to other parts of video memory, sometimes changing the color depth too. |
+| TPage Roulette | Cycles texture pages and palette rows together. |
+| CLUT Rot | Changes where the GPU looks up palette colors. CLUT means color lookup table. |
+| UV Barcodes | Squeezes the texture coordinates (UVs) into bands. |
+| Liquid UVs | Slides the texture smoothly over the surface. |
+| Flat Low-Poly | Samples a single texture pixel across a face, giving it a flat patch of color. |
+| Screen Mirror Tex | Maps the live screen onto polygons. Try a slow camera turn. |
+| Tex Window Tile | Repeats and scrolls a smaller window of texture data. |
+| Acid Void Sky | Cycles the background clear color. Look for gaps between polygons. |
+
+### Shape, depth and transparency
+
+| Pad | What changes |
+| --- | --- |
+| Poly Bit-Crush | Alters bits in screen coordinates for sudden jumps and spikes. |
+| Cubist Snap | Snaps corners to a coarse grid. |
+| Kaleidoscope | Folds geometry across the screen’s center axes. |
+| Wireframe | Draws edges around faces. |
+| Point Cloud | Shows vertices as dots. |
+| Inside-Out 3D | Reverses the draw order, bringing distant objects forward. |
+| Z-Scramble | Shuffles which surfaces draw on top. |
+| Dark-Matter | Subtracts incoming colors from the picture behind them, creating dark ghosts. |
+| X-Ray Glass | Enables translucent drawing so overlapping objects can show through. |
+| Hall of Mirrors | Suppresses screen clears. Moving shapes leave trails where the game leaves pixels untouched. |
+
+## Edit a texture or video memory
+
+**Surfaces → Pick** finds a texture under the pointer. Choose **Bit rotate** to alter colors or palette indices, **Row slip** to slide rows sideways, or **Mosaic** to group pixels into blocks. Click **Corrupt** for the texture or use **Brush** on a smaller area. **Cycle palette** changes colors everywhere that palette is shared.
+
+**Bend live** limits **Spikes**, **Gravity melt**, **Liquid UV** or **Cubist snap** to polygons using the selected texture area. **Stop bend** ends the live effect.
+
+### Glitch & Warp
+
+Choose an **Apply to** region. Under **Live Texture & Video FX**, start with **Apply Effect Once**. Try **Live** if the game keeps repainting the area.
+
+| Effect | Result |
+| --- | --- |
+| Feedback | Blends a shifted copy of the screen area into the selection. |
+| VHS Tear | Shifts rows sideways with a mix of waves and jitter. |
+| Neon Shift | Rotates bits in the selected pixels. Adjust **Color Warp** to change the rotation. |
+| Scramble | Swaps values at random locations. On a palette, this redistributes colors across every texture that uses it. |
+| Pixel Melt | Sorts bright runs of pixels by brightness along each row. Higher intensity includes darker pixels. |
+
+**Images** lets you import a picture or generate **Neon Plasma**, **Retro Grid** or **Glitch Bars**. Choose your target first because loading a picture can apply it immediately. **PS1 Retro Crunch** reduces color detail, **Color Glitch** shifts bits and **VHS Tear** offsets rows.
+
+**RAM Art** treats live memory or a saved dump as pixels. **Paint Once** writes one copy and **Stream** keeps updating it. **Mix Dump Into Live Game** writes into game RAM and can interrupt gameplay.
+
+### Circuit Lab → Organs & VRAM
+
+Use **Harvest** to collect textures and palettes. **Replace** copies the sample, **50/50 Blend** mixes it with the current data and **XOR Fuse** combines their bits. **Restore** brings back the original material.
+
+| VRAM effect | Result |
+| --- | --- |
+| H-Sync Textures | Waves pass across rows in the active textures. |
+| RGB555 Palettes | Color channels swap and rotate through different bit positions. |
+| Texture Smear | Offset copies of the original texture leave changing traces in the current one. |
+| Screen→Tex | A section of the screen moves across texture memory. |
+| Thermal Tex Drip | Bright pixels streak downward over darker areas. |
+
+**PS1 Dither** changes the grain in gradients. **B&W FMV** turns decoded movies monochrome. **CD-ROM Disc Scratch** simulates disc read errors and may interrupt loading. Set it to 0% to stop the simulation.
+
+## Game RAM and living waves
+
+In **Glitch & Warp**, choose a **Memory Target** and keep **Auto-Loop** off for a first pass. On ordinary RAM ranges, **Bend Shapes** adds or subtracts small amounts, **Bit Glitch** flips bits and **Chaos** writes random values. **Freeze Warp** holds changed values in place until **Unfreeze**. Named game targets can translate the same buttons into specific changes to rooms, characters or lighting.
+
+In **Circuit Lab → Radar**, click **Scan Radar** while moving. Choose a target group, keep **Wave Depth** low and click **+ Stack Living Wave**. The scan estimates which addresses control motion. A wrong guess can freeze the game. **Bake Permanent** writes the changes into live RAM.
+
+| Wave | How the values move |
+| --- | --- |
+| Sine Breathe | Rise and fall smoothly around the starting values. |
+| Saw Drift | Ramp from one extreme to the other, then jump back. |
+| Chaos Pulse | Switch briefly to a displaced value on each cycle. |
+| Bit-Rot | Flip a different bit as the wave advances. |
+| Gravity Pull | Drift away from the original value, then start over. |
+| Harmonic Swap | Exchange values in pairs for half a cycle, then restore them. |
+
+## Sound and the patchbay
+
+Open **Circuit Lab → SPU Audio** while the game is playing sounds. Start with low **SPU Depth** and click **+ Stack SPU Audio Bend**. Listen in the emulator. The browser’s video stream carries no game audio.
+
+| Effect | What to listen for |
+| --- | --- |
+| Infinite Reverb | Long metallic echoes across the sound channels. |
+| 24-Voice Pitch | Pitches sweep up and down with different offsets per voice. |
+| Hardware FM | One voice modulates the pitch of its neighbor. |
+| Hardware Noise | Noise replaces samples on affected voices. |
+| ADSR Drone | Short sounds linger as their envelopes stretch. |
+| Loop Hijack | Samples repeat from new positions and stutter. |
+| 3D Tex → Audio | Texture bytes play as short audio samples. |
+
+**PS1 SPU Tape Speed** changes playback speed. **SPU Filter** controls how smoothly the sound chip interpolates samples. **Mono SPU** combines the stereo channels.
+
+In **Patchbay**, choose **Demo Beat**, connect **Music Bass** to **GPU: Polygon Shatter** and click **+ Plug Patch Cable**. Select **Bass** and raise **Threshold** if the scene breaks apart continuously. Lower **Gain** in the rack if each kick moves the pieces too far.
+
+**Hot Motion Crosswire** uses the signal to control how many pairs of changing RAM addresses interact. **Direct Feed** copies one value to another address. **Bitwise XOR** flips matching bit positions in the original destination value. **Wave Blend (+)** adds a quarter of the source value to the original. Save a checkpoint first.
+
+## Video Synth
+
+Choose **Julia Bloom** and try **Afterglow**. In Simple, **Strength** scales the selected mix. Picking a new tile replaces the six effect sliders and keeps modulation routes. In **Advanced → Studio → Effects**, enable **Stack** to keep the higher value of each slider when adding another preset.
+
+| Preset | Main slider | Result |
+| --- | --- | --- |
+| Razorwire | Vertex tear | Stretches corners into spikes with a few missing and crossed fragments. |
+| Dropout | Packet loss | Omits parts of the drawing list and leaves faint colored echoes. |
+| Bit rot | Color rot | Breaks up shaded colors with a slight echo. |
+| Bad sync | Scan slip | Slides horizontal strips of the previous frame out of alignment. |
+| Crosswire | Splice | Swaps endpoints and rearranges draw order, with a small amount of tearing. |
+| Afterglow | RGB echo | Offsets the color channels of the previous frame. |
+
+**Corrupt Synth** picks three sliders at random. **Reset sliders** zeros all six. If the pattern still breaks up, a route may be turning an effect back up. **Clear FX** removes those routes too, keeping picture and motion controls.
+
+Under **Modulation matrix**, each routing preset replaces the current routes. **Beat damage** sends bass to tearing, mids to echo, highs to color rot and beats to scan slip. **Motion** drives warp, hue, trails and symmetry. **LFO drift** moves rotation, zoom, hue and warp even in silence. Turn **Auto response** down to zero to isolate your own routes.

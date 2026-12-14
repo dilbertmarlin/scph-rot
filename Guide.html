@@ -1,0 +1,1494 @@
+<!doctype html>
+<!-- Generated from docs/*.md by scripts/build-guide.ps1 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SCPH-ROT 3.1.1 · Illustrated guide</title>
+<link rel="stylesheet" href="docs/guide.css">
+</head>
+<body>
+<nav id="contents" aria-label="Chapters">
+<div class="brand">SCPH-ROT <small>3.1.1</small></div>
+<p><a href="#Home">SCPH-ROT guide</a></p>
+<h2 id="contents-start-here">Start here</h2>
+<ul>
+<li><a href="#Setup">Setup</a></li>
+<li><a href="#First-session">Your first session</a></li>
+<li><a href="#Walkthrough">Illustrated walkthrough</a></li>
+</ul>
+<h2 id="contents-create-a-look">Create a look</h2>
+<ul>
+<li><a href="#Game-corruption">Corrupting games</a></li>
+<li><a href="#Effects">Effects</a></li>
+<li><a href="#Memory">RAM and video memory</a></li>
+<li><a href="#Video-Synth">PS1 Video Synth</a></li>
+</ul>
+<h2 id="contents-perform-and-record">Perform and record</h2>
+<ul>
+<li><a href="#Workspaces">Workspaces</a></li>
+<li><a href="#Capture">Capture</a></li>
+<li><a href="#Recovery-and-shortcuts">Recovery and shortcuts</a></li>
+</ul>
+<h2 id="contents-maintain-the-studio">Maintain the studio</h2>
+<ul>
+<li><a href="#Troubleshooting">Troubleshooting</a></li>
+<li><a href="#Updating-and-backups">Updating and backups</a></li>
+<li><a href="#Configuration">Configuration</a></li>
+<li><a href="#Development">Architecture and development</a></li>
+</ul>
+
+</nav>
+<main>
+<section id="Home">
+<h1 id="Home-scph-rot-illustrated-guide">SCPH-ROT illustrated guide</h1>
+<p>New to the studio? Choose <strong>3D Test Scene</strong>, point the camera at the cabin and try <strong>Wave</strong>. Press <strong>U</strong> to undo it. You can explore most of the studio before loading a disc.</p>
+<h2 id="Home-start-here">Start here</h2>
+<ul>
+<li><a href="#Setup">Setup</a> — Install on Windows, Linux or Apple Silicon and choose a game folder.</li>
+<li><a href="#First-session">Your first session</a> — Try six quick effects in the cabin and switch between Simple and Advanced.</li>
+<li><a href="#Walkthrough">Illustrated walkthrough</a> — Turn a clean checkpoint into a recorded performance, one step at a time.</li>
+</ul>
+<h2 id="Home-create-a-look">Create a look</h2>
+<ul>
+<li><a href="#Game-corruption">Corrupting games</a> — Pick a wall, change its texture or make the room move to a beat.</li>
+<li><a href="#Effects">Effects</a> — Compare presets and learn what each control changes.</li>
+<li><a href="#Memory">RAM and video memory</a> — Find a moving target and edit a small region.</li>
+<li><a href="#Video-Synth">PS1 Video Synth</a> — Layer patterns, route audio and feed video into the PS1.</li>
+</ul>
+<h2 id="Home-perform-and-record">Perform and record</h2>
+<ul>
+<li><a href="#Workspaces">Workspaces</a> — Save scenes, blend variations, map MIDI and record control moves.</li>
+<li><a href="#Capture">Capture</a> — Save a screenshot, replay, GIF or video with sound.</li>
+<li><a href="#Recovery-and-shortcuts">Recovery and shortcuts</a> — Undo an edit, stop a loop or return to a checkpoint.</li>
+</ul>
+<h2 id="Home-maintain-the-studio">Maintain the studio</h2>
+<ul>
+<li><a href="#Troubleshooting">Troubleshooting</a> — Resolve launch, connection and disc problems.</li>
+<li><a href="#Updating-and-backups">Updating and backups</a> — Move saves, recipes and settings to a fresh install.</li>
+<li><a href="#Configuration">Configuration</a> — Change paths and ports or find local data.</li>
+<li><a href="#Development">Architecture and development</a> — Run tests, rebuild the PS1 programs and contribute.</li>
+</ul>
+<p><a href="docs/screenshots/game-live.jpg"><img src="docs/screenshots/game-live.jpg" alt="Live effect pads and A/B mix in a running game" /></a></p>
+<p><a href="https://github.com/dilbertmarlin/scph-rot/releases/latest">Latest download and release notes</a> · <a href="https://github.com/dilbertmarlin/scph-rot/issues">Report a problem</a></p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Setup">
+<h1 id="Setup-setup">Setup</h1>
+<p>Start with a writable folder and <a href="https://nodejs.org/">Node.js 18 or newer</a>. Both built-in sessions work without a game disc. For retail games, provide your own disc images and any BIOS you use. See <a href="#Updating-and-backups">Updating and backups</a> before replacing an existing copy.</p>
+<h2 id="Setup-windows">Windows</h2>
+<ol>
+<li>Extract the <a href="https://github.com/dilbertmarlin/scph-rot/releases/latest/download/scph-rot-windows.zip">Windows ZIP</a> to a writable folder. No npm packages are required.</li>
+<li>Double-click <strong><code>launch.bat</code></strong>. On first run it downloads PCSX-Redux into <code>emulator/</code> and opens <a href="http://127.0.0.1:3333">the studio</a>. Keep the terminal open. The browser, Node host and emulator run on the same computer.</li>
+<li>When the start screen appears, choose a session.</li>
+</ol>
+<p><strong>Manual install.</strong> With <code>emulator/pcsx-redux.exe</code> already installed, run <code>npm start</code> and open <a href="http://127.0.0.1:3333">the studio</a>. If the port is occupied by an application the launcher cannot identify as its own, save your work and close that application before retrying.</p>
+<h2 id="Setup-linux">Linux</h2>
+<p>Linux support is experimental. The launcher and path handling have automated checks. A full desktop run still needs verification on Linux.</p>
+<ol>
+<li>Extract the <a href="https://github.com/dilbertmarlin/scph-rot/releases/latest">source archive</a> or clone the project. Install Node.js 18 or newer and a Linux build of PCSX-Redux with Lua and the web server enabled. The two included <code>.exe</code> files under <code>homebrew/</code> are PS1 programs. Leave them in place.</li>
+<li>Put the executable at <code>emulator/pcsx-redux</code> or <code>emulator/pcsx-redux.AppImage</code>, or install <code>pcsx-redux</code> on your PATH. Make sure the executable has execute permission. For a different location, run <code>PCSX_REDUX=&quot;/absolute/path/to/pcsx-redux&quot; sh launch.sh</code>.</li>
+<li>Run <code>sh launch.sh</code> from the project. If the browser does not open, visit <a href="http://127.0.0.1:3333">the studio</a>. Choose your BIOS and game paths manually or use the optional Zenity or KDialog picker.</li>
+</ol>
+<p>PCSX-Redux uses <code>$XDG_CONFIG_HOME/pcsx-redux</code> (normally <code>~/.config/pcsx-redux</code>). To change it, set <code>PCSX_REDUX_STATES</code> before launching. The studio keeps data next to the code when writable and uses <code>$XDG_DATA_HOME/scph-rot</code> (normally <code>~/.local/share/scph-rot</code>) for a read-only installation. Back up both data folders.</p>
+<h2 id="Setup-macos">macOS</h2>
+<p>Support for <strong>Apple Silicon</strong> is experimental. The built-in 3D Test Scene and Video Synth have been tested on an M4. Switch to the emulator manually if it opens in the background.</p>
+<ol>
+<li>Clone or extract the <a href="https://github.com/dilbertmarlin/scph-rot/releases/latest">source archive</a> into a writable folder. Install Node.js 18 or newer and an Apple Silicon build of PCSX-Redux with Lua and the web server enabled. Keep the two PS1 programs under <code>homebrew/</code> in place.</li>
+<li>Put <code>PCSX-Redux.app</code> in the project's <code>emulator/</code> folder, <code>~/Applications/</code> or <code>/Applications/</code>. The studio checks those locations in order, then tries <code>emulator/pcsx-redux</code> and <code>pcsx-redux</code> on PATH.</li>
+<li>In Terminal, run <code>sh launch.sh</code> from the project folder. For a custom location, point the override at the executable inside the app, for example <code>PCSX_REDUX=&quot;/Volumes/My Apps/PCSX-Redux.app/Contents/MacOS/PCSX-Redux&quot; sh launch.sh</code>.</li>
+<li>Keep Terminal open and visit <a href="http://127.0.0.1:3333">the studio</a> if the browser doesn't open. Choose <strong>3D Test Scene</strong> to try the built-in cabin without a disc. If OpenBIOS is missing, put <code>openbios.bin</code> in <code>emulator/</code>. For your own games, use <strong>Load Game / BIOS → Choose Folder...</strong> and <strong>Browse BIOS...</strong>. If the native dialogs fail, paste the paths and choose <strong>Rescan</strong> for the games folder.</li>
+</ol>
+<p>Redux stores settings and save states in <code>~/Library/Application Support/pcsx-redux/</code>. Set <code>PCSX_REDUX_STATES</code> to a writable absolute directory before launching to change that location. Back up that directory and the studio data in the project folder, including <code>config.json</code> and the <code>savestates/</code> catalog and previews.</p>
+<h2 id="Setup-choose-a-session">Choose a session</h2>
+<p><a href="docs/screenshots/start.jpg"><img src="docs/screenshots/start.jpg" alt="The start screen offers Load Game / BIOS, 3D Test Scene and Video Synth" /></a></p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Start with</th>
+<th>First thing to try</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Load Game / BIOS</strong></td>
+<td>In the disc library, set your BIOS and click <strong>Choose Folder...</strong> to scan for games. Click <strong>Play</strong> next to a disc. Once you reach a 3D area, try <strong>Twist</strong>.</td>
+</tr>
+<tr>
+<td><strong>3D Test Scene</strong></td>
+<td>Explore the included cabin without a disc. Click <strong>Wave</strong>, move <strong>Strength</strong>, then press <strong>U</strong> to undo.</td>
+</tr>
+<tr>
+<td><strong>Video Synth</strong></td>
+<td>Pick a pattern, drag on the monitor and press <strong>B</strong> to corrupt it. See the <a href="#Video-Synth">synth guide</a> for frequency routing and feedback.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Save your progress before launching another game, the cabin or the synth. They share one emulator session. Supply your own disc images and any retail BIOS you use.</p>
+<h2 id="Setup-games-and-controls">Games and controls</h2>
+<p><a href="docs/screenshots/game-launcher.jpg"><img src="docs/screenshots/game-launcher.jpg" alt="The disc library with a BIOS selector, folder picker and Play buttons" /></a></p>
+<ul>
+<li><strong>Disc library.</strong> The scanner looks up to four folders deep for <code>.cue</code>, <code>.chd</code>, <code>.pbp</code>, <code>.iso</code>, <code>.img</code>, <code>.mdf</code> and <code>.bin</code> files. Keep the tracks next to their cue sheet and select the <strong>CUE</strong> entry for a multi-track disc. You can also paste a folder path and choose <strong>Rescan</strong>.</li>
+<li><strong>BIOS.</strong> Use <strong>Browse BIOS...</strong> to select your own BIOS or choose <strong>OpenBIOS</strong>. If the built-in scene fails to start, check for <code>openbios.bin</code> in the emulator folder, the PCSX-Redux data folder or the emulator's configured BIOS path. On Windows, the first use of the native file picker compiles <code>scripts/Picker.cs</code> with the Windows .NET Framework compiler.</li>
+<li><strong>Controls.</strong> Connect a gamepad and press a button, or enable <strong>Settings → Keyboard Plays Game</strong>. The arrows control the D-pad. <strong>X / D / Z / S</strong> map to Cross / Circle / Square / Triangle, <strong>Q / E</strong> to L1 / R1, <strong>A / W</strong> to L2 / R2 and <strong>Enter / Backspace</strong> to Start / Select.</li>
+</ul>
+<p>For a different executable, storage folder or port, see <a href="#Configuration">Configuration</a>. If the studio or a game fails to open, see <a href="#Troubleshooting">Troubleshooting</a>.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="First-session">
+<h1 id="First-session-your-first-session">Your first session</h1>
+<p>SCPH-ROT opens in <strong>Simple</strong> on first use. Try <strong>3D Test Scene</strong> for the quickest start. Once the cabin appears, choose a picture under <strong>Quick effects</strong>. Try <strong>Wave</strong> at 55%, then <strong>Melt</strong>. Each click replaces the previous quick effect. <strong>Surprise me</strong> (<strong>B</strong>) picks another one.</p>
+<p><a href="docs/screenshots/simple.jpg"><img src="docs/screenshots/simple.jpg" alt="Simple mode with Wave bending the cabin at 55% strength, six effect previews and Undo below" /></a></p>
+<ul>
+<li><strong>Undo</strong> steps back one change. <strong>Clear</strong> removes the quick effect. Both let you keep playing. If you added other effects in Advanced, those can still be running.</li>
+<li><strong>Advanced</strong> below the monitor opens Studio, Performance and Laboratory. Use it to stack effects, edit memory or save a scene. Return to <strong>Simple</strong> without restarting the PS1. Your browser remembers your choice.</li>
+<li>In a game, try a 3D room. Menus, movies and flat backgrounds may barely change. <strong>Save Checkpoint</strong> gives you a place to return with <strong>Reset to Clean</strong>.</li>
+</ul>
+<h2 id="First-session-practice-without-a-disc">Practice without a disc</h2>
+<p>Choose <strong>3D Test Scene</strong>. Drag the monitor to look around. Choose <strong>Advanced → Studio → Effects</strong> and turn <strong>Stack</strong> off to test the cabin presets separately. <strong>Mirror House Feedback</strong> paints the live view on the house, <strong>RAM Mountain Texture</strong> uses game memory for the mountain and <strong>Twist 3D Mesh</strong> changes geometry. Click <strong>Reset to Clean</strong> to restore the cabin.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th style="text-align: center;">Clean cabin used for preset previews</th>
+<th style="text-align: center;">Corrupted cabin on the title screen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><img src="public/alpine-dusk.png" alt="Dusk scene with a lit cabin, pine trees and mountains" /></td>
+<td style="text-align: center;"><img src="public/alpine-rot.png" alt="The same cabin with displaced geometry, shifted colors and torn textures" /></td>
+</tr>
+</tbody>
+</table></div>
+<p>Ready to try a disc? Follow the <a href="#Walkthrough">illustrated walkthrough</a>. To make visuals without a game, try <a href="#Video-Synth">Video Synth</a>.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Walkthrough">
+<h1 id="Walkthrough-illustrated-walkthrough">Illustrated walkthrough</h1>
+<p>Choose <strong>Advanced</strong> below the monitor to follow one session from a clean checkpoint to a recorded performance. The screenshots show <em>Tomb Raider</em> at Croft Manor running in PCSX-Redux. You can follow along with another disc in a textured 3D room. The game-specific sliders and memory map will vary. Click any image for the full view.</p>
+<h2 id="Walkthrough-save-a-checkpoint-and-try-your-first-effect">1. Save a checkpoint and try your first effect</h2>
+<p>After <strong>Play</strong>, get past the menus and stand somewhere with distinct surfaces. Click <strong>Save Checkpoint</strong> below the monitor. Look for <strong>Checkpoint on disk</strong> in the status bar. For a spot you want to keep across sessions, use <strong>Save States → My Save States → Save Current Spot</strong> as well.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Before · clean checkpoint</th>
+<th>After · TPage VRAM Hijack</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="docs/screenshots/game-checkpoint.jpg"><img src="docs/screenshots/game-checkpoint.jpg" alt="Clean wood panels, rug and twin windows at Croft Manor with the Tomb Raider controls visible" /></a></td>
+<td><a href="docs/screenshots/game-hijack.jpg"><img src="docs/screenshots/game-hijack.jpg" alt="The same room with fragments of other textures across the windows, rug and ceiling" /></a></td>
+</tr>
+</tbody>
+</table></div>
+<p>In <strong>Studio → Effects → Instant Effects</strong>, click <strong>TPage VRAM Hijack</strong>. Watch the window frames and rug. The game still draws the same polygons, but some now sample different pages of video memory. Press <strong>U</strong> to compare with the original, then reapply the preset if you undid it.</p>
+<h2 id="Walkthrough-build-a-two-effect-stack">2. Build a two-effect stack</h2>
+<p>Leave <strong>Stack</strong> checked and click <strong>UV Barcode Tear</strong>. The second effect stretches the borrowed textures into bands. Open <strong>Circuit Lab</strong> in the same Effects panel and scroll to <strong>Active Signal Rack</strong>. Click <strong>ON</strong> beside one effect to bypass it, then <strong>BYP</strong> to bring it back. Adjust <strong>Strength</strong> and <strong>Speed</strong> independently.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Save the effect chain</th>
+<th>Save the playable moment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="docs/screenshots/game-rack.jpg"><img src="docs/screenshots/game-rack.jpg" alt="TPage VRAM Hijack and UV Barcode Tear in the rack above the saved Torn wallpaper recipe" /></a></td>
+<td><a href="docs/screenshots/game-scene.jpg"><img src="docs/screenshots/game-scene.jpg" alt="Scenes library showing the Croft Manor bookmark and its Recall and A and B buttons" /></a></td>
+</tr>
+<tr>
+<td>Under <strong>Glitch Recipes</strong>, name the chain and click <strong>Save</strong>. Later, <strong>Stack</strong> adds it to the rack and <strong>Replace</strong> loads it on its own.</td>
+<td>In <strong>Studio → Scenes</strong>, enter a name and click <strong>Save scene</strong>. <strong>Recall</strong> loads the game bookmark and the controls together.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="Walkthrough-find-a-variation-and-mix-it-live">3. Find a variation and mix it live</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Audition nine variations</th>
+<th>Blend the original and the variation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="docs/screenshots/evolution.jpg"><img src="docs/screenshots/evolution.jpg" alt="Evolution showing Live 1 on the running game alongside eight more variations" /></a></td>
+<td><a href="docs/screenshots/game-mix.jpg"><img src="docs/screenshots/game-mix.jpg" alt="A saved Croft Manor scene and a live variation mixed at 50/50 while Timeline records" /></a></td>
+</tr>
+<tr>
+<td>Go to <strong>Studio → Evolution → Capture parent</strong>. Wait for nine PS1 frames to render. Select <strong>Try 1</strong> to apply its settings. <strong>Restore parent</strong> goes back to the original settings.</td>
+<td>With the variation active, choose <strong>Performance → A/B Mix → Set B</strong>. In <strong>Studio → Scenes</strong>, click <strong>→ A</strong> on the scene from step 2. Return to <strong>A/B Mix</strong>, click <strong>Play A</strong> and drag toward B.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Sending a scene to a slot copies its controls without jumping back to its saved position. The fader interpolates shared settings. Switches change halfway through. For a more predictable variation, use <strong>Lock parameters</strong> before <strong>Generate 9</strong>.</p>
+<h2 id="Walkthrough-perform-record-and-recover">4. Perform, record and recover</h2>
+<p>Press <strong>T</strong> to start recording controls. Move the fader, switch to <strong>Performance → Live</strong> and hit <strong>CLUT Memory Rot</strong> to change which palettes the game reads. Press <strong>T</strong> again to finish. The <strong>REC</strong> indicator opens Timeline from any workspace.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Keep an editable performance</th>
+<th>Export a clip</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="docs/screenshots/game-timeline.jpg"><img src="docs/screenshots/game-timeline.jpg" alt="Timeline showing an eight-second take with seven events and the saved take below it" /></a></td>
+<td><a href="docs/screenshots/capture.jpg"><img src="docs/screenshots/capture.jpg" alt="Capture dialog with a 15-second game replay buffered and a five-second GIF selected" /></a></td>
+</tr>
+<tr>
+<td>Open <strong>Studio → Timeline</strong>, name the take and click <strong>Save take</strong>. Press <strong>Y</strong> to play or stop it. <strong>Loop</strong> repeats the control moves from the current game position.</td>
+<td>Click <strong>Capture...</strong> below the monitor. Check the buffered time, choose a length and click <strong>Save replay · WebM</strong> or <strong>Save animated GIF</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Press <strong>L</strong> to save a replay immediately while the moment is still in the buffer. When you're done, <strong>Reset to Clean</strong> returns to your checkpoint. For a single unwanted edit, try <strong>Undo</strong> first. <strong>Stop All</strong> clears the rack's undo history.</p>
+<p>For the differences between recipes, bookmarks and scenes, see <a href="#Workspaces">Workspaces</a>. For audio and longer videos, see <a href="#Capture">Capture</a>.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Game-corruption">
+<h1 id="Game-corruption-corrupting-games">Corrupting games</h1>
+<p>Start with the part of the game you want to change. The <strong>Apply to</strong> row, the <strong>Memory Target</strong> buttons and the rack address different parts of the PS1.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>What you want to change</th>
+<th>Where to start</th>
+<th>What the control affects</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Which textures a surface shows</td>
+<td><strong>Instant Effects → TPage VRAM Hijack</strong></td>
+<td>Redirects texture lookups while the GPU draws. Each preset has its own targets.</td>
+</tr>
+<tr>
+<td>Colors on indexed surfaces</td>
+<td><strong>Instant Effects → CLUT Memory Rot</strong></td>
+<td>Changes which color lookup table (CLUT) a polygon reads. Direct-color textures may look unchanged.</td>
+</tr>
+<tr>
+<td>How a texture wraps around a model</td>
+<td><strong>Instant Effects → UV Barcode Tear</strong></td>
+<td>Stretches or repeats strips by changing texture coordinates.</td>
+</tr>
+<tr>
+<td>Pixels in one texture or screen region</td>
+<td><strong>Apply to → Glitch &amp; Warp → Live Texture &amp; Video FX</strong></td>
+<td>Writes to the selected rectangle in video memory (VRAM). <strong>Images</strong> and <strong>RAM Art</strong> also use this selection.</td>
+</tr>
+<tr>
+<td>Geometry or game data</td>
+<td><strong>Glitch &amp; Warp → Memory Target</strong></td>
+<td>Changes the selected structure or range in main memory (RAM). Save a checkpoint first.</td>
+</tr>
+<tr>
+<td>Sound and motion</td>
+<td><strong>Circuit Lab → SPU Audio</strong> or <strong>Patchbay</strong></td>
+<td>Changes the PS1 sound processor (SPU) or uses a signal to drive an effect.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Nothing changed?</strong> Resume playback, move into a 3D area and try a different surface. Loading screens, movies and menus can use different drawing paths. For texture edits, click <strong>Auto-Find</strong> after entering a new area. Turn <strong>Stack</strong> off to audition a preset on its own. Turn it back on to combine effects.</p>
+<h2 id="Game-corruption-pick-a-surface-on-screen">Pick a surface on screen</h2>
+<p><a href="docs/screenshots/pick-surface.jpg"><img src="docs/screenshots/pick-surface.jpg" alt="A small wall section selected on the cabin, with the matching PS1 texture and the result of Bit rotate" /></a></p>
+<ol>
+<li>Save a checkpoint in a textured scene. In <strong>Studio → Effects → Surfaces</strong>, click <strong>Pick</strong>, then click the PS1 screen. Pause for a moving target. The studio maps textured polygons in RAM to likely texture coordinates. Choose another thumbnail if several polygons overlap.</li>
+<li>Try <strong>Bit rotate</strong> at a low amount, then <strong>Corrupt</strong>. For one-click edits, enable <strong>Corrupt immediately on pick</strong>. <strong>Brush</strong> paints along the pointer's path with the selected radius. <strong>Unpin</strong> lets you switch textures. The same patch can appear on several objects.</li>
+<li>Use <strong>Bend live</strong> to distort geometry that uses this area. <strong>Stop bend</strong> ends the live effect. Use <strong>Undo</strong> for texture writes. <strong>To synth</strong> saves a decoded copy to the local texture bank.</li>
+<li><strong>Textures</strong> lists the pages and palettes found in the current polygon lists. Indexed textures use a color lookup table (CLUT). <strong>Cycle palette</strong> changes every surface sharing that palette. <strong>Target VRAM</strong> selects the source words for inspection.</li>
+</ol>
+<p>Pre-rendered movies, sprites and games that reuse packet memory can leave few matches. Try another frame, or choose <strong>Textures → Decode a Video Memory selection</strong>. Drag over the raw data in Video Memory, choose 4, 8 or 15 bits per pixel and enter the CLUT origin for indexed textures. Check the decoded preview before writing.</p>
+<h2 id="Game-corruption-game-profiles-and-3d-controls">Game profiles and 3D controls</h2>
+<p>Check the badge beside <strong>Instant Effects</strong>. The studio reads the disc boot serial when available and falls back to serial detection in emulated RAM. A filename alone cannot activate special controls. A recognized game adds controls below the monitor and named memory targets. Other titles use <strong>Hardware GPU Auto-Detect</strong>. Start with the generic GPU presets, then scan for targets in <a href="#Memory">Laboratory</a>. Different regions and revisions can store data in different places.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Profile</th>
+<th>Try this in gameplay</th>
+<th>Return the sliders to normal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tomb Raider · <code>SLUS_001.52</code></td>
+<td>Stand near a doorway. Raise <strong>Cave Wall Melt</strong> a little and toggle <strong>Light Pulse</strong>. Compare the walls with <strong>Lara Body Warp</strong> on the character.</td>
+<td><strong>Reset TR1</strong></td>
+</tr>
+<tr>
+<td>Dead or Alive · <code>SLUS_006.06</code></td>
+<td>In a fight, raise <strong>Fighter 1 Warp</strong> while leaving <strong>Fighter 2 Warp</strong> at zero. Toggle <strong>Arena Wave</strong> to move the stage.</td>
+<td><strong>Reset DOA</strong></td>
+</tr>
+<tr>
+<td>Germs · <code>SLPS_021.07</code></td>
+<td>On a street, try <strong>TPage / VRAM Bleed</strong> and <strong>CLUT Palette Rot</strong> separately. Change <strong>Camera FOV</strong> to stretch the view.</td>
+<td><strong>Reset Germs</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Jump to another area.</strong> With a matching disc running, <strong>Save States → Chapter Warp → Warp Here</strong> offers 16 Tomb Raider destinations and 12 Germs chapters. Save a named spot first. Loading a bookmark or jumping to another chapter updates the clean checkpoint. Use <strong>Export Pack</strong> and <strong>Import Pack</strong> to move bookmarks between installations that have the matching disc.</p>
+<p><strong>Matching a bookmark.</strong> New disc bookmarks include a SHA-256 fingerprint of the image. For a CUE this covers the layout and all referenced tracks. Repacking an image, changing formats or changing revisions can prevent a match. Load your matching copy before importing a pack or retrying a moved bookmark. The studio never guesses from a similar title. Old bookmarks without fingerprints can check only the serial or, for an unidentified local disc, its original path. A serial alone cannot distinguish every revision.</p>
+<h2 id="Game-corruption-tear-just-the-walls">Tear just the walls</h2>
+<ol>
+<li>Click <strong>Save Checkpoint</strong>. Switch the monitor to <strong>Video Memory</strong>. Choose <strong>Cave &amp; Wall Textures</strong> in Tomb Raider, <strong>Active Textures</strong> where available, or drag a rectangle over a texture page. The status bar shows the target.</li>
+<li>Return to <strong>PS1 Screen</strong>. Open <strong>Studio → Effects → Glitch &amp; Warp</strong> and scroll to <strong>Live Texture &amp; Video FX</strong>. Choose <strong>VHS Tear</strong>, set <strong>Intensity</strong> to <strong>25%</strong>, leave <strong>Live</strong> off and click <strong>Apply Effect Once</strong>.</li>
+<li>Look at the window frames and wall panels. At Croft Manor the vertical window detail smears into strips. Press <strong>U</strong> to restore the previous pixels. If a game redraws the texture immediately, try <strong>Live</strong> briefly. Switch it off before changing targets.</li>
+</ol>
+<div class="table"><table>
+<thead>
+<tr>
+<th>One-shot texture edit</th>
+<th>A sound-driven effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="docs/screenshots/game-vhs.jpg"><img src="docs/screenshots/game-vhs.jpg" alt="Glitch and Warp with VHS Tear selected, Intensity at 25 percent and Live unchecked" /></a></td>
+<td><a href="docs/screenshots/game-patchbay.jpg"><img src="docs/screenshots/game-patchbay.jpg" alt="Patchbay with Music Bass driving GPU Polygon Shatter through a cable at 40 percent gain" /></a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="Game-corruption-make-the-room-move-to-the-bass">Make the room move to the bass</h2>
+<ol>
+<li>In <strong>Studio → Effects → Circuit Lab → Patchbay</strong>, choose <strong>Demo Beat</strong> or <strong>Load Song...</strong>. Watch the three frequency meters. If you prefer in-game effects as the source, skip the song and select <strong>PS1 SPU Audio (In-Game SFX)</strong> in the next step.</li>
+<li>Set <strong>Live Signal Source</strong> to <strong>Music Bass (20–180 Hz)</strong> and <strong>Hardware Destination</strong> to <strong>GPU: Polygon Shatter</strong>. Start with <strong>Signal Gain</strong> at <strong>40%</strong>. Click <strong>+ Plug Patch Cable</strong>.</li>
+<li>Watch for breaks in the room geometry on each kick. Select <strong>Bass</strong> and adjust <strong>Center Freq</strong>, <strong>Width</strong> and <strong>Threshold</strong> until the meter responds to the part of the song you want. Change the connected cable's <strong>Gain</strong> in <strong>Active Signal Rack</strong>.</li>
+<li>Click <strong>ON</strong> to compare the picture with the cable bypassed. Click <strong>×</strong> to remove that cable or <strong>Unplug All</strong> to clear the rack. The audio player's <strong>Stop</strong> button ends the external source.</li>
+</ol>
+<h2 id="Game-corruption-more-experiments">More experiments</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Tool in Studio → Effects</th>
+<th>Try it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Circuit Lab → GPU</strong></td>
+<td>Select <strong>H-Sync Wave</strong> once, set <strong>Bend Strength</strong> to 25%, <strong>Motion Speed</strong> to 35 and <strong>Poly Reach</strong> to 100%. Click <strong>+ Stack GPU Bend</strong>. Adjust the new row in the rack. Double-clicking an effect pad adds it immediately.</td>
+</tr>
+<tr>
+<td><strong>Circuit Lab → Radar</strong></td>
+<td>Click <strong>Scan Radar</strong> while moving. Pick <strong>3D Vertex Clusters</strong>, choose <strong>Sine Breathe</strong>, start with low depth and click <strong>+ Stack Living Wave</strong>. The scan is an estimate. Save a checkpoint before trying a wave.</td>
+</tr>
+<tr>
+<td><strong>Circuit Lab → SPU Audio</strong></td>
+<td>While sound effects are playing, choose <strong>24-Voice Pitch</strong>. Start with a low <strong>SPU Depth</strong> and click <strong>+ Stack SPU Audio Bend</strong>. Listen in the emulator. Game audio is absent from the browser recording.</td>
+</tr>
+<tr>
+<td><strong>Circuit Lab → Organs &amp; VRAM</strong></td>
+<td>Name a sample and click <strong>Harvest</strong>. With a checkpoint saved, try <strong>Tex</strong> for textures, <strong>Pal</strong> for palettes or <strong>Both</strong>. Use <strong>Restore</strong> to bring back the original material.</td>
+</tr>
+<tr>
+<td><strong>Images</strong></td>
+<td>Select a small texture region first. Drop in an image or click <strong>Glitch Bars</strong>. This can apply the image immediately. Try <strong>Tile</strong> and <strong>PS1 Retro Crunch</strong>. <strong>Stamp Once &amp; Let PS1 Smear It</strong> releases the live pin and writes a single copy.</td>
+</tr>
+<tr>
+<td><strong>RAM Art</strong></td>
+<td>Select a video region, choose <strong>Live Running PS1 Memory</strong> and click <strong>Paint Once</strong>. Move <strong>Scrub Through Memory</strong> to change the source or enable <strong>Stream</strong> to keep painting. <strong>Mix Dump Into Live Game</strong> writes to game RAM and can disrupt gameplay.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Browse the <a href="#Effects">effects reference</a> to choose a signal or compare presets. See <a href="#Recovery-and-shortcuts">Recovery and shortcuts</a> if the game stops responding.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Effects">
+<h1 id="Effects-effects">Effects</h1>
+<p>Try <strong>3D Test Scene → Wave</strong> at 55% and watch the edges of the cabin. Click <strong>Clear</strong>. To keep those edges straight while the paint moves, add <strong>Liquid UVs</strong> in Circuit Lab. The first effect moves the corners of polygons. The second moves the texture on them.</p>
+<p>In a game, start in a textured 3D area. Menus and movies may barely respond. <strong>Save Checkpoint</strong> before editing memory. <strong>Undo</strong> reverses the last change and <strong>Reset to Clean</strong> returns to your checkpoint. <strong>Stop All</strong> ends active effects and clears rack history. Some changes to memory can remain.</p>
+<h2 id="Effects-quick-effects-for-games-and-the-cabin">Quick effects for games and the cabin</h2>
+<p>In <strong>Simple</strong>, click a picture and drag <strong>Strength</strong>. Each choice replaces the previous quick effect. <strong>Clear</strong> removes it while keeping any other rack modules you added in Advanced. <strong>Surprise me</strong> chooses a different tile.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Quick effect</th>
+<th>What to watch</th>
+<th>Same effect in Circuit Lab</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wave</td>
+<td>Vertical edges ripple from side to side.</td>
+<td>H-Sync Wave</td>
+</tr>
+<tr>
+<td>Melt</td>
+<td>Sections of the scene sag at different rates.</td>
+<td>Gravity Melt</td>
+</tr>
+<tr>
+<td>Twist</td>
+<td>Corners turn around the center of the screen.</td>
+<td>Vortex Swirl</td>
+</tr>
+<tr>
+<td>Color shift</td>
+<td>Colors cycle across shaded faces.</td>
+<td>Gouraud Acid</td>
+</tr>
+<tr>
+<td>Shatter</td>
+<td>Whole triangles and quads break away from their neighbors.</td>
+<td>Polygon Shatter</td>
+</tr>
+<tr>
+<td>Spikes</td>
+<td>One corner stretches out from each affected face.</td>
+<td>Geo Spikes</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="Effects-instant-effects">Instant Effects</h2>
+<p>Open <strong>Advanced → Studio → Effects</strong>. The badge identifies the active game profile. Each preset chooses its own targets. Turn <strong>Stack</strong> off to try presets separately. Leave it on to combine them. In <strong>Circuit Lab → Active Signal Rack</strong>, click <strong>ON</strong> to bypass a module and <strong>BYP</strong> to hear or see it again.</p>
+<h3 id="Effects-games">Games</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TPage VRAM Hijack</td>
+<td>Surfaces read other texture pages or color depths. Pieces of the screen can appear on walls.</td>
+</tr>
+<tr>
+<td>CLUT Memory Rot</td>
+<td>Indexed textures read colors from other palette locations. Direct-color textures can stay unchanged.</td>
+</tr>
+<tr>
+<td>UV Barcode Tear</td>
+<td>The GPU stretches narrow strips of a texture across a surface.</td>
+</tr>
+<tr>
+<td>Polygon Razor Spikes</td>
+<td>Changes to coordinate bits make corners jump, leaving sharp stray triangles.</td>
+</tr>
+<tr>
+<td>GP0 Vector Wireframe</td>
+<td>Outlines replace filled polygons.</td>
+</tr>
+<tr>
+<td>Depth Collapse &amp; Dark-Matter</td>
+<td>Draw order changes and overlapping surfaces darken each other.</td>
+</tr>
+<tr>
+<td>Hall of Mirrors (No-Clear)</td>
+<td>Old frames linger as the texture pattern repeats. Move the camera to build trails.</td>
+</tr>
+<tr>
+<td>RAM Texture Storm</td>
+<td>A scrolling stream of game memory replaces texture data.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="Effects-game-specific-presets">Game-specific presets</h3>
+<p>Recognized discs offer a selection of the presets above plus their own effects. Try these after the level or fight has loaded.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Game</th>
+<th>Preset</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tomb Raider</td>
+<td>Cave Vertex Bit-Rot</td>
+<td>Flips bits in room coordinates, breaking up walls and floors.</td>
+</tr>
+<tr>
+<td>Tomb Raider</td>
+<td>Skeletal Mesh Fracture</td>
+<td>Distorts individual meshes in Lara’s body.</td>
+</tr>
+<tr>
+<td>Tomb Raider</td>
+<td>Inside-Out Dark-Matter</td>
+<td>Reverses draw order and darkens overlaps. Look for distant rooms appearing in front of closer walls.</td>
+</tr>
+<tr>
+<td>Tomb Raider</td>
+<td>Hall of Mirrors Void</td>
+<td>Combines frame trails with tiling textures.</td>
+</tr>
+<tr>
+<td>Dead or Alive</td>
+<td>Fighter Mesh Bit-Rot</td>
+<td>Distorts the shapes of both fighters.</td>
+</tr>
+<tr>
+<td>Dead or Alive</td>
+<td>Broken Rig Joint Snap</td>
+<td>Changes the offsets between joints, stretching or displacing limbs.</td>
+</tr>
+<tr>
+<td>Dead or Alive</td>
+<td>Depth Collapse &amp; X-Ray</td>
+<td>Shuffles draw order and uses subtractive blending for dark silhouettes.</td>
+</tr>
+<tr>
+<td>Germs</td>
+<td>TMD Vertex Bit-Rot</td>
+<td>Displaces vertices in the town’s building and street models.</td>
+</tr>
+<tr>
+<td>Germs</td>
+<td>Void Smear (No-Clear)</td>
+<td>Skips screen clears and drops backdrop polygons so previous frames show through.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="Effects-d-test-scene">3D Test Scene</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Twist 3D Mesh</td>
+<td>Bends the cabin, trees and landscape in memory once.</td>
+</tr>
+<tr>
+<td>Pulsing 3D Melt Loop</td>
+<td>Repeatedly warps and restores the scene geometry.</td>
+</tr>
+<tr>
+<td>Acid Scene Textures</td>
+<td>Rotates color bits across all four scene textures once.</td>
+</tr>
+<tr>
+<td>VHS Texture Tear</td>
+<td>Continuously shifts horizontal rows in the scene textures.</td>
+</tr>
+<tr>
+<td>Mirror House Feedback</td>
+<td>Copies the live picture into the house texture. Move closer to see the repeated image.</td>
+</tr>
+<tr>
+<td>RAM Mountain Texture</td>
+<td>Streams scrolling memory data onto the mountain.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="Effects-gpu-controls">GPU controls</h2>
+<p>Open <strong>Circuit Lab → GPU</strong>. Choose a pad, set <strong>Bend Strength</strong>, <strong>Motion Speed</strong> and <strong>Poly Reach</strong>, then click <strong>+ Stack GPU Bend</strong>. Lower <strong>Poly Reach</strong> to affect fewer polygons. The six pads in the Quick effects table are also available here.</p>
+<h3 id="Effects-textures-and-color">Textures and color</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Pad</th>
+<th>What changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TPage Hijack</td>
+<td>Redirects texture reads to other parts of video memory, sometimes changing the color depth too.</td>
+</tr>
+<tr>
+<td>TPage Roulette</td>
+<td>Cycles texture pages and palette rows together.</td>
+</tr>
+<tr>
+<td>CLUT Rot</td>
+<td>Changes where the GPU looks up palette colors. CLUT means color lookup table.</td>
+</tr>
+<tr>
+<td>UV Barcodes</td>
+<td>Squeezes the texture coordinates (UVs) into bands.</td>
+</tr>
+<tr>
+<td>Liquid UVs</td>
+<td>Slides the texture smoothly over the surface.</td>
+</tr>
+<tr>
+<td>Flat Low-Poly</td>
+<td>Samples a single texture pixel across a face, giving it a flat patch of color.</td>
+</tr>
+<tr>
+<td>Screen Mirror Tex</td>
+<td>Maps the live screen onto polygons. Try a slow camera turn.</td>
+</tr>
+<tr>
+<td>Tex Window Tile</td>
+<td>Repeats and scrolls a smaller window of texture data.</td>
+</tr>
+<tr>
+<td>Acid Void Sky</td>
+<td>Cycles the background clear color. Look for gaps between polygons.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="Effects-shape-depth-and-transparency">Shape, depth and transparency</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Pad</th>
+<th>What changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Poly Bit-Crush</td>
+<td>Alters bits in screen coordinates for sudden jumps and spikes.</td>
+</tr>
+<tr>
+<td>Cubist Snap</td>
+<td>Snaps corners to a coarse grid.</td>
+</tr>
+<tr>
+<td>Kaleidoscope</td>
+<td>Folds geometry across the screen’s center axes.</td>
+</tr>
+<tr>
+<td>Wireframe</td>
+<td>Draws edges around faces.</td>
+</tr>
+<tr>
+<td>Point Cloud</td>
+<td>Shows vertices as dots.</td>
+</tr>
+<tr>
+<td>Inside-Out 3D</td>
+<td>Reverses the draw order, bringing distant objects forward.</td>
+</tr>
+<tr>
+<td>Z-Scramble</td>
+<td>Shuffles which surfaces draw on top.</td>
+</tr>
+<tr>
+<td>Dark-Matter</td>
+<td>Subtracts incoming colors from the picture behind them, creating dark ghosts.</td>
+</tr>
+<tr>
+<td>X-Ray Glass</td>
+<td>Enables translucent drawing so overlapping objects can show through.</td>
+</tr>
+<tr>
+<td>Hall of Mirrors</td>
+<td>Suppresses screen clears. Moving shapes leave trails where the game leaves pixels untouched.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="Effects-edit-a-texture-or-video-memory">Edit a texture or video memory</h2>
+<p><strong>Surfaces → Pick</strong> finds a texture under the pointer. Choose <strong>Bit rotate</strong> to alter colors or palette indices, <strong>Row slip</strong> to slide rows sideways, or <strong>Mosaic</strong> to group pixels into blocks. Click <strong>Corrupt</strong> for the texture or use <strong>Brush</strong> on a smaller area. <strong>Cycle palette</strong> changes colors everywhere that palette is shared.</p>
+<p><strong>Bend live</strong> limits <strong>Spikes</strong>, <strong>Gravity melt</strong>, <strong>Liquid UV</strong> or <strong>Cubist snap</strong> to polygons using the selected texture area. <strong>Stop bend</strong> ends the live effect.</p>
+<h3 id="Effects-glitch-warp">Glitch &amp; Warp</h3>
+<p>Choose an <strong>Apply to</strong> region. Under <strong>Live Texture &amp; Video FX</strong>, start with <strong>Apply Effect Once</strong>. Try <strong>Live</strong> if the game keeps repainting the area.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Effect</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Feedback</td>
+<td>Blends a shifted copy of the screen area into the selection.</td>
+</tr>
+<tr>
+<td>VHS Tear</td>
+<td>Shifts rows sideways with a mix of waves and jitter.</td>
+</tr>
+<tr>
+<td>Neon Shift</td>
+<td>Rotates bits in the selected pixels. Adjust <strong>Color Warp</strong> to change the rotation.</td>
+</tr>
+<tr>
+<td>Scramble</td>
+<td>Swaps values at random locations. On a palette, this redistributes colors across every texture that uses it.</td>
+</tr>
+<tr>
+<td>Pixel Melt</td>
+<td>Sorts bright runs of pixels by brightness along each row. Higher intensity includes darker pixels.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Images</strong> lets you import a picture or generate <strong>Neon Plasma</strong>, <strong>Retro Grid</strong> or <strong>Glitch Bars</strong>. Choose your target first because loading a picture can apply it immediately. <strong>PS1 Retro Crunch</strong> reduces color detail, <strong>Color Glitch</strong> shifts bits and <strong>VHS Tear</strong> offsets rows.</p>
+<p><strong>RAM Art</strong> treats live memory or a saved dump as pixels. <strong>Paint Once</strong> writes one copy and <strong>Stream</strong> keeps updating it. <strong>Mix Dump Into Live Game</strong> writes into game RAM and can interrupt gameplay.</p>
+<h3 id="Effects-circuit-lab-organs-vram">Circuit Lab → Organs &amp; VRAM</h3>
+<p>Use <strong>Harvest</strong> to collect textures and palettes. <strong>Replace</strong> copies the sample, <strong>50/50 Blend</strong> mixes it with the current data and <strong>XOR Fuse</strong> combines their bits. <strong>Restore</strong> brings back the original material.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>VRAM effect</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H-Sync Textures</td>
+<td>Waves pass across rows in the active textures.</td>
+</tr>
+<tr>
+<td>RGB555 Palettes</td>
+<td>Color channels swap and rotate through different bit positions.</td>
+</tr>
+<tr>
+<td>Texture Smear</td>
+<td>Offset copies of the original texture leave changing traces in the current one.</td>
+</tr>
+<tr>
+<td>Screen→Tex</td>
+<td>A section of the screen moves across texture memory.</td>
+</tr>
+<tr>
+<td>Thermal Tex Drip</td>
+<td>Bright pixels streak downward over darker areas.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>PS1 Dither</strong> changes the grain in gradients. <strong>B&amp;W FMV</strong> turns decoded movies monochrome. <strong>CD-ROM Disc Scratch</strong> simulates disc read errors and may interrupt loading. Set it to 0% to stop the simulation.</p>
+<h2 id="Effects-game-ram-and-living-waves">Game RAM and living waves</h2>
+<p>In <strong>Glitch &amp; Warp</strong>, choose a <strong>Memory Target</strong> and keep <strong>Auto-Loop</strong> off for a first pass. On ordinary RAM ranges, <strong>Bend Shapes</strong> adds or subtracts small amounts, <strong>Bit Glitch</strong> flips bits and <strong>Chaos</strong> writes random values. <strong>Freeze Warp</strong> holds changed values in place until <strong>Unfreeze</strong>. Named game targets can translate the same buttons into specific changes to rooms, characters or lighting.</p>
+<p>In <strong>Circuit Lab → Radar</strong>, click <strong>Scan Radar</strong> while moving. Choose a target group, keep <strong>Wave Depth</strong> low and click <strong>+ Stack Living Wave</strong>. The scan estimates which addresses control motion. A wrong guess can freeze the game. <strong>Bake Permanent</strong> writes the changes into live RAM.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Wave</th>
+<th>How the values move</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sine Breathe</td>
+<td>Rise and fall smoothly around the starting values.</td>
+</tr>
+<tr>
+<td>Saw Drift</td>
+<td>Ramp from one extreme to the other, then jump back.</td>
+</tr>
+<tr>
+<td>Chaos Pulse</td>
+<td>Switch briefly to a displaced value on each cycle.</td>
+</tr>
+<tr>
+<td>Bit-Rot</td>
+<td>Flip a different bit as the wave advances.</td>
+</tr>
+<tr>
+<td>Gravity Pull</td>
+<td>Drift away from the original value, then start over.</td>
+</tr>
+<tr>
+<td>Harmonic Swap</td>
+<td>Exchange values in pairs for half a cycle, then restore them.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="Effects-sound-and-the-patchbay">Sound and the patchbay</h2>
+<p>Open <strong>Circuit Lab → SPU Audio</strong> while the game is playing sounds. Start with low <strong>SPU Depth</strong> and click <strong>+ Stack SPU Audio Bend</strong>. Listen in the emulator. The browser’s video stream carries no game audio.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Effect</th>
+<th>What to listen for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Infinite Reverb</td>
+<td>Long metallic echoes across the sound channels.</td>
+</tr>
+<tr>
+<td>24-Voice Pitch</td>
+<td>Pitches sweep up and down with different offsets per voice.</td>
+</tr>
+<tr>
+<td>Hardware FM</td>
+<td>One voice modulates the pitch of its neighbor.</td>
+</tr>
+<tr>
+<td>Hardware Noise</td>
+<td>Noise replaces samples on affected voices.</td>
+</tr>
+<tr>
+<td>ADSR Drone</td>
+<td>Short sounds linger as their envelopes stretch.</td>
+</tr>
+<tr>
+<td>Loop Hijack</td>
+<td>Samples repeat from new positions and stutter.</td>
+</tr>
+<tr>
+<td>3D Tex → Audio</td>
+<td>Texture bytes play as short audio samples.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>PS1 SPU Tape Speed</strong> changes playback speed. <strong>SPU Filter</strong> controls how smoothly the sound chip interpolates samples. <strong>Mono SPU</strong> combines the stereo channels.</p>
+<p>In <strong>Patchbay</strong>, choose <strong>Demo Beat</strong>, connect <strong>Music Bass</strong> to <strong>GPU: Polygon Shatter</strong> and click <strong>+ Plug Patch Cable</strong>. Select <strong>Bass</strong> and raise <strong>Threshold</strong> if the scene breaks apart continuously. Lower <strong>Gain</strong> in the rack if each kick moves the pieces too far.</p>
+<p><strong>Hot Motion Crosswire</strong> uses the signal to control how many pairs of changing RAM addresses interact. <strong>Direct Feed</strong> copies one value to another address. <strong>Bitwise XOR</strong> flips matching bit positions in the original destination value. <strong>Wave Blend (+)</strong> adds a quarter of the source value to the original. Save a checkpoint first.</p>
+<h2 id="Effects-video-synth">Video Synth</h2>
+<p>Choose <strong>Julia Bloom</strong> and try <strong>Afterglow</strong>. In Simple, <strong>Strength</strong> scales the selected mix. Picking a new tile replaces the six effect sliders and keeps modulation routes. In <strong>Advanced → Studio → Effects</strong>, enable <strong>Stack</strong> to keep the higher value of each slider when adding another preset.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>Main slider</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Razorwire</td>
+<td>Vertex tear</td>
+<td>Stretches corners into spikes with a few missing and crossed fragments.</td>
+</tr>
+<tr>
+<td>Dropout</td>
+<td>Packet loss</td>
+<td>Omits parts of the drawing list and leaves faint colored echoes.</td>
+</tr>
+<tr>
+<td>Bit rot</td>
+<td>Color rot</td>
+<td>Breaks up shaded colors with a slight echo.</td>
+</tr>
+<tr>
+<td>Bad sync</td>
+<td>Scan slip</td>
+<td>Slides horizontal strips of the previous frame out of alignment.</td>
+</tr>
+<tr>
+<td>Crosswire</td>
+<td>Splice</td>
+<td>Swaps endpoints and rearranges draw order, with a small amount of tearing.</td>
+</tr>
+<tr>
+<td>Afterglow</td>
+<td>RGB echo</td>
+<td>Offsets the color channels of the previous frame.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Corrupt Synth</strong> picks three sliders at random. <strong>Reset sliders</strong> zeros all six. If the pattern still breaks up, a route may be turning an effect back up. <strong>Clear FX</strong> removes those routes too, keeping picture and motion controls.</p>
+<p>Under <strong>Modulation matrix</strong>, each routing preset replaces the current routes. <strong>Beat damage</strong> sends bass to tearing, mids to echo, highs to color rot and beats to scan slip. <strong>Motion</strong> drives warp, hue, trails and symmetry. <strong>LFO drift</strong> moves rotation, zoom, hue and warp even in silence. Turn <strong>Auto response</strong> down to zero to isolate your own routes.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Memory">
+<h1 id="Memory-ram-and-video-memory">RAM and video memory</h1>
+<p>Save a checkpoint and a named bookmark before writing to memory. You can inspect data without changing it.</p>
+<h2 id="Memory-find-a-target">Find a target</h2>
+<p><strong>Find RAM by movement.</strong> In <strong>Laboratory → Discover</strong>, expand <strong>Find RAM by movement</strong>. With the game running, stand still and click <strong>1. Sample idle</strong>. Click <strong>2. Sample action</strong> and turn or walk when prompted. Repeat the action pass to keep only addresses that changed on every pass and stayed quiet at idle. The <strong>Activity</strong> list ranks candidate ranges. <strong>Inspect</strong> or <strong>Save</strong> a result before using it as a RAM target. Animation and timers can still cause false matches.</p>
+<p><a href="docs/screenshots/game-discover.jpg"><img src="docs/screenshots/game-discover.jpg" alt="Video Memory showing the screen buffers, color palettes and texture pages alongside the Tomb Raider RAM activity scan" /></a></p>
+<p>Open <strong>Laboratory → Discover → Scan game</strong> during movement. Each block in the heatmap covers 4 KiB of main memory. Brighter blocks changed more during the scan. Use <strong>Textures</strong>, <strong>Geometry</strong>, <strong>Lighting</strong> and <strong>Activity</strong> to narrow the results. A busy block might hold a timer, animation or drawing commands. Scan results are clues, and the same address can serve a different purpose after a level change.</p>
+<h2 id="Memory-edit-a-texture">Edit a texture</h2>
+<p><a href="docs/screenshots/game-vram.jpg"><img src="docs/screenshots/game-vram.jpg" alt="VRAM editor with a 256 by 256 selection starting at 448, 0, brush controls, Invert and Undo write" /></a></p>
+<p>In <strong>Video Memory</strong>, drag a small rectangle and choose <strong>Laboratory → VRAM → Read selection</strong>. Paint, Shift-click to sample a color, or try <strong>Invert</strong>. Edits stay in the preview until <strong>Write changes</strong>. <strong>Undo write</strong> reverses that write.</p>
+<p>The VRAM preview interprets raw words as 15-bit color. Indexed textures often look like noise because the GPU uses a separate palette to draw them. <strong>Target VRAM</strong> passes the region to Studio. Stop any live texture loop or image pin before switching regions. <strong>Profile</strong> keeps saved game targets separate from synth targets.</p>
+<h2 id="Memory-inspect-a-range-of-ram">Inspect a range of RAM</h2>
+<ol>
+<li>Click a heatmap block or <strong>Inspect</strong> a RAM result. In <strong>RAM</strong>, turn on <strong>Live · 2 Hz</strong>. Move, then stand still. Amber bytes changed between reads.</li>
+<li>Click <strong>Use readout</strong> to match the range to the displayed bytes. Narrow the start and end if needed. Name the range and choose <strong>Save target</strong> to keep it in <strong>Profile</strong>.</li>
+<li>To experiment, save a checkpoint and turn <strong>Auto-Loop</strong> off. Click <strong>Target RAM</strong>, then return to <strong>Studio → Effects → Glitch &amp; Warp</strong>. Choose <strong>Bend Shapes</strong>, lower <strong>Glitch Strength</strong> to <strong>Subtle</strong>, and click <strong>Corrupt Shapes</strong> once.</li>
+</ol>
+<p><strong>Target RAM</strong> only selects the range. Applying an effect to arbitrary RAM can freeze the game or change its state. Keep a named save and avoid saving in-game while experimenting.</p>
+<p>For indexed textures, start with <a href="#Game-corruption-pick-a-surface-on-screen">picking a surface</a>. For buffer addresses in the synth, see <a href="#Video-Synth-inspect-synth-video-memory">Video Synth</a>.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Video-Synth">
+<h1 id="Video-Synth-ps1-video-synth">PS1 Video Synth</h1>
+<p>Choose <strong>Video Synth</strong> on the title screen, then <strong>Demo Beat</strong> for a 128 BPM pulse. If another program is running, save your progress and choose <strong>Load Game / BIOS → Video Synth</strong>. Confirm to replace the current PS1 session. In <strong>Simple</strong>, select <strong>Julia Bloom</strong> under <strong>Visual pattern</strong>, then try <strong>Afterglow</strong>. Drag on the monitor to change the shape and color.</p>
+<p><a href="docs/screenshots/simple-synth.jpg"><img src="docs/screenshots/simple-synth.jpg" alt="Julia Bloom in Simple mode with Afterglow, pattern selector and audio controls" /></a></p>
+<p>The six synth effects adjust the same faders you see in <strong>Advanced → Studio → Effects</strong>. Choosing a tile replaces the manual fader mix. <strong>Clear</strong> zeros those faders and leaves audio routing in place. <strong>Undo</strong> brings the mix back.</p>
+<p>Choose <strong>Advanced → Studio → Synth</strong>, then <strong>Originals</strong> or <strong>Fractals &amp; video</strong> to browse eleven patterns.</p>
+<p><a href="docs/screenshots/synth.jpg"><img src="docs/screenshots/synth.jpg" alt="Crystal Grove with the six synth patterns and live Demo Beat levels" /></a></p>
+<p>Video Synth boots its own PS1 program, <code>homebrew/synth.exe</code>. It draws the geometry, shading, feedback and corruption on the emulated PS1 GPU at 320 × 240. It has its own profile, bookmarks and recovery saves. The cabin executable and textures stay unloaded.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th style="text-align: center;">Julia Bloom</th>
+<th style="text-align: center;">Crystal Grove</th>
+<th style="text-align: center;">Hypercube</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><img src="public/synth-3.png" alt="Nested contours of a moving Julia set" /></td>
+<td style="text-align: center;"><img src="public/synth-5.png" alt="Recursively branching crystal prisms" /></td>
+<td style="text-align: center;"><img src="public/synth-6.png" alt="Rotating projections of nested tesseracts" /></td>
+</tr>
+<tr>
+<td style="text-align: center;"><strong>Spiral Tunnel</strong></td>
+<td style="text-align: center;"><strong>Kaleidoscope</strong></td>
+<td style="text-align: center;"><strong>Ribbon Orbit</strong></td>
+</tr>
+<tr>
+<td style="text-align: center;"><img src="public/synth-1.png" alt="Violet spiral of illuminated rings" /></td>
+<td style="text-align: center;"><img src="public/synth-2.png" alt="Green and blue crystal petals" /></td>
+<td style="text-align: center;"><img src="public/synth-4.png" alt="Intertwined ribbons with rainbow trails" /></td>
+</tr>
+</tbody>
+</table></div>
+<p>Drag horizontally on the PS1 screen to change hue and vertically to change warp. Use the pattern selector under the monitor to switch looks while keeping the current effects and routes. All eleven patterns animate in silence.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Mandelbulb</th>
+<th>Polyhedral Nest</th>
+<th>Strange Attractor</th>
+<th>Impossible Loop</th>
+<th>Video Prism</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="public/synth-7.png" alt="Mandelbulb" /></td>
+<td><img src="public/synth-8.png" alt="Recursive polyhedra" /></td>
+<td><img src="public/synth-9.png" alt="Lorenz attractor" /></td>
+<td><img src="public/synth-10.png" alt="Impossible triangle" /></td>
+<td><img src="public/synth-11.png" alt="Moving material sheet" /></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="Video-Synth-combine-generators-and-feed-the-picture-back">Combine generators and feed the picture back</h2>
+<p><a href="docs/screenshots/synth-layers.jpg"><img src="docs/screenshots/synth-layers.jpg" alt="Mandelbulb and Polyhedral Nest combined using the PS1 additive blend" /></a></p>
+<ol>
+<li>In <strong>Studio → Synth</strong>, choose <strong>Mandelbulb</strong>, then open <strong>Layer B</strong>. Set <strong>Source B</strong> to <strong>Polyhedral Nest</strong> and <strong>Blend</strong> to <strong>Add</strong>. Use <strong>B level</strong>, <strong>B hue</strong>, <strong>B speed</strong> and <strong>B warp</strong> to shape the second generator. Try <strong>Average</strong>, <strong>Subtract</strong> and <strong>Glow</strong>. Two dense generators can draw fewer distinct frames than the monitor refresh rate.</li>
+<li>Raise <strong>Trails</strong>. Open <strong>Recursive feedback</strong> and try <strong>Zoom</strong> at 55 with <strong>Rotation</strong> at 48. Both controls are neutral at 50. Use <strong>Decay</strong>, <strong>Color shift</strong> and <strong>Displace</strong> to shape the echoes.</li>
+<li>In <strong>Effects → Modulation matrix</strong>, try <strong>LFO drift</strong> without music. <strong>Oscillators &amp; envelope</strong> sets the rates of the sine/square and triangle/random sources and the beat envelope's attack and release.</li>
+</ol>
+<h2 id="Video-Synth-feed-a-texture-or-live-video-into-the-ps1">Feed a texture or live video into the PS1</h2>
+<p>In <strong>Texture &amp; video</strong>, pick a saved game texture, open a local image or video with <strong>File…</strong>, or choose <strong>Camera</strong> or <strong>Screen</strong> and approve the browser prompt. Input frames go to a 256 × 192 PS1 texture at up to 15 fps. <strong>Video Prism</strong> samples it directly. For other patterns, raise <strong>Texture mix</strong>. The emulated GPU renders the result.</p>
+<p><strong>Freeze</strong> releases a live source and holds its last frame. <strong>Save frame</strong> keeps a still in this browser's texture bank. <strong>Clear input</strong> erases the current input page. A PS1 snapshot can contain the displayed frame, including private screen content. Check what is visible before exporting a save. Restoring a snapshot never grants camera or sharing access.</p>
+<h2 id="Video-Synth-corrupt-the-synth">Corrupt the synth</h2>
+<p>Press <strong>B</strong> or choose <strong>Corrupt Synth</strong> to try a random combination. Open <strong>Effects</strong> to tear vertices, drop drawing packets, scramble colors, shift scanlines, splice geometry or split the previous frame into colored echoes. Choose <strong>Stack</strong> to layer presets. Stars pin your favorites to <strong>Performance</strong>.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th style="text-align: center;">Hypercube with Bad sync</th>
+<th style="text-align: center;">Julia Bloom driven by five audio routes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><a href="docs/screenshots/synth-effects.jpg"><img src="docs/screenshots/synth-effects.jpg" alt="Synth effects and GPU controls" /></a></td>
+<td style="text-align: center;"><a href="docs/screenshots/synth-routing.jpg"><img src="docs/screenshots/synth-routing.jpg" alt="Audio routes with signed depths and frequency meters" /></a></td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li>Click <strong>Map Audio...</strong> and choose <strong>Demo Beat</strong>, <strong>Load Song...</strong> or <strong>Mic</strong>. You can also drop a song onto the audio panel.</li>
+<li>Choose <strong>Beat damage</strong> to send bass to vertex tear, mids to RGB echo, highs to color rot and beats to scan slip. <strong>Motion</strong> replaces the routes with a set of picture controls.</li>
+<li>Use <strong>+ Add route</strong> to create up to eight connections. Choose from nine sources and 21 destinations across motion, corruption, layer B, feedback and texture mix. Multiple bands can drive one control. Negative depth pulls a control down as the band gets louder.</li>
+<li>Adjust center frequency, width and threshold for each band below the spectrum. Set <strong>Synth → Auto response</strong> to zero to isolate your custom routes.</li>
+</ol>
+<p><strong>Undo</strong> reverses the last edit. <strong>Reset sliders</strong> zeros the six glitch controls. <strong>Clear FX</strong> also removes routes to those controls, keeping motion routes and the current pattern. <strong>Stop All</strong> stops the audio and clears all effects and routes while the current pattern keeps running. <strong>Reset to Clean</strong> restores the checkpoint if available and clears corruption and routes. To switch programs, save your work and choose <strong>Load Game / BIOS → 3D Test Scene</strong> or open a disc.</p>
+<p>Save a <strong>Scene</strong> to keep the pattern, controls and routing. Press <strong>T</strong> to record and finish a control sequence. For video with sound, start a song or demo beat, select <strong>Capture → Include Circuit Lab song or demo beat</strong>, then press <strong>V</strong> to start and stop recording. Microphone input drives the visuals but is excluded from recordings.</p>
+<h2 id="Video-Synth-inspect-synth-video-memory">Inspect synth video memory</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Synth buffers</th>
+<th>Full VRAM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="docs/screenshots/synth-memory.jpg"><img src="docs/screenshots/synth-memory.jpg" alt="Ribbon Orbit in the two PS1 frame buffers alongside the synth corruption controls" /></a></td>
+<td><a href="docs/screenshots/synth-full-vram.jpg"><img src="docs/screenshots/synth-full-vram.jpg" alt="The same two pages in physical memory with the remaining VRAM empty" /></a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Choose <strong>Video Memory → Synth buffers</strong> to see both 320 × 240 pages side by side. The PS1 draws into one page while displaying the other, then swaps them. Click a buffer or drag a rectangle to select it for <strong>Laboratory → VRAM</strong>. The coordinates refer to physical memory in both layouts. <strong>Full VRAM</strong> shows all 1024 × 512 words. The two display buffers begin at (0, 0) and (0, 240). <strong>INPUT</strong> begins at (320, 0) and <strong>LAYER B</strong> at (320, 256) when in use.</p>
+<h2 id="Video-Synth-perform-with-the-synth">Perform with the synth</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Play the six corruption pads</th>
+<th>Mix two patterns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="docs/screenshots/performance-live.jpg"><img src="docs/screenshots/performance-live.jpg" alt="Spiral Tunnel with Live macros and effect pads" /></a></td>
+<td><a href="docs/screenshots/performance.jpg"><img src="docs/screenshots/performance.jpg" alt="Spiral Tunnel and Julia Bloom in A/B Mix at 50/50" /></a></td>
+</tr>
+<tr>
+<td>In <strong>Performance → Live</strong>, try <strong>Afterglow</strong> and use the faders to change speed, warp and trails.</td>
+<td>Start <strong>Spiral Tunnel</strong> and choose <strong>Performance → A/B Mix → Set A</strong>. Switch to <strong>Julia Bloom</strong> below the monitor and click <strong>Set B</strong>. The pattern changes halfway across the fader.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Inspect Julia Bloom by choosing <strong>Buffer A → Laboratory → VRAM → Read selection</strong>. The preview holds the frame you read while the live buffers keep moving.</p>
+<p><a href="docs/screenshots/laboratory.jpg"><img src="docs/screenshots/laboratory.jpg" alt="Julia Bloom paused in the VRAM preview while the PS1 keeps drawing" /></a></p>
+<p>For preset and fader descriptions, see <a href="#Effects">Effects</a>. For recording options, see <a href="#Capture">Capture</a>.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Workspaces">
+<h1 id="Workspaces-workspaces">Workspaces</h1>
+<p>Select <strong>Advanced</strong> below the monitor to see all three workspaces. Each workspace remembers the last tab you used while the studio stays open. The monitor, capture tools and recovery buttons stay in place when you switch.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Workspace</th>
+<th>Tools</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Studio</strong></td>
+<td>Shape the picture in <strong>Effects</strong> and <strong>Synth</strong>. Save looks in <strong>Scenes</strong>, create variations in <strong>Evolution</strong> and record controls in <strong>Timeline</strong>.</td>
+</tr>
+<tr>
+<td><strong>Performance</strong></td>
+<td>Play effect pads and eight macros in <strong>Live</strong>. Store and blend looks in <strong>A/B Mix</strong>. Map a controller in <strong>MIDI</strong>.</td>
+</tr>
+<tr>
+<td><strong>Laboratory</strong></td>
+<td>Scan the current game or synth in <strong>Discover</strong>. Inspect <strong>RAM</strong> and <strong>VRAM</strong> and manage saved targets in <strong>Profile</strong>. The synth keeps its own targets separate from the cabin.</td>
+</tr>
+</tbody>
+</table></div>
+<p>On a narrow window the workspaces move below the monitor. Scroll down to reach the tools. On a wide window, drag the divider to resize the monitor or double-click it to reset.</p>
+<h2 id="Workspaces-live-performance-and-midi">Live performance and MIDI</h2>
+<p><strong>Live.</strong> Star presets in <strong>Studio → Effects</strong> to choose your pads. The same mix fader appears in <strong>Performance → Live</strong> once both A/B slots are filled.</p>
+<p><strong>MIDI.</strong> Go to <strong>Performance → MIDI → Connect MIDI</strong>, choose a macro, pad or the A/B fader, click <strong>Learn</strong>, then move a CC knob or play a note. Leaving the tab cancels Learn. Existing mappings keep working. Web MIDI requires a compatible browser and permission. In <strong>Live</strong>, choose a control by name to keep a macro fixed, or let it follow the active controls.</p>
+<h2 id="Workspaces-restore-a-recent-edit-or-audition-variations">Restore a recent edit or audition variations</h2>
+<p><strong>Studio → Scenes → Corruption history</strong> keeps up to 12 temporary PS1 snapshots with thumbnails. Use <strong>Keep frame</strong> or leave <strong>Auto-capture after edits</strong> on. Restoring a frame replaces the current undo stack. Save a scene before switching programs or reloading the browser if you want to keep it.</p>
+<p><a href="docs/screenshots/evolution-live.jpg"><img src="docs/screenshots/evolution-live.jpg" alt="Nine frame captures rendered by the PS1 in Evolution, with the original two-layer synth restored" /></a></p>
+<p>In <strong>Studio → Evolution</strong>, choose <strong>Capture parent</strong> with the PS1 running. Evolution briefly takes over the emulator, restores the same starting state between variations, then returns to it. Keep the RAM loop and image pin off while rendering. Click a preview to apply its settings. <strong>Lock parameters</strong> preserves selected controls when you choose <strong>Generate 9</strong>.</p>
+<h2 id="Workspaces-what-should-i-save">What should I save?</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>I want to keep…</th>
+<th>Use</th>
+<th>What comes back</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A quick way out of a bad edit</td>
+<td><strong>Save Checkpoint</strong></td>
+<td>The current recovery point for <strong>Reset to Clean</strong>.</td>
+</tr>
+<tr>
+<td>A spot in the game</td>
+<td><strong>Save States → Save Current Spot</strong></td>
+<td>A named PS1 bookmark with a thumbnail.</td>
+</tr>
+<tr>
+<td>A combination of effects</td>
+<td><strong>Circuit Lab → Glitch Recipes</strong></td>
+<td>Rack modules, hardware settings, live feeds, bypass state and HUD exclusions.</td>
+</tr>
+<tr>
+<td>The game and the look together</td>
+<td><strong>Studio → Scenes</strong></td>
+<td>A bookmark, rack, camera, sliders, frequency bands, target, pinned image and seed. Keep referenced RAM dumps. Reconnect songs and microphones after recall. Deleting a scene leaves its bookmark intact.</td>
+</tr>
+<tr>
+<td>A sequence of edits</td>
+<td><strong>Studio → Timeline</strong></td>
+<td>Up to ten minutes or about 18,000 events. Recall a scene first if you need the same starting position.</td>
+</tr>
+<tr>
+<td>The actual pixels</td>
+<td><strong>Capture</strong></td>
+<td>A screenshot, replay, GIF or video file.</td>
+</tr>
+</tbody>
+</table></div>
+<p>To record pixels and sound together, see <a href="#Capture">Capture</a>. For a step-by-step mix, see the <a href="#Walkthrough">walkthrough</a>.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Capture">
+<h1 id="Capture-capture">Capture</h1>
+<p>Use <strong>P</strong> for a still, <strong>L</strong> to save the recent past, or <strong>V</strong> to record from now on. Save a <a href="#Workspaces-what-should-i-save">timeline</a> if you want to edit the controls later.</p>
+<p><a href="docs/screenshots/replay-sound.jpg"><img src="docs/screenshots/replay-sound.jpg" alt="Capture configured for 30 fps instant replay with the built-in demo beat and an exported WebM with Opus audio" /></a></p>
+<p>Open <strong>Capture...</strong> to save a PNG, a looping GIF or a WebM of the last 10, 15, 20 or 30 seconds. Choose a replay rate of up to 15, 30 or 60 fps before the action. Changing the rate or turning replay off clears the buffer. The 64 MiB video budget can shorten clips or reduce resolution. The actual rate depends on the game, emulator and browser.</p>
+<h2 id="Capture-include-sound">Include sound</h2>
+<p><strong>WebM sound</strong> starts silent. Start a song or <strong>Demo Beat</strong> and choose <strong>Song / demo beat</strong> before the moment you want to save. For emulator sound, try <strong>Share system audio…</strong> where supported and enable audio in the browser's sharing dialog. Shared sound can include other apps. The studio discards the shared picture. Select <strong>Silent</strong> to end sharing and clear buffered sound. Audio requires WebCodecs and AudioWorklet support. GIFs are silent.</p>
+<p>For longer takes press <strong>V</strong> to start and stop live video. The browser chooses a supported codec and saves the recording at about 256 MiB if left running. Start a song or demo beat in Synth or Patchbay and opt in to include it. The PS1 video stream carries no game audio.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Recovery-and-shortcuts">
+<h1 id="Recovery-and-shortcuts-recovery-and-shortcuts">Recovery and shortcuts</h1>
+<h2 id="Recovery-and-shortcuts-get-back-to-a-playable-state">Get back to a playable state</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>First thing to try</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The last effect went too far</td>
+<td><strong>Undo (U)</strong> reverses a rack edit, grouped preset or one-shot texture effect. In the VRAM editor use <strong>Undo write</strong> for the last direct write.</td>
+</tr>
+<tr>
+<td>A loop is still corrupting the game</td>
+<td><strong>Stop All (K)</strong> ends active effects, timeline playback and external audio. It clears rack undo history and can leave previously written bytes in memory. Video Synth keeps drawing the current pattern. A recording using the stopped audio source finishes automatically.</td>
+</tr>
+<tr>
+<td>The game just went wrong</td>
+<td><strong>Rewind 3s</strong> tries a recent game state. Use <strong>Reset to Clean (R)</strong> for the checkpoint or load a named save for a specific location.</td>
+</tr>
+<tr>
+<td>The emulator froze or crashed</td>
+<td>Give Auto-Rescue time to respond if enabled. If recovery fails, reopen the game and load a known good bookmark. Keep normal game saves backed up.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="Recovery-and-shortcuts-keyboard-controls">Keyboard controls</h2>
+<p>Change these defaults in <strong>Settings</strong>. Keyboard Play keeps <strong>Z</strong> for the PS1 Square button.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U</td>
+<td>Undo</td>
+<td>R</td>
+<td>Reset to Clean</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Surprise me in Simple, corrupt shapes or synth in Advanced</td>
+<td>F</td>
+<td>Expand preview</td>
+</tr>
+<tr>
+<td>P</td>
+<td>Save PNG</td>
+<td>L</td>
+<td>Save replay</td>
+</tr>
+<tr>
+<td>V</td>
+<td>Start or stop video</td>
+<td>K</td>
+<td>Stop All</td>
+</tr>
+<tr>
+<td>T</td>
+<td>Start or finish a take in Advanced</td>
+<td>Y</td>
+<td>Play or stop a take in Advanced</td>
+</tr>
+</tbody>
+</table></div>
+<p>In Simple, <strong>T</strong> and <strong>Y</strong> open the Timeline so you can see the controls before recording or playing a take.</p>
+<p>If the studio cannot reconnect, see <a href="#Troubleshooting">Troubleshooting</a>.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Troubleshooting">
+<h1 id="Troubleshooting-troubleshooting">Troubleshooting</h1>
+<p>Save your progress before closing PCSX-Redux or switching sessions. To test the setup without a disc, choose <strong>3D Test Scene</strong>. If the cabin appears and <strong>Wave</strong> bends it, the studio and emulator can communicate. If only one game fails, skip to the disc checks below.</p>
+<h2 id="Troubleshooting-the-studio-wont-open">The studio won't open</h2>
+<p>Run <code>node --version</code> in a terminal. If the command fails or the version is below 18, install <a href="https://nodejs.org/">Node.js</a> and open a new terminal. Follow the <a href="#Setup">setup steps for your system</a>.</p>
+<p>If the terminal says <strong>Opening</strong> but no tab appears, open the address it prints in a browser on the same computer. The default is <a href="http://127.0.0.1:3333">http://127.0.0.1:3333</a>. Keep the terminal open.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Controller Server Offline</strong></td>
+<td>Check whether the studio terminal is still running. If it closed, run the launcher again and reload the page.</td>
+</tr>
+<tr>
+<td><strong>A different version of SCPH-ROT is running</strong></td>
+<td>Close PCSX-Redux, press <strong>Ctrl+C</strong> in the old studio terminal, then run the new launcher. Closing the browser leaves the old host running.</td>
+</tr>
+<tr>
+<td><strong>Could not verify SCPH-ROT</strong> or <strong>Port … is busy</strong></td>
+<td>Check for another studio using the browser port (3333) or video port (3334). Close only a program you recognize.</td>
+</tr>
+<tr>
+<td><strong>PCSX-Redux port 8080 is busy</strong></td>
+<td>Close any separate PCSX-Redux session after saving. Launch your game from the studio.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="Troubleshooting-the-emulator-stays-offline-or-the-monitor-is-blank">The emulator stays offline or the monitor is blank</h2>
+<p><strong>Emulator offline</strong> is normal before you start a session. Launch from the studio so it loads <code>lua/glitch_bridge.lua</code> and starts the emulator's web server. If PCSX-Redux opens in the background, switch to its window and check for a prompt or paused game.</p>
+<ul>
+<li><strong>Windows</strong> — If the automatic download fails, follow the manual download link printed in the terminal. Extract the full build so <code>emulator/pcsx-redux.exe</code> exists, then run <code>launch.bat</code> again.</li>
+<li><strong>Linux</strong> — Check that the binary or AppImage has execute permission and that your build supports Lua and the web server.</li>
+<li><strong>macOS</strong> — If you set <code>PCSX_REDUX</code>, point it to the executable inside <code>PCSX-Redux.app/Contents/MacOS/</code>. The override takes priority over automatic detection.</li>
+</ul>
+<p>On Linux or macOS, <strong>Cannot write PCSX-Redux settings</strong> means the emulator needs a writable folder. Set <code>PCSX_REDUX_STATES</code> to its full path before launching. Older saves may still be in the previous folder.</p>
+<p>For <strong>Missing PS1 program</strong>, extract a fresh copy of the release. Keep both <code>homebrew/scene3d.exe</code> and <code>homebrew/synth.exe</code> on every platform. PCSX-Redux runs them.</p>
+<h2 id="Troubleshooting-a-disc-or-bios-wont-load">A disc or BIOS won't load</h2>
+<p>If a picker fails, paste the full folder path and click <strong>Rescan</strong>. Clear <strong>Search games</strong>. The scanner looks four folders deep. For a multi-track disc, keep the tracks beside the cue sheet and select the <strong>CUE</strong> entry.</p>
+<p>For <strong>BIOS not found</strong>, enter the full path to your BIOS file or choose <strong>OpenBIOS</strong>. If OpenBIOS fails to start, check for <code>openbios.bin</code> in <code>emulator/</code>.</p>
+<h2 id="Troubleshooting-a-session-stopped-working">A session stopped working</h2>
+<p>If the studio says <strong>Disconnected · Undo or Reset to restore</strong>, try <a href="#Recovery-and-shortcuts">recovery</a> before starting another session. For read-only controls after loading an older synth save, see <a href="#Updating-and-backups">Updating and backups</a>.</p>
+<h2 id="Troubleshooting-report-a-problem">Report a problem</h2>
+<p><a href="https://github.com/dilbertmarlin/scph-rot/issues/new">Open an issue</a> with your operating system, browser, Node.js version, PCSX-Redux build and studio version from <strong>Help → About SCPH-ROT...</strong>. Include the steps, what you expected, what happened and whether the cabin worked.</p>
+<p>Copy only the relevant error. Remove personal paths and usernames. Keep your BIOS, game files, saves and memory dumps private.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Updating-and-backups">
+<h1 id="Updating-and-backups-updating-and-backups">Updating and backups</h1>
+<h2 id="Updating-and-backups-move-to-a-new-version">Move to a new version</h2>
+<ol>
+<li>Save your work, close PCSX-Redux and stop the old host with <strong>Ctrl+C</strong> in its terminal. Closing the browser leaves the host running.</li>
+<li>Keep your old installation as a backup. Extract the new ZIP into a fresh, writable folder. To bring over local data, copy the folders and files below if present. Leave the new program files in place.</li>
+<li>Launch the new copy with <strong><code>launch.bat</code></strong> on Windows or <strong><code>sh launch.sh</code></strong> on Linux and macOS. The launcher checks the host version.</li>
+</ol>
+<h2 id="Updating-and-backups-older-synth-sessions">Older synth sessions</h2>
+<p>Older save states can restore the combined cabin and synth program. Its synth controls are read-only. Choose <strong>Restart Video Synth…</strong> to start the standalone program.</p>
+<p>Earlier versions of the standalone synth can also appear read-only when loaded from a bookmark. Start the new Video Synth to use layers, feedback and the new generators. Older synth-only timelines can play in Video Synth. Takes that switch between programs, edit the cabin’s memory, or use the retired Wave Terrain pattern stop with a warning before playback. To view an older combined scene, open its bookmark in <strong>Save States</strong>.</p>
+<h2 id="Updating-and-backups-what-to-back-up">What to back up</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Location</th>
+<th>Data</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>savestates/</code> and the PCSX-Redux data folder</td>
+<td>SCPH-ROT's bookmark catalog and thumbnails live in the project. PCSX-Redux stores the corresponding states and memory cards in its own data folder. Back up both.</td>
+</tr>
+<tr>
+<td><code>studio-data/</code>, <code>dumps/</code>, <code>organs/</code></td>
+<td>Scenes, timelines, RAM dumps and harvested samples.</td>
+</tr>
+<tr>
+<td><code>config.json</code>, <code>recipes.json</code>, <code>user-profiles.json</code></td>
+<td>Launcher preferences, rack recipes and custom targets.</td>
+</tr>
+<tr>
+<td>Browser storage</td>
+<td>The texture bank, favorites, shortcuts, macros and MIDI mappings stay with the browser profile and local address.</td>
+</tr>
+</tbody>
+</table></div>
+<p>See <a href="#Configuration">Configuration</a> for the storage locations on Windows, Linux and macOS. Keep both copies until you can open a bookmark and see your saved recipes in the new version.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Configuration">
+<h1 id="Configuration-configuration">Configuration</h1>
+<p>The defaults work for a standard install. Set an environment variable in the terminal you use to launch the studio if you need a different path or port. Save your work, stop the old host with <strong>Ctrl+C</strong> and start a new one to pick up changes.</p>
+<h2 id="Configuration-find-your-files">Find your files</h2>
+<p>The studio keeps scenes, bookmarks and preferences in the project folder. PCSX-Redux keeps the corresponding save states and memory cards in its own data folder. <a href="#Updating-and-backups">Back up both locations</a>.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>System</th>
+<th>Default PCSX-Redux data folder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows</td>
+<td><code>%APPDATA%\pcsx-redux</code></td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>$XDG_CONFIG_HOME/pcsx-redux</code> or <code>~/.config/pcsx-redux</code></td>
+</tr>
+<tr>
+<td>macOS</td>
+<td><code>~/Library/Application Support/pcsx-redux</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>On Linux, if the project folder is read-only, look for studio data under <code>$XDG_DATA_HOME/scph-rot</code> or <code>~/.local/share/scph-rot</code>. Browser favorites and MIDI mappings belong to the browser profile and studio address. Changing the port can make those preferences appear missing.</p>
+<h2 id="Configuration-use-a-different-emulator-or-bios">Use a different emulator or BIOS</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PCSX_REDUX</code></td>
+<td>Path to the PCSX-Redux executable. This takes priority over automatic discovery. On macOS use the binary inside the app bundle.</td>
+</tr>
+<tr>
+<td><code>PCSX_REDUX_STATES</code></td>
+<td>On Linux and macOS, choose a writable absolute directory for emulator settings and states. Existing saves stay in the old location until you copy them over.</td>
+</tr>
+<tr>
+<td><code>PSX_BIOS</code></td>
+<td>Path to your own BIOS file to use as a default. You can also select one in <strong>Load Game / BIOS</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For example, on Linux you can run the following command in the project folder.</p>
+<pre><code class="language-sh">PCSX_REDUX=&quot;/opt/PCSX Redux/pcsx-redux&quot; PCSX_REDUX_STATES=&quot;$HOME/PS1/States&quot; sh launch.sh
+</code></pre>
+<p>On Windows, start a manual install with <code>npm start</code> after setting the override. The normal Windows launcher checks its own emulator folder first and may download a copy.</p>
+<h2 id="Configuration-change-a-port">Change a port</h2>
+<p>If port 3333 is already in use, check for <a href="#Troubleshooting">another running studio</a> first. To run the studio on port 3433 from PowerShell, open the project folder and run these two lines.</p>
+<pre><code class="language-powershell">$env:PORT = '3433'
+.\launch.bat
+</code></pre>
+<p>On Linux or macOS use <code>PORT=3433 sh launch.sh</code>. Open <a href="http://127.0.0.1:3433">the studio on port 3433</a> if your browser does not open automatically.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>What it connects</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PORT</code></td>
+<td><code>3333</code></td>
+<td>The browser connects to the studio over HTTP and WebSocket.</td>
+</tr>
+<tr>
+<td><code>PCSX_PORT</code></td>
+<td><code>8080</code></td>
+<td>The host starts PCSX-Redux with this web server port and sends commands to it.</td>
+</tr>
+<tr>
+<td><code>STREAM_PORT</code></td>
+<td><code>3334</code></td>
+<td>The host listens for video frames. Set this before starting the host and relaunch PCSX-Redux from the studio. Keep 3334 if your build blocks Lua from reading environment variables.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Keep the studio, emulator and browser on the same computer. The studio and video listeners use the local address <code>127.0.0.1</code>.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+<section id="Development">
+<h1 id="Development-architecture-and-development">Architecture and development</h1>
+<ul>
+<li><strong>PS1 graphics.</strong> Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.</li>
+<li><strong>Memory and audio.</strong> Edit selected regions, route oscillators and frequency bands, or bend the 24 voices of the PS1 sound processor. Use the <a href="#Game-corruption">game examples</a> to try these tools individually.</li>
+<li><strong>Built-in PS1 software.</strong> PCSX-Redux runs the cabin in <code>homebrew/scene3d.exe</code> and Video Synth in <code>homebrew/synth.exe</code>. The host uses Node.js built-ins and the browser uses plain HTML, CSS and JavaScript.</li>
+</ul>
+<h2 id="Development-architecture">Architecture</h2>
+<pre><code class="language-text">Browser Studio UI (http://127.0.0.1:3333)
+        │  HTTP REST + 60 FPS WebSocket Video Stream
+        ▼
+Node.js Host Server (server.js)
+        ├── TCP :3334  ◀──▶  PCSX-Redux Lua Bridge (lua/glitch_bridge.lua)
+        └── HTTP :8080 ◀──▶  PCSX-Redux WebServer API
+</code></pre>
+<h2 id="Development-local-data-and-testing">Local data and testing</h2>
+<p>See <a href="#Updating-and-backups">Updating and backups</a> for saved data. Run <code>npm test</code> for the automated suite. For an isolated UI session without a BIOS or disc, run <code>node test-support/demo.js 17333</code>, open <a href="http://127.0.0.1:17333">the demo</a> and press <strong>Enter</strong> in the terminal when finished. The demo simulates the emulator bridge with a synthetic video feed. The <a href="#Walkthrough">illustrated walkthrough</a> shows gameplay in PCSX-Redux.</p>
+<h2 id="Development-rebuilding-the-ps1-programs-optional">Rebuilding the PS1 programs (optional)</h2>
+<p>Both PS1 executables are included. To rebuild them, place <strong>PSn00bSDK 0.24 (win32)</strong> at <code>toolchain/PSn00bSDK-0.24-win32/</code> and run <code>.\homebrew\build.ps1</code>. Use <code>-Target synth</code> or <code>-Target scene3d</code> to build either program independently.</p>
+<h2 id="Development-project-layout">Project layout</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>server.js</code></td>
+<td>Local Node.js server, REST API and PCSX-Redux launcher</td>
+</tr>
+<tr>
+<td><code>emulator-process.js</code></td>
+<td>Check emulator ownership and release the studio's emulator port on restart</td>
+</tr>
+<tr>
+<td><code>video-stream.js</code></td>
+<td>Assemble incoming PSXF frames for WebSocket streaming</td>
+</tr>
+<tr>
+<td><code>rack.js</code></td>
+<td>Rack validation, ordered edits, undo and JSON storage</td>
+</tr>
+<tr>
+<td><code>analyze.js</code></td>
+<td>Memory analysis worker, custom targets and VRAM edits</td>
+</tr>
+<tr>
+<td><code>studio-store.js</code></td>
+<td>Scene and timeline libraries</td>
+</tr>
+<tr>
+<td><code>profiles.js</code></td>
+<td>Hardware-verified PS1 game profiles, exact VRAM zones &amp; stackable presets</td>
+</tr>
+<tr>
+<td><code>lua/glitch_bridge.lua</code></td>
+<td>60 FPS PCSX-Redux Lua engine (GPU OT hooks, RAM/VRAM/SPU bending, 3D engines, undo/rewind)</td>
+</tr>
+<tr>
+<td><code>public/</code></td>
+<td>Studio, Performance, Laboratory, automation and capture UI plus the replay worker</td>
+</tr>
+<tr>
+<td><code>homebrew/</code></td>
+<td>Native PS1 programs for the cabin (<code>src/main.c</code>) and Video Synth (<code>src/synth.c</code>), shared GPU setup, build script and prebuilt executables</td>
+</tr>
+<tr>
+<td><code>launch.bat</code></td>
+<td>One-click Windows launcher (auto-installs PCSX-Redux on first run &amp; opens the studio)</td>
+</tr>
+<tr>
+<td><code>launch.sh</code>, <code>platform.js</code></td>
+<td>Linux and macOS launcher, cross-platform paths and desktop integration</td>
+</tr>
+<tr>
+<td><code>disc-identity.js</code>, <code>surfaces.js</code></td>
+<td>Disc recognition, save matching, polygon picking and texture decoding</td>
+</tr>
+<tr>
+<td><code>scripts/setup-emulator.ps1</code></td>
+<td>Fetches the latest official PCSX-Redux Win64 build into <code>emulator/</code></td>
+</tr>
+<tr>
+<td><code>scripts/Picker.cs</code></td>
+<td>Native Win32 folder &amp; BIOS file picker source</td>
+</tr>
+<tr>
+<td><code>docs/</code> and <code>scripts/build-guide.ps1</code></td>
+<td>Illustrated guide sources and the builder for the offline manual and GitHub Wiki</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="Development-documentation-changes">Documentation changes</h2>
+<p>Edit the Markdown pages in <code>docs/</code> and list new chapters in <code>docs/Home.md</code>. Run <code>pwsh -File scripts/build-guide.ps1</code> with PowerShell 7 to regenerate <code>Guide.html</code> and prepare the Wiki pages in <code>dist/wiki/</code>. Review both outputs before publishing. Readers only need a browser to open the offline guide.</p>
+<p>When reporting a bug, include your operating system, Node.js and PCSX-Redux versions, and the shortest steps that reproduce it. <a href="https://github.com/dilbertmarlin/scph-rot/issues">Open an issue</a> or send a pull request with a focused change and the results of <code>npm test</code>. Do not attach games, BIOS files or personal saves.</p>
+
+<a class="back" href="#contents">↑ Contents</a>
+</section>
+</main>
+</body>
+</html>

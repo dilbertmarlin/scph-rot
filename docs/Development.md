@@ -1,0 +1,51 @@
+# Architecture and development
+
+- **PS1 graphics.** Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.
+- **Memory and audio.** Edit selected regions, route oscillators and frequency bands, or bend the 24 voices of the PS1 sound processor. Use the [game examples](Game-corruption.md) to try these tools individually.
+- **Built-in PS1 software.** PCSX-Redux runs the cabin in `homebrew/scene3d.exe` and Video Synth in `homebrew/synth.exe`. The host uses Node.js built-ins and the browser uses plain HTML, CSS and JavaScript.
+
+## Architecture
+
+```text
+Browser Studio UI (http://127.0.0.1:3333)
+        │  HTTP REST + 60 FPS WebSocket Video Stream
+        ▼
+Node.js Host Server (server.js)
+        ├── TCP :3334  ◀──▶  PCSX-Redux Lua Bridge (lua/glitch_bridge.lua)
+        └── HTTP :8080 ◀──▶  PCSX-Redux WebServer API
+```
+
+## Local data and testing
+
+See [Updating and backups](Updating-and-backups.md) for saved data. Run `npm test` for the automated suite. For an isolated UI session without a BIOS or disc, run `node test-support/demo.js 17333`, open [the demo](http://127.0.0.1:17333) and press **Enter** in the terminal when finished. The demo simulates the emulator bridge with a synthetic video feed. The [illustrated walkthrough](Walkthrough.md) shows gameplay in PCSX-Redux.
+
+## Rebuilding the PS1 programs (optional)
+
+Both PS1 executables are included. To rebuild them, place **PSn00bSDK 0.24 (win32)** at `toolchain/PSn00bSDK-0.24-win32/` and run `.\homebrew\build.ps1`. Use `-Target synth` or `-Target scene3d` to build either program independently.
+
+## Project layout
+
+| Path | Description |
+| --- | --- |
+| `server.js` | Local Node.js server, REST API and PCSX-Redux launcher |
+| `emulator-process.js` | Check emulator ownership and release the studio's emulator port on restart |
+| `video-stream.js` | Assemble incoming PSXF frames for WebSocket streaming |
+| `rack.js` | Rack validation, ordered edits, undo and JSON storage |
+| `analyze.js` | Memory analysis worker, custom targets and VRAM edits |
+| `studio-store.js` | Scene and timeline libraries |
+| `profiles.js` | Hardware-verified PS1 game profiles, exact VRAM zones & stackable presets |
+| `lua/glitch_bridge.lua` | 60 FPS PCSX-Redux Lua engine (GPU OT hooks, RAM/VRAM/SPU bending, 3D engines, undo/rewind) |
+| `public/` | Studio, Performance, Laboratory, automation and capture UI plus the replay worker |
+| `homebrew/` | Native PS1 programs for the cabin (`src/main.c`) and Video Synth (`src/synth.c`), shared GPU setup, build script and prebuilt executables |
+| `launch.bat` | One-click Windows launcher (auto-installs PCSX-Redux on first run & opens the studio) |
+| `launch.sh`, `platform.js` | Linux and macOS launcher, cross-platform paths and desktop integration |
+| `disc-identity.js`, `surfaces.js` | Disc recognition, save matching, polygon picking and texture decoding |
+| `scripts/setup-emulator.ps1` | Fetches the latest official PCSX-Redux Win64 build into `emulator/` |
+| `scripts/Picker.cs` | Native Win32 folder & BIOS file picker source |
+| `docs/` and `scripts/build-guide.ps1` | Illustrated guide sources and the builder for the offline manual and GitHub Wiki |
+
+## Documentation changes
+
+Edit the Markdown pages in `docs/` and list new chapters in `docs/Home.md`. Run `pwsh -File scripts/build-guide.ps1` with PowerShell 7 to regenerate `Guide.html` and prepare the Wiki pages in `dist/wiki/`. Review both outputs before publishing. Readers only need a browser to open the offline guide.
+
+When reporting a bug, include your operating system, Node.js and PCSX-Redux versions, and the shortest steps that reproduce it. [Open an issue](https://github.com/dilbertmarlin/scph-rot/issues) or send a pull request with a focused change and the results of `npm test`. Do not attach games, BIOS files or personal saves.
