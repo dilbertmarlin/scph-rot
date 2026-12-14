@@ -16,7 +16,7 @@ const zlib = require('zlib');
 const { spawn, execFileSync } = require('child_process');
 const { once } = require('node:events');
 const { releaseEmulatorPort, findStudioPair, focusLinuxWindow } = require('./emulator-process');
-const { findEmulator, pcsxStatesRoot: getPcsxReduxStatesRoot, emulatorLocation, studioDataRoot, linuxPicker } = require('./platform');
+const { findEmulator, pcsxStatesRoot: getPcsxReduxStatesRoot, emulatorLocation, studioDataRoot, linuxPicker, macPicker } = require('./platform');
 const { allocateFrame, createVideoDecoder } = require('./video-stream');
 const { canonicalSerial, readBootSerial, discHash, compatibleDisc } = require('./disc-identity');
 const { PROFILES, resolveProfile, buildDynamicVramTargets } = require('./profiles');
@@ -178,6 +178,7 @@ function ensurePickerExe() {
 }
 
 function openNativeDialog(mode, initialDir = '') {
+  if (process.platform === 'darwin') return macPicker(mode,initialDir);
   if (process.platform === 'linux') return linuxPicker(mode,initialDir);
   return new Promise((resolve, reject) => {
     if (!ensurePickerExe()) {

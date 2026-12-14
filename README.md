@@ -2,7 +2,9 @@
 
 Corrupt a running PlayStation game, dial in the effect and save the moment. SCPH-ROT connects a local studio to PCSX-Redux. You can bend polygons, swap textures, scramble palettes, change sound and edit the PS1's memory while you play.
 
-**[Download for Windows](https://github.com/dilbertmarlin/scph-rot/releases/latest/download/scph-rot-windows.zip)** · [Release notes](https://github.com/dilbertmarlin/scph-rot/releases/latest) · [Windows setup](#quick-start-on-windows) · [Linux setup](#linux-setup) · [Screenshot walkthrough](#screenshot-walkthrough)
+**[Download for Windows](https://github.com/dilbertmarlin/scph-rot/releases/latest/download/scph-rot-windows.zip)** · [Release notes](https://github.com/dilbertmarlin/scph-rot/releases/latest) · [Screenshot walkthrough](#screenshot-walkthrough)
+
+**Platform setup** · [Windows](#quick-start-on-windows) · [Linux (experimental)](#linux-setup) · [macOS on Apple Silicon (experimental)](#macos-setup)
 
 [Game corruption](#corrupting-games) · [Memory tools](#inspect-and-edit-memory) · [Workspaces](#workspaces) · [Capture](#capture) · [Recovery and shortcuts](#recovery-and-shortcuts) · [PS1 Video Synth](#ps1-video-synth)
 
@@ -41,6 +43,17 @@ Linux support is experimental. The launcher and path handling have automated che
 3. Run `sh launch.sh` from the project. If the browser does not open, visit [the studio](http://127.0.0.1:3333). Choose your BIOS and game paths manually or use the optional Zenity or KDialog picker.
 
 PCSX-Redux uses `$XDG_CONFIG_HOME/pcsx-redux` (normally `~/.config/pcsx-redux`). To change it, set `PCSX_REDUX_STATES` before launching. The studio keeps data next to the code when writable and uses `$XDG_DATA_HOME/scph-rot` (normally `~/.local/share/scph-rot`) for a read-only installation. Back up both data folders.
+
+## macOS setup
+
+Support for **Apple Silicon** is experimental. The built-in 3D Test Scene and Video Synth have been tested on an M4. Switch to the emulator manually if it opens in the background.
+
+1. Clone or extract the source into a writable folder. Install Node.js 18 or newer and an Apple Silicon build of PCSX-Redux with Lua and the web server enabled. Keep the two PS1 programs under `homebrew/` in place.
+2. Put `PCSX-Redux.app` in the project's `emulator/` folder, `~/Applications/` or `/Applications/`. The studio checks those locations in order, then tries `emulator/pcsx-redux` and `pcsx-redux` on PATH.
+3. In Terminal, run `sh launch.sh` from the project folder. For a custom location, point the override at the executable inside the app, for example `PCSX_REDUX="/Volumes/My Apps/PCSX-Redux.app/Contents/MacOS/PCSX-Redux" sh launch.sh`.
+4. Keep Terminal open and visit [the studio](http://127.0.0.1:3333) if the browser doesn't open. Choose **3D Test Scene** to try the built-in cabin without a disc. If OpenBIOS is missing, put `openbios.bin` in `emulator/`. For your own games, use **Load Game / BIOS → Choose Folder...** and **Browse BIOS...**. If the native dialogs fail, paste the paths and choose **Rescan** for the games folder.
+
+Redux stores settings and save states in `~/Library/Application Support/pcsx-redux/`. Set `PCSX_REDUX_STATES` to a writable absolute directory before launching to change that location. Back up that directory and the studio data in the project folder, including `config.json` and the `savestates/` catalog and previews.
 
 ## Screenshot walkthrough
 
@@ -363,7 +376,7 @@ Both PS1 executables are included. To rebuild them, place **PSn00bSDK 0.24 (win3
 | `public/` | Studio, Performance, Laboratory, automation and capture UI plus the replay worker |
 | `homebrew/` | Native PS1 programs for the cabin (`src/main.c`) and Video Synth (`src/synth.c`), shared GPU setup, build script and prebuilt executables |
 | `launch.bat` | One-click Windows launcher (auto-installs PCSX-Redux on first run & opens the studio) |
-| `launch.sh`, `platform.js` | Linux launcher, paths and desktop integration |
+| `launch.sh`, `platform.js` | Linux and macOS launcher, cross-platform paths and desktop integration |
 | `disc-identity.js`, `surfaces.js` | Disc recognition, save matching, polygon picking and texture decoding |
 | `scripts/setup-emulator.ps1` | Fetches the latest official PCSX-Redux Win64 build into `emulator/` |
 | `scripts/Picker.cs` | Native Win32 folder & BIOS file picker source |
