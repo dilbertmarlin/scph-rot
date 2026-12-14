@@ -2908,7 +2908,10 @@ async function pollStatus() {
     window.LabStudio?.onStatus?.(data);
     window.Studio?.onStatus(data);
     window.QuickStudio?.onStatus(data);
-    if (data.studioVersion && !$('aboutVersion').textContent) $('aboutVersion').textContent = ', version ' + data.studioVersion;
+    if (data.studioVersion && !$('aboutVersion').textContent) {
+      $('aboutVersion').textContent = ', version ' + data.studioVersion;
+      window.Maintenance?.start(data.studioVersion);
+    }
 
     const ssBadge = $('savestateCountBadge');
     const ssCnt = Number(data.savestateCount || 0);

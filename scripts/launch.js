@@ -9,12 +9,12 @@ function browserCommand(url, platform = process.platform) {
   return [platform === 'darwin' ? 'open' : 'xdg-open', [url]];
 }
 
-async function waitForStudio({ server, tcpServer }) {
+async function waitForStudio({ server, tcpServer }, entryPoint = launcher) {
   try {
     await Promise.all([once(server, 'listening'), once(tcpServer, 'listening')]);
   } catch (error) {
     if (error.code !== 'EADDRINUSE') throw error;
-    throw new Error(`Port ${error.port} is busy. Check for another studio or application using it, then run ${launcher} again.`);
+    throw new Error(`Port ${error.port} is busy. Check for another studio or application using it, then run ${entryPoint} again.`);
   }
 }
 
@@ -39,7 +39,7 @@ async function ensureStudio(port, build, startHost) {
   if (status.synthSupported !== 4 || !build || status.studioBuild !== build) {
     throw new Error([
       `A different version of SCPH-ROT is running on port ${port}.`,
-      'Save your work and close PCSX-Redux. Press Ctrl+C in the old studio terminal,',
+      'Save your work and close PCSX-Redux. Choose Stop studio or press Ctrl+C in the old terminal,',
       `then run ${launcher} again. Closing the browser alone leaves the old host running.`,
     ].join('\n'));
   }
@@ -67,4 +67,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { ensureStudio, browserCommand };
+module.exports = { ensureStudio, browserCommand, waitForStudio };

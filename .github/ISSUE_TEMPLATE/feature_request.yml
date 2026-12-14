@@ -1,0 +1,31 @@
+name: Suggest a feature
+description: Describe something you want to do or a workflow you would like to improve.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [roadmap](https://github.com/dilbertmarlin/scph-rot/blob/main/ROADMAP.md) and [open issues](https://github.com/dilbertmarlin/scph-rot/issues) for related ideas.
+
+        **Suggestions are public.** Remove personal details from examples. Keep game images, BIOS files, saves, memory dumps and backups private.
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe a specific session and where you get stuck. Include any workaround you use today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would make this easier?
+      description: Walk us through the result you would like. A short example is enough.
+    validations:
+      required: true
+
+  - type: input
+    id: context
+    attributes:
+      label: Version, platform or game
+      description: If relevant, include the SCPH-ROT version, operating system, PCSX-Redux build or game title and region.

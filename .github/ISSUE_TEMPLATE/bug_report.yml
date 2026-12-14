@@ -1,0 +1,64 @@
+name: Report a bug
+description: Something broke in the launcher, studio or emulator connection.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [troubleshooting](https://github.com/dilbertmarlin/scph-rot/wiki/Troubleshooting) and [existing issues](https://github.com/dilbertmarlin/scph-rot/issues) first.
+
+        **Reports are public.** Remove usernames, personal paths and private screen content. Keep game images, BIOS files, saves, memory dumps and backups off GitHub.
+
+  - type: input
+    id: version
+    attributes:
+      label: SCPH-ROT version
+      description: Check Help → About SCPH-ROT or give the release tag or commit. Enter unknown if the studio never opened.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - Linux
+        - macOS on Apple Silicon
+        - macOS on Intel
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Setup details
+      description: Include the OS version, browser, launcher and any known PCSX-Redux and Node.js versions.
+      placeholder: Windows 11, Firefox, SCPH-ROT.exe
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start with how you opened the studio. For one game, include its title, region and disc format. If possible, say whether the 3D Test Scene works.
+      placeholder: |
+        1. Open the studio and choose 3D Test Scene.
+        2. In Simple mode, choose Wave.
+        3. Press U.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include the exact error if there was one. Paste only the relevant lines after removing private information.
+    validations:
+      required: true

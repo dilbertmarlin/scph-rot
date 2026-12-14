@@ -10,7 +10,6 @@ const { buffers } = require('./public/vram-map');
 
 const RAM = 0x200000;
 const PAGE = 4096;
-const PROFILE_FILE = path.join(__dirname, 'user-profiles.json');
 const hex = n => n.toString(16).toUpperCase().padStart(6, '0');
 const inRange = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
 const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width &&
@@ -257,7 +256,8 @@ function editProfile(profile, body) {
 }
 
 function createLab({ getRawRam, getRawVram, getCurrentGameIdentity, engine, readJsonStore, writeJsonStore, readJson, sendJson,
-  postVramRect, extractVramRect, sendBin, readBody, ensureCheckpoint }) {
+  postVramRect, extractVramRect, sendBin, readBody, ensureCheckpoint, dataRoot = __dirname }) {
+  const PROFILE_FILE = path.join(dataRoot, 'user-profiles.json');
   let scanning = false;
   let quiet;
   return async function labRoute(req, res, pathname, query) {

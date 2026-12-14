@@ -28,10 +28,14 @@ Object.assign(process.env, {
   PORT: base, STREAM_PORT: base + 1, PCSX_PORT: base + 2, PCSX_HOST: host,
   PSX_BIOS: '', APPDATA: dir, HOME: dir, USERPROFILE: dir,
 });
+fs.mkdirSync(path.join(dir, 'public'));
 for (const name of require('../studio-build').hostModules) {
   fs.copyFileSync(path.join(src, name), path.join(dir, name));
 }
-fs.mkdirSync(path.join(dir, 'public'));
+fs.mkdirSync(path.join(dir, 'docs'));
+for (const name of ['Guide.html', 'docs/guide.css', 'docs/screenshots']) {
+  fs.cpSync(path.join(src, name), path.join(dir, name), { recursive: true });
+}
 function copyPublic(name) {
   if (!name || !/^[\w.-]+\.(js|css|html|svg|png)$/.test(name)) return;
   const file = path.join(src, 'public', name);

@@ -24,7 +24,7 @@ New to the studio? Choose **3D Test Scene**, point the camera at the cabin and t
 ## Maintain the studio
 
 - [Troubleshooting](Troubleshooting.md) — Resolve launch, connection and disc problems.
-- [Updating and backups](Updating-and-backups.md) — Move saves, recipes and settings to a fresh install.
+- [Updating and backups](Updating-and-backups.md) — Check for updates, save a backup or restore your work in a fresh install.
 - [Configuration](Configuration.md) — Change paths and ports or find local data.
 - [Architecture and development](Development.md) — Run tests, rebuild the PS1 programs and contribute.
 

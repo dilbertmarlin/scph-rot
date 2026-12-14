@@ -45,6 +45,7 @@
         <p>Change shortcut keys in Settings under Studio shortcuts.</p>
       </div>
       <div class="info-buttons">
+        <a class="btn" href="/Guide.html" target="_blank" rel="noopener">Illustrated guide ↗</a>
         <button type="button" class="btn" id="openAbout">About SCPH-ROT...</button>
         <button class="btn" autofocus>OK</button>
       </div>
@@ -153,7 +154,7 @@
   <dialog class="launcher-drawer" id="settingsDrawer" aria-labelledby="settingsTitle">
     <div class="launcher-inner">
       <div class="caption">
-        <i class="pix p22" aria-hidden="true"></i><strong id="settingsTitle">Controller and Emulator Settings</strong>
+        <i class="pix p22" aria-hidden="true"></i><strong id="settingsTitle">Studio Settings</strong>
         <button class="window-key" id="btnCloseSettings" aria-label="Close">×</button>
       </div>
 
@@ -192,6 +193,9 @@
             <span class="pad-btn-pill" data-bit="0">SELECT</span>
             <span class="pad-btn-pill" data-bit="3">START</span>
           </div>
+          <div class="section-title">PCSX-Redux settings</div>
+          <div class="section-sub">Configure controllers, video, audio or memory cards in the emulator.</div>
+          <button class="btn btn-teal full" id="btnFocusEmu">Show PCSX-Redux...</button>
         </div>
 
         <div class="settings-card">
@@ -203,12 +207,46 @@
             <input type="checkbox" id="chkAutoRescue" checked />
             <span>Auto-Rescue after a crash or freeze</span>
           </label>
-          <div class="section-title">Native PCSX-Redux Settings</div>
-          <div class="section-sub">Open PCSX-Redux to configure controllers, video, audio or memory cards.</div>
-          <button class="btn btn-teal full" id="btnFocusEmu">Show PCSX-Redux...</button>
+        </div>
+
+        <div class="settings-card maintenance">
+          <div class="row-between">
+            <div class="section-title">Backups</div>
+            <a href="/Guide.html#Updating-and-backups" target="_blank" rel="noopener">What's included? ↗</a>
+          </div>
+          <div>Keep settings, recipes, scenes, timelines and named saves. Copy memory cards separately. Close PCSX-Redux before restoring.</div>
+          <div class="row-gap">
+            <button class="btn btn-teal" id="backupDownload">Save backup</button>
+            <button class="btn" id="backupRestore">Restore backup...</button>
+            <input type="file" id="backupFile" accept=".scphrot-backup" hidden />
+          </div>
+          <div id="backupStatus" role="status">Keep your backup private. It can contain local file paths.</div>
+        </div>
+
+        <div class="settings-card maintenance">
+          <div class="row-between">
+            <div class="section-title">Updates</div>
+            <a href="https://github.com/dilbertmarlin/scph-rot/releases/latest" target="_blank" rel="noreferrer">Release notes ↗</a>
+          </div>
+          <label><input type="checkbox" id="autoUpdates" /> Check GitHub daily when opening the studio</label>
+          <div class="row-gap">
+            <button class="btn" id="checkUpdates" disabled>Check now</button>
+            <span id="updateStatus" role="status">Waiting for the studio…</span>
+          </div>
         </div>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="restoreDialog" class="launcher-drawer" aria-labelledby="restoreTitle" aria-describedby="restoreMessage">
+    <form method="dialog" class="launcher-inner">
+      <div class="caption"><i class="pix p22" aria-hidden="true"></i><strong id="restoreTitle">Restore backup</strong></div>
+      <p id="restoreMessage"></p>
+      <div class="row-gap">
+        <button class="btn" id="cancelRestore" value="cancel" autofocus>Cancel</button>
+        <button class="btn btn-amber" id="acceptRestore" value="restore">Restore backup</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- MAIN TWO-COLUMN STUDIO -->
@@ -505,7 +543,8 @@
         <button id="capOpen" aria-haspopup="dialog" aria-controls="captureDialog" title="Record video, save replays and configure capture"><i class="pix p12" aria-hidden="true"></i>Capture...</button>
       </div>
       <div class="action-group utilities">
-        <button id="btnOpenSettings" aria-haspopup="dialog" title="Controller, keyboard, recovery and emulator settings"><i class="pix p3" aria-hidden="true"></i>Settings<span class="pad-dot" id="padDot"></span></button>
+        <a id="updateNotice" href="https://github.com/dilbertmarlin/scph-rot/releases/latest" target="_blank" rel="noreferrer" hidden></a>
+        <button id="btnOpenSettings" aria-haspopup="dialog" title="Controller, keyboard, recovery, backups and updates"><i class="pix p3" aria-hidden="true"></i>Settings<span class="pad-dot" id="padDot"></span></button>
         <button id="openHelp" aria-haspopup="dialog" title="Quick reference and keyboard shortcuts"><i class="help-icon" aria-hidden="true">?</i>Help</button>
         <div class="view-choice" role="group" aria-label="Interface">
           <button id="chooseSimple" aria-pressed="true" title="One effect at a time">Simple</button>
@@ -1321,6 +1360,8 @@
   <script src="studio-core.js"></script>
   <script src="previews.js"></script>
   <script src="vram-map.js"></script>
+  <script src="preferences.js"></script>
+  <script src="maintenance.js"></script>
   <script src="app.js"></script>
   <script src="capture.js"></script>
   <script src="lab.js"></script>

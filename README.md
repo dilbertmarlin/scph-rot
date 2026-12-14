@@ -1,17 +1,19 @@
-# SCPH-ROT 3.1.1
+# SCPH-ROT 3.2.0
 
 Bend a PlayStation game's geometry, swap the textures on a wall, or make a room pulse to the bass. SCPH-ROT is a live glitch studio for the original PlayStation. PCSX-Redux runs the game on your computer while you control the effects from a browser.
 
 **[Download for Windows](https://github.com/dilbertmarlin/scph-rot/releases/latest/download/scph-rot-windows.zip)** · [Release notes](https://github.com/dilbertmarlin/scph-rot/releases/latest) · [Illustrated Wiki](https://github.com/dilbertmarlin/scph-rot/wiki) · [Troubleshooting](https://github.com/dilbertmarlin/scph-rot/wiki/Troubleshooting)
 
-[![Tomb Raider at Croft Manor with palette corruption, live effect pads and the A/B fader](docs/screenshots/game-live.jpg)](https://github.com/dilbertmarlin/scph-rot/wiki/Walkthrough)
+[![Rendered preview of Wave, Melt, Color shift and Shatter on the 3D Test Scene cabin](docs/scph-rot-demo.gif)](https://github.com/dilbertmarlin/scph-rot/wiki/First-session)
+
+*Rendered preview of four quick effects. [See the studio in a game](https://github.com/dilbertmarlin/scph-rot/wiki/Walkthrough).*
 
 ## Try it without a game
 
 Two PS1 programs come with the studio. Explore a cabin in the **3D Test Scene** or make moving patterns with **Video Synth**. Both work without a disc.
 
-1. On Windows, install [Node.js 18 or newer](https://nodejs.org/) and extract the ZIP to a folder you can write to.
-2. Double-click **`launch.bat`**. The first launch downloads PCSX-Redux. Keep the terminal open while you use [the studio](http://127.0.0.1:3333).
+1. On Windows x64, extract the ZIP to a folder you can write to and double-click **`SCPH-ROT.exe`**.
+2. On first launch, approve the download of portable Node.js and PCSX-Redux (about 142 MB). The studio opens in your browser. Keep the launcher running.
 3. Choose **3D Test Scene**. Drag the picture to look at the cabin, click **Wave** and move **Strength** to 55%. Watch the roof ripple.
 4. Try **Melt** to make the walls drip. Press **U** to undo the change or **B** for a surprise. Press **P** to save a screenshot.
 
@@ -35,10 +37,10 @@ In **Simple**, each picture replaces the previous quick effect. Switch to **Adva
 
 ## Learn more
 
-Follow the [illustrated walkthrough](https://github.com/dilbertmarlin/scph-rot/wiki/Walkthrough) from a clean checkpoint to a recorded performance. The [Wiki](https://github.com/dilbertmarlin/scph-rot/wiki) covers effects, audio routing, memory tools and shortcuts. **Offline**, open `Guide.html` in the extracted folder. Keep the `docs` and `public` folders beside it for the pictures.
+Follow the [illustrated walkthrough](https://github.com/dilbertmarlin/scph-rot/wiki/Walkthrough) from a clean checkpoint to a recorded performance. The [Wiki](https://github.com/dilbertmarlin/scph-rot/wiki) covers effects, audio routing, memory tools and shortcuts. Choose **Help → Illustrated guide** in the studio or open `Guide.html` offline. Keep the `docs` and `public` folders beside it for the pictures.
 
-Upgrading? [Back up your saves and settings](docs/Updating-and-backups.md) before switching folders.
+In **Settings**, check for updates or save a backup before upgrading. Coming from 3.1.1 or earlier? [Copy your existing saves and settings](docs/Updating-and-backups.md) into the new folder.
 
-Built by [dilbertmarlin](https://github.com/dilbertmarlin) with [contributors](https://github.com/dilbertmarlin/scph-rot/graphs/contributors). Thanks to [plmn95](https://github.com/plmn95) for Apple Silicon support. [Report a problem](https://github.com/dilbertmarlin/scph-rot/issues) or see the [development guide](docs/Development.md) to contribute.
+Built by [dilbertmarlin](https://github.com/dilbertmarlin) with [contributors](https://github.com/dilbertmarlin/scph-rot/graphs/contributors). Thanks to [plmn95](https://github.com/plmn95) for Apple Silicon support.
 
-[MIT License](LICENSE).
+[Report a bug or suggest a feature](https://github.com/dilbertmarlin/scph-rot/issues/new/choose) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)

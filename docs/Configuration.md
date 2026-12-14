@@ -1,6 +1,6 @@
 # Configuration
 
-The defaults work for a standard install. Set an environment variable in the terminal you use to launch the studio if you need a different path or port. Save your work, stop the old host with **Ctrl+C** and start a new one to pick up changes.
+The defaults work for a standard install. Set an environment variable in the terminal you use to launch the studio if you need a different path or port. Save your work, stop the old host with **Stop studio** or **Ctrl+C** in its terminal and start a new one to pick up changes.
 
 ## Find your files
 
@@ -12,7 +12,7 @@ The studio keeps scenes, bookmarks and preferences in the project folder. PCSX-R
 | Linux | `$XDG_CONFIG_HOME/pcsx-redux` or `~/.config/pcsx-redux` |
 | macOS | `~/Library/Application Support/pcsx-redux` |
 
-On Linux, if the project folder is read-only, look for studio data under `$XDG_DATA_HOME/scph-rot` or `~/.local/share/scph-rot`. Browser favorites and MIDI mappings belong to the browser profile and studio address. Changing the port can make those preferences appear missing.
+On Linux, if the project folder is read-only, look for studio data under `$XDG_DATA_HOME/scph-rot` or `~/.local/share/scph-rot`. Browser favorites and MIDI mappings belong to the browser profile and studio address. Changing the port can make those preferences appear missing. To transfer them, save a backup from the original address and restore it in the new one.
 
 ## Use a different emulator or BIOS
 

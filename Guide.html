@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SCPH-ROT 3.1.1 · Illustrated guide</title>
+<title>SCPH-ROT 3.2.0 · Illustrated guide</title>
 <link rel="stylesheet" href="docs/guide.css">
 </head>
 <body>
 <nav id="contents" aria-label="Chapters">
-<div class="brand">SCPH-ROT <small>3.1.1</small></div>
+<div class="brand">SCPH-ROT <small>3.2.0</small></div>
 <p><a href="#Home">SCPH-ROT guide</a></p>
 <h2 id="contents-start-here">Start here</h2>
 <ul>
@@ -40,7 +40,7 @@
 
 </nav>
 <main>
-<section id="Home" data-source-sha256="93609f328d2ad271dbac3d1c367629f455c971aa8d41e24abb55614acb6d7476">
+<section id="Home" data-source-sha256="122c0a9f1d62eb452fb64eb5e8a263e34596c6a14588378298f7f3f9e4145830">
 <h1 id="Home-scph-rot-illustrated-guide">SCPH-ROT illustrated guide</h1>
 <p>New to the studio? Choose <strong>3D Test Scene</strong>, point the camera at the cabin and try <strong>Wave</strong>. Press <strong>U</strong> to undo it. You can explore most of the studio before loading a disc.</p>
 <h2 id="Home-start-here">Start here</h2>
@@ -65,7 +65,7 @@
 <h2 id="Home-maintain-the-studio">Maintain the studio</h2>
 <ul>
 <li><a href="#Troubleshooting">Troubleshooting</a> — Resolve launch, connection and disc problems.</li>
-<li><a href="#Updating-and-backups">Updating and backups</a> — Move saves, recipes and settings to a fresh install.</li>
+<li><a href="#Updating-and-backups">Updating and backups</a> — Check for updates, save a backup or restore your work in a fresh install.</li>
 <li><a href="#Configuration">Configuration</a> — Change paths and ports or find local data.</li>
 <li><a href="#Development">Architecture and development</a> — Run tests, rebuild the PS1 programs and contribute.</li>
 </ul>
@@ -74,15 +74,17 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Setup" data-source-sha256="2f6ed98f1a266ddbe7536311e0bf8281175fa2265f09d6362611c4e014ebc825">
+<section id="Setup" data-source-sha256="829d628eefbba4533c6ffbed4bbedd53f3da890b9a1063337cea694746f54b78">
 <h1 id="Setup-setup">Setup</h1>
-<p>Start with a writable folder and <a href="https://nodejs.org/">Node.js 18 or newer</a>. Both built-in sessions work without a game disc. For retail games, provide your own disc images and any BIOS you use. See <a href="#Updating-and-backups">Updating and backups</a> before replacing an existing copy.</p>
+<p>Start with a writable folder. The Windows launcher manages its own copy of Node.js. Linux, macOS and the manual launchers need <a href="https://nodejs.org/">Node.js 18 or newer</a>. Both built-in sessions work without a game disc. For retail games, provide your own disc images and any BIOS you use. See <a href="#Updating-and-backups">Updating and backups</a> before replacing an existing copy.</p>
 <h2 id="Setup-windows">Windows</h2>
 <ol>
 <li>Extract the <a href="https://github.com/dilbertmarlin/scph-rot/releases/latest/download/scph-rot-windows.zip">Windows ZIP</a> to a writable folder. No npm packages are required.</li>
-<li>Double-click <strong><code>launch.bat</code></strong>. On first run it downloads PCSX-Redux into <code>emulator/</code> and opens <a href="http://127.0.0.1:3333">the studio</a>. Keep the terminal open. The browser, Node host and emulator run on the same computer.</li>
-<li>When the start screen appears, choose a session.</li>
+<li>On Windows x64, double-click <strong><code>SCPH-ROT.exe</code></strong>. The first time, approve the missing downloads. The launcher verifies each file with SHA-256 and places portable Node.js (91 MB) in <code>runtime/</code> and PCSX-Redux (51 MB) in <code>emulator/</code>. Later launches can use those files offline.</li>
+<li>The studio opens in your default browser. Keep the small launcher window open. <strong>Open studio</strong> brings the studio back if you close the tab. Choose <strong>Help → Illustrated guide</strong> for the local manual.</li>
+<li>To quit, save your work, close PCSX-Redux, then choose <strong>Stop studio</strong> in the launcher.</li>
 </ol>
+<p><strong>Already using Node.js?</strong> Double-click <strong><code>launch.bat</code></strong> for the terminal launcher. It can download PCSX-Redux on first launch. Keep the terminal open until you finish, then press <strong>Ctrl+C</strong>.</p>
 <p><strong>Manual install.</strong> With <code>emulator/pcsx-redux.exe</code> already installed, run <code>npm start</code> and open <a href="http://127.0.0.1:3333">the studio</a>. If the port is occupied by an application the launcher cannot identify as its own, save your work and close that application before retrying.</p>
 <h2 id="Setup-linux">Linux</h2>
 <p>Linux support is experimental. The launcher and path handling have automated checks. A full desktop run still needs verification on Linux.</p>
@@ -1204,11 +1206,12 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Troubleshooting" data-source-sha256="60b57a2a5fec3711302213cecc5d260cb169bae77445af1906308f18a5eb5c8c">
+<section id="Troubleshooting" data-source-sha256="bda777ea06397c3b79b258bafc6feae1a0ad19101e86117e91331156f8ff346c">
 <h1 id="Troubleshooting-troubleshooting">Troubleshooting</h1>
 <p>Save your progress before closing PCSX-Redux or switching sessions. To test the setup without a disc, choose <strong>3D Test Scene</strong>. If the cabin appears and <strong>Wave</strong> bends it, the studio and emulator can communicate. If only one game fails, skip to the disc checks below.</p>
 <h2 id="Troubleshooting-the-studio-wont-open">The studio won't open</h2>
-<p>Run <code>node --version</code> in a terminal. If the command fails or the version is below 18, install <a href="https://nodejs.org/">Node.js</a> and open a new terminal. Follow the <a href="#Setup">setup steps for your system</a>.</p>
+<p>On Windows x64, extract the full ZIP before opening <strong><code>SCPH-ROT.exe</code></strong>. Allow internet access for the first download. If a file fails verification, follow the launcher message and retry with a fresh download. If the studio window is running, choose <strong>Open studio</strong>. You can also open <code>Guide.html</code> directly.</p>
+<p>For <code>launch.bat</code>, <code>launch.sh</code> or a manual installation, run <code>node --version</code> in a terminal. If the command fails or the version is below 18, install <a href="https://nodejs.org/">Node.js</a> and open a new terminal. Follow the <a href="#Setup">setup steps for your system</a>.</p>
 <p>If the terminal says <strong>Opening</strong> but no tab appears, open the address it prints in a browser on the same computer. The default is <a href="http://127.0.0.1:3333">http://127.0.0.1:3333</a>. Keep the terminal open.</p>
 <div class="table"><table>
 <thead>
@@ -1220,11 +1223,11 @@
 <tbody>
 <tr>
 <td><strong>Controller Server Offline</strong></td>
-<td>Check whether the studio terminal is still running. If it closed, run the launcher again and reload the page.</td>
+<td>Check whether the launcher or studio terminal is still running. If it closed, run the launcher again and reload the page.</td>
 </tr>
 <tr>
 <td><strong>A different version of SCPH-ROT is running</strong></td>
-<td>Close PCSX-Redux, press <strong>Ctrl+C</strong> in the old studio terminal, then run the new launcher. Closing the browser leaves the old host running.</td>
+<td>Close PCSX-Redux, choose <strong>Stop studio</strong> in the old launcher or press <strong>Ctrl+C</strong> in its terminal, then run the new launcher. Closing the browser leaves the old host running.</td>
 </tr>
 <tr>
 <td><strong>Could not verify SCPH-ROT</strong> or <strong>Port … is busy</strong></td>
@@ -1239,7 +1242,7 @@
 <h2 id="Troubleshooting-the-emulator-stays-offline-or-the-monitor-is-blank">The emulator stays offline or the monitor is blank</h2>
 <p><strong>Emulator offline</strong> is normal before you start a session. Launch from the studio so it loads <code>lua/glitch_bridge.lua</code> and starts the emulator's web server. If PCSX-Redux opens in the background, switch to its window and check for a prompt or paused game.</p>
 <ul>
-<li><strong>Windows</strong> — If the automatic download fails, follow the manual download link printed in the terminal. Extract the full build so <code>emulator/pcsx-redux.exe</code> exists, then run <code>launch.bat</code> again.</li>
+<li><strong>Windows</strong> — If the emulator folder is incomplete, keep a copy and move it aside before reopening <code>SCPH-ROT.exe</code>. For a manual setup, extract a full Windows build so <code>emulator/pcsx-redux.exe</code> exists.</li>
 <li><strong>Linux</strong> — Check that the binary or AppImage has execute permission and that your build supports Lua and the web server.</li>
 <li><strong>macOS</strong> — If you set <code>PCSX_REDUX</code>, point it to the executable inside <code>PCSX-Redux.app/Contents/MacOS/</code>. The override takes priority over automatic detection.</li>
 </ul>
@@ -1256,18 +1259,31 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Updating-and-backups" data-source-sha256="9551b8c108a05956db40cc5751f31d37068358c4696fd0009f729d0d5d74d4e0">
+<section id="Updating-and-backups" data-source-sha256="f9247aaf775ef2fabad9a357a2b4237123dd055a3fbe4fea4f1df524ded82fea">
 <h1 id="Updating-and-backups-updating-and-backups">Updating and backups</h1>
+<h2 id="Updating-and-backups-check-for-updates">Check for updates</h2>
+<p>Open <strong>Settings → Updates</strong> and choose <strong>Check now</strong>. The studio also checks GitHub for a stable release when you open it, at most once every 24 hours per browser profile and studio address. Turn off the checkbox to check manually. Offline sessions still work.</p>
+<p>The request goes to GitHub's public releases API without credentials, local paths or saved content. When an update is available, the link next to <strong>Settings</strong> opens the release page. You choose when to download and install it.</p>
+<h2 id="Updating-and-backups-save-a-backup">Save a backup</h2>
+<ol>
+<li>Save the current scene or timeline, create named bookmarks in <strong>Save States</strong> for positions you want to keep and close PCSX-Redux. Leave the studio running.</li>
+<li>Choose <strong>Settings → Save backup</strong>. Check the message for missing saves or previews. A bookmark without its emulator state cannot recover the game position.</li>
+<li>Keep the downloaded <code>.scphrot-backup</code> file somewhere private. It can contain personal paths. Keep separate copies of memory cards and any extra files listed below.</li>
+</ol>
+<p>The backup includes launcher paths, recipes, custom profiles, scenes, timelines, the bookmark catalog, available previews and corresponding named PCSX-Redux states. It also carries Simple or Advanced mode, shortcuts, favorites, macro assignments and MIDI mappings from this browser when available.</p>
 <h2 id="Updating-and-backups-move-to-a-new-version">Move to a new version</h2>
 <ol>
-<li>Save your work, close PCSX-Redux and stop the old host with <strong>Ctrl+C</strong> in its terminal. Closing the browser leaves the host running.</li>
-<li>Keep your old installation as a backup. Extract the new ZIP into a fresh, writable folder. To bring over local data, copy the folders and files below if present. Leave the new program files in place.</li>
-<li>Launch the new copy with <strong><code>launch.bat</code></strong> on Windows or <strong><code>sh launch.sh</code></strong> on Linux and macOS. The launcher checks the host version.</li>
+<li>Keep the old folder. Stop the old host with <strong>Stop studio</strong> or <strong>Ctrl+C</strong> in its terminal. Closing the browser leaves the host running.</li>
+<li>Extract the <a href="https://github.com/dilbertmarlin/scph-rot/releases/latest">new release</a> into a fresh, writable folder. <strong>Upgrading from 3.1.1 or earlier?</strong> Those versions have no backup button. Copy the data in the table below before starting the new copy. Leave the new program files in place.</li>
+<li>Follow <a href="#Setup">Setup</a> and open the new studio. Before starting a game or built-in session, choose <strong>Settings → Restore backup...</strong> if you have a backup file. Only use your own trusted files. Confirm the restore and let the studio reload.</li>
+<li>Verify the games folder and BIOS paths, open a bookmark and check your recipes. Keep the old installation until everything you need is working.</li>
 </ol>
+<p>A restore replaces each included catalog as a whole. Save a fresh backup first if the destination already has work you want to keep. Replaced files are copied into a new <code>studio-data/recovery-…/</code> folder, including any replaced emulator states under <code>pcsx-redux/</code>. Browser settings are separate, so keep that fresh backup too.</p>
 <h2 id="Updating-and-backups-older-synth-sessions">Older synth sessions</h2>
 <p>Older save states can restore the combined cabin and synth program. Its synth controls are read-only. Choose <strong>Restart Video Synth…</strong> to start the standalone program.</p>
 <p>Earlier versions of the standalone synth can also appear read-only when loaded from a bookmark. Start the new Video Synth to use layers, feedback and the new generators. Older synth-only timelines can play in Video Synth. Takes that switch between programs, edit the cabin’s memory, or use the retired Wave Terrain pattern stop with a warning before playback. To view an older combined scene, open its bookmark in <strong>Save States</strong>.</p>
-<h2 id="Updating-and-backups-what-to-back-up">What to back up</h2>
+<h2 id="Updating-and-backups-what-to-copy-manually">What to copy manually</h2>
+<p>Use these locations for older releases, network paths or backups larger than 256 MiB. Even with a backup file, keep memory cards, numbered checkpoints, dumps, harvested samples and the browser texture bank separately. Supply your own games and BIOS on the new machine.</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -1290,7 +1306,7 @@
 </tr>
 <tr>
 <td>Browser storage</td>
-<td>The texture bank, favorites, shortcuts, macros and MIDI mappings stay with the browser profile and local address.</td>
+<td>Use the same browser profile and address for the texture bank. Before 3.2.0, favorites, shortcuts, macros and MIDI mappings also depended on that profile and address.</td>
 </tr>
 </tbody>
 </table></div>
@@ -1298,9 +1314,9 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Configuration" data-source-sha256="07e402c1e6f6ff0bfc83edbbbb6d0b969670dda148d161964188fe5fed5ef0b8">
+<section id="Configuration" data-source-sha256="66ba797e7b823a8a22ffe6718b0029ad55eca54a086eff46c9863bd53fae5cab">
 <h1 id="Configuration-configuration">Configuration</h1>
-<p>The defaults work for a standard install. Set an environment variable in the terminal you use to launch the studio if you need a different path or port. Save your work, stop the old host with <strong>Ctrl+C</strong> and start a new one to pick up changes.</p>
+<p>The defaults work for a standard install. Set an environment variable in the terminal you use to launch the studio if you need a different path or port. Save your work, stop the old host with <strong>Stop studio</strong> or <strong>Ctrl+C</strong> in its terminal and start a new one to pick up changes.</p>
 <h2 id="Configuration-find-your-files">Find your files</h2>
 <p>The studio keeps scenes, bookmarks and preferences in the project folder. PCSX-Redux keeps the corresponding save states and memory cards in its own data folder. <a href="#Updating-and-backups">Back up both locations</a>.</p>
 <div class="table"><table>
@@ -1325,7 +1341,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>On Linux, if the project folder is read-only, look for studio data under <code>$XDG_DATA_HOME/scph-rot</code> or <code>~/.local/share/scph-rot</code>. Browser favorites and MIDI mappings belong to the browser profile and studio address. Changing the port can make those preferences appear missing.</p>
+<p>On Linux, if the project folder is read-only, look for studio data under <code>$XDG_DATA_HOME/scph-rot</code> or <code>~/.local/share/scph-rot</code>. Browser favorites and MIDI mappings belong to the browser profile and studio address. Changing the port can make those preferences appear missing. To transfer them, save a backup from the original address and restore it in the new one.</p>
 <h2 id="Configuration-use-a-different-emulator-or-bios">Use a different emulator or BIOS</h2>
 <div class="table"><table>
 <thead>
@@ -1389,7 +1405,7 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Development" data-source-sha256="e703a4b1b0aba0ab90f0529ec823db74d4e855ba79540ca594f6f291babbf134">
+<section id="Development" data-source-sha256="9bbf0eb7ab789b35949251ea81a3b64cc8528aec38040743071d6a468f92baa4">
 <h1 id="Development-architecture-and-development">Architecture and development</h1>
 <ul>
 <li><strong>PS1 graphics.</strong> Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.</li>
@@ -1406,6 +1422,8 @@ Node.js Host Server (server.js)
 </code></pre>
 <h2 id="Development-local-data-and-testing">Local data and testing</h2>
 <p>See <a href="#Updating-and-backups">Updating and backups</a> for saved data. Run <code>npm test</code> for the automated suite. For an isolated UI session without a BIOS or disc, run <code>node test-support/demo.js 17333</code>, open <a href="http://127.0.0.1:17333">the demo</a> and press <strong>Enter</strong> in the terminal when finished. The demo simulates the emulator bridge with a synthetic video feed. The <a href="#Walkthrough">illustrated walkthrough</a> shows gameplay in PCSX-Redux.</p>
+<h2 id="Development-rebuilding-the-windows-launcher">Rebuilding the Windows launcher</h2>
+<p>Use Windows x64 with .NET Framework 4.8 and run <code>pwsh -File scripts/build-desktop.ps1</code>. Rebuild <code>SCPH-ROT.exe</code> when changing <code>scripts/Desktop.cs</code> or its icon. The launcher verifies its pinned downloads before use. Check the upstream builds and update the SHA-256 values together when changing those URLs.</p>
 <h2 id="Development-rebuilding-the-ps1-programs-optional">Rebuilding the PS1 programs (optional)</h2>
 <p>Both PS1 executables are included. To rebuild them, place <strong>PSn00bSDK 0.24 (win32)</strong> at <code>toolchain/PSn00bSDK-0.24-win32/</code> and run <code>.\homebrew\build.ps1</code>. Use <code>-Target synth</code> or <code>-Target scene3d</code> to build either program independently.</p>
 <h2 id="Development-project-layout">Project layout</h2>
@@ -1458,8 +1476,16 @@ Node.js Host Server (server.js)
 <td>Native PS1 programs for the cabin (<code>src/main.c</code>) and Video Synth (<code>src/synth.c</code>), shared GPU setup, build script and prebuilt executables</td>
 </tr>
 <tr>
+<td><code>SCPH-ROT.exe</code>, <code>scripts/Desktop.cs</code>, <code>scripts/desktop-host.js</code></td>
+<td>Windows launcher, private Node.js runtime setup and studio shutdown</td>
+</tr>
+<tr>
 <td><code>launch.bat</code></td>
-<td>One-click Windows launcher (auto-installs PCSX-Redux on first run &amp; opens the studio)</td>
+<td>Windows terminal launcher for a system installation of Node.js</td>
+</tr>
+<tr>
+<td><code>backup.js</code>, <code>public/preferences.js</code>, <code>public/maintenance.js</code></td>
+<td>Backup verification and recovery, portable browser preferences and update checks</td>
 </tr>
 <tr>
 <td><code>launch.sh</code>, <code>platform.js</code></td>
@@ -1490,7 +1516,7 @@ Node.js Host Server (server.js)
 <li>Run <code>npm run docs:check</code> to compare those files with the sources, then <code>npm test</code> to check the links, chapter text and illustrations. Look through the rendered guide before committing.</li>
 <li>For a release, review changes in the separate Wiki repository before copying in the generated pages and sidebar. Run <code>npm run docs:check -- -WikiPath dist/wiki-git</code> with the path to the Wiki checkout to verify it. These commands leave publication to the maintainer.</li>
 </ol>
-<p>When reporting a bug, include your operating system, Node.js and PCSX-Redux versions, and the shortest steps that reproduce it. <a href="https://github.com/dilbertmarlin/scph-rot/issues">Open an issue</a> or send a pull request with a focused change and the results of <code>npm test</code>. Do not attach games, BIOS files or personal saves.</p>
+<p>See <a href="https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md">Contributing</a> and the <a href="https://github.com/dilbertmarlin/scph-rot/blob/main/ROADMAP.md">roadmap</a>. When reporting a bug, include your operating system, launcher, any known Node.js and PCSX-Redux versions, and the shortest steps that reproduce it. <a href="https://github.com/dilbertmarlin/scph-rot/issues">Open an issue</a> or send a pull request with a focused change and the results of <code>npm test</code>. Do not attach games, BIOS files or personal saves.</p>
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>

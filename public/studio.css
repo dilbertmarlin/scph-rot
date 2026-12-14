@@ -224,8 +224,20 @@ body[data-workspace=performance] .monitor-col :is(.scene3d-bar, .target-bar, .ad
 #aboutContent img { margin: 4px auto 12px; }
 #keyReference { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 3px 8px; margin-bottom: 12px; }
 #keyReference kbd { text-align: center; padding: 0 5px; box-shadow: var(--raise); font: bold 12px/18px var(--mono); }
-.info-buttons { display: flex; gap: 10px; justify-content: center; margin: 10px auto; }
+.info-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px auto; }
 .info-buttons .btn { min-width: 78px; }
+.info-buttons a { text-decoration: none; }
+.info-buttons a:hover { background: #375783; }
+.settings-card.maintenance { line-height: 1.4; font-size: 12px; color: var(--muted); }
+.maintenance label { display: flex; align-items: center; gap: 6px; }
+.maintenance .row-gap { flex-wrap: wrap; }
+.maintenance a { color: var(--teal); }
+#restoreDialog { max-width: 430px; }
+#restoreDialog .row-gap { justify-content: flex-end; }
+#restoreMessage { line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+#backupStatus { overflow-wrap: anywhere; }
+#backupStatus.warning, #updateNotice { color: var(--amber); }
+#updateNotice { font-weight: bold; padding: 6px; }
 
 
 /* The title menu lives only on the standby frame. */

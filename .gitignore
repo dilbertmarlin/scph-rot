@@ -7,6 +7,8 @@ user-profiles.json
 user-profiles.json.bak
 *.json.*.tmp
 studio-data/
+*.scphrot-backup
+runtime/
 
 # External emulator & MIPS cross-compiler toolchain (download locally)
 emulator/

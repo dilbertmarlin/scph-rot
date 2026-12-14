@@ -44,6 +44,7 @@ function builtinExe(id) {
   return '';
 }
 const DATA_DIR = studioDataRoot(ROOT_DIR);
+const { exportBackup, restoreBackup, MAX_BACKUP_BYTES } = require('./backup');
 const DUMPS_DIR = path.join(DATA_DIR, 'dumps');
 const SAVESTATES_DIR = path.join(DATA_DIR, 'savestates');
 const SAVESTATES_CATALOG = path.join(SAVESTATES_DIR, 'catalog.json');
@@ -227,6 +228,7 @@ const MIME_TYPES = {
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
 };
 
@@ -2726,6 +2728,7 @@ const surfaceRoute = require('./surfaces')({
   ensureCheckpoint, pcsxLua, rackController, readJson, sendJson,
 });
 const analyze = require('./analyze')({
+  dataRoot: DATA_DIR,
   getRawRam, getRawVram, getCurrentGameIdentity, engine, readJsonStore, writeJsonStore, readJson, sendJson,
   postVramRect, extractVramRect, sendBin, readBody, ensureCheckpoint,
 });
@@ -2815,9 +2818,63 @@ async function handleRackRequest(req, res, pathname, query) {
   });
 }
 
+let activeWrites = 0;
+let backingUp = false;
+async function handleBackup(req, res, restore) {
+  const port = req.socket.localPort === 80 ? '' : ':' + req.socket.localPort;
+  const host = req.headers.host;
+  if (req.method !== 'POST' || !['127.0.0.1' + port, 'localhost' + port].includes(host) ||
+      req.headers.origin !== 'http://' + host || req.headers['x-scph-rot'] !== 'backup') {
+    return sendJson(res, { ok: false, error: 'Use Settings in the local studio.' }, 403);
+  }
+  const limit = restore ? MAX_BACKUP_BYTES : 1024 * 1024;
+  const length = Number(req.headers['content-length']);
+  if (!Number.isSafeInteger(length) || length > limit) {
+    return sendJson(res, { ok: false, error: restore ? 'Choose a backup up to 256 MiB.' : 'Browser settings exceed 1 MiB.' }, 413);
+  }
+  if (backingUp) return sendJson(res, { ok: false, error: 'Another backup or restore is in progress.' }, 409);
+  backingUp = true;
+  try {
+    const body = await readBody(req, limit);
+    const paths = { root: DATA_DIR, statesRoot: getPcsxReduxStatesRoot() };
+    if (restore) {
+      const online = await isPcsxResponsive();
+      const proc = engine.emulatorProc;
+      if (online || engine.recovering || engine.launchedSession || (engine.luaSocket && !engine.luaSocket.destroyed) ||
+          (proc && proc.exitCode === null && proc.signalCode === null)) {
+        return sendJson(res, { ok: false, error: 'Close PCSX-Redux before restoring. If already closed, restart the studio.' }, 409);
+      }
+    }
+    // No awaits between checking pending writes and replacing the catalogs.
+    if (activeWrites) return sendJson(res, { ok: false, error: 'Wait for studio changes to finish, then try again.' }, 409);
+    if (!restore) {
+      const preferences = body.length ? JSON.parse(body.toString('utf8')) : {};
+      const archive = exportBackup({ ...paths, preferences });
+      res.setHeader('Content-Disposition', 'attachment; filename="' + archive.filename + '"');
+      res.setHeader('X-Backup-Files', archive.files);
+      res.setHeader('X-Missing-States', archive.missingStates);
+      res.setHeader('X-Missing-Thumbnails', archive.missingThumbnails);
+      return sendBin(res, archive.buffer);
+    }
+    const result = restoreBackup(paths, body);
+    const config = loadConfig();
+    engine.gamesDir = config.gamesDir;
+    engine.lastLaunchConfig.bios = config.bios;
+    return sendJson(res, { ok: true, ...result });
+  } finally {
+    backingUp = false;
+  }
+}
+
 const server = http.createServer(async (req, res) => {
+  let writing = false;
   try {
     const { pathname, searchParams: query } = new URL(req.url, `http://127.0.0.1:${PORT}`);
+    if (pathname === '/api/backup/export' || pathname === '/api/backup/restore') {
+      return await handleBackup(req, res, pathname.endsWith('/restore'));
+    }
+    writing = req.method === 'POST';
+    if (writing) activeWrites++;
     if ((req.method === 'POST' && rackRoutes.test(pathname)) || (req.method === 'GET' && pathname === '/api/rack')) {
       return await rackController.serial(() => handleRackRequest(req, res, pathname, query));
     }
@@ -2825,6 +2882,8 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     const status = err.status || (err instanceof SyntaxError ? 400 : 500);
     if (!res.headersSent) sendJson(res, { ok: false, error: err.message || String(err) }, status);
+  } finally {
+    if (writing) activeWrites--;
   }
 });
 
@@ -3920,8 +3979,12 @@ async function handleRequest(req, res, pathname, query, sendJson) {
     // Static files
     let filePath = pathname === '/' ? '/index.html' : pathname;
     const safeRel = path.normalize(filePath).replace(/^(\.\.[/\\])+/, '');
-    const fullPath = path.join(PUBLIC_DIR, safeRel);
-    if (fullPath.startsWith(PUBLIC_DIR) && fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+    // Keep Guide.html usable both from disk and in Help without exposing the project root.
+    const guideAsset = pathname === '/Guide.html' || pathname === '/docs/guide.css' ||
+      /^\/docs\/screenshots\/[\w-]+\.jpg$/.test(pathname) ||
+      /^\/public\/(?:alpine-(?:dusk|rot)|synth-(?:[1-9]|1[01]))\.png$/.test(pathname);
+    const fullPath = path.join(guideAsset ? ROOT_DIR : PUBLIC_DIR, safeRel);
+    if ((guideAsset || fullPath.startsWith(PUBLIC_DIR + path.sep)) && fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
       const ext = path.extname(fullPath).toLowerCase();
       res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
       fs.createReadStream(fullPath).pipe(res);

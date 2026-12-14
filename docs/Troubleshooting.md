@@ -4,14 +4,16 @@ Save your progress before closing PCSX-Redux or switching sessions. To test the 
 
 ## The studio won't open
 
-Run `node --version` in a terminal. If the command fails or the version is below 18, install [Node.js](https://nodejs.org/) and open a new terminal. Follow the [setup steps for your system](Setup.md).
+On Windows x64, extract the full ZIP before opening **`SCPH-ROT.exe`**. Allow internet access for the first download. If a file fails verification, follow the launcher message and retry with a fresh download. If the studio window is running, choose **Open studio**. You can also open `Guide.html` directly.
+
+For `launch.bat`, `launch.sh` or a manual installation, run `node --version` in a terminal. If the command fails or the version is below 18, install [Node.js](https://nodejs.org/) and open a new terminal. Follow the [setup steps for your system](Setup.md).
 
 If the terminal says **Opening** but no tab appears, open the address it prints in a browser on the same computer. The default is [http://127.0.0.1:3333](http://127.0.0.1:3333). Keep the terminal open.
 
 | Message | What to do |
 | --- | --- |
-| **Controller Server Offline** | Check whether the studio terminal is still running. If it closed, run the launcher again and reload the page. |
-| **A different version of SCPH-ROT is running** | Close PCSX-Redux, press **Ctrl+C** in the old studio terminal, then run the new launcher. Closing the browser leaves the old host running. |
+| **Controller Server Offline** | Check whether the launcher or studio terminal is still running. If it closed, run the launcher again and reload the page. |
+| **A different version of SCPH-ROT is running** | Close PCSX-Redux, choose **Stop studio** in the old launcher or press **Ctrl+C** in its terminal, then run the new launcher. Closing the browser leaves the old host running. |
 | **Could not verify SCPH-ROT** or **Port … is busy** | Check for another studio using the browser port (3333) or video port (3334). Close only a program you recognize. |
 | **PCSX-Redux port 8080 is busy** | Close any separate PCSX-Redux session after saving. Launch your game from the studio. |
 
@@ -19,7 +21,7 @@ If the terminal says **Opening** but no tab appears, open the address it prints 
 
 **Emulator offline** is normal before you start a session. Launch from the studio so it loads `lua/glitch_bridge.lua` and starts the emulator's web server. If PCSX-Redux opens in the background, switch to its window and check for a prompt or paused game.
 
-- **Windows** — If the automatic download fails, follow the manual download link printed in the terminal. Extract the full build so `emulator/pcsx-redux.exe` exists, then run `launch.bat` again.
+- **Windows** — If the emulator folder is incomplete, keep a copy and move it aside before reopening `SCPH-ROT.exe`. For a manual setup, extract a full Windows build so `emulator/pcsx-redux.exe` exists.
 - **Linux** — Check that the binary or AppImage has execute permission and that your build supports Lua and the web server.
 - **macOS** — If you set `PCSX_REDUX`, point it to the executable inside `PCSX-Redux.app/Contents/MacOS/`. The override takes priority over automatic detection.
 

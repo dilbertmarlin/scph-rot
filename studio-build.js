@@ -7,7 +7,8 @@ const path = require('node:path');
 // Snapshot the files an already running Node or PCSX process cannot reload.
 // The browser fetches its own UI on navigation. User settings are not code.
 const hostModules = ['package.json', 'studio-build.js', 'server.js', 'synth-bridge.js', 'profiles.js', 'emulator-process.js',
-  'video-stream.js', 'rack.js', 'analyze.js', 'studio-store.js', 'surfaces.js', 'disc-identity.js', 'platform.js'];
+  'video-stream.js', 'rack.js', 'analyze.js', 'studio-store.js', 'surfaces.js', 'disc-identity.js', 'platform.js',
+  'backup.js', 'public/preferences.js'];
 
 function studioBuild() {
   const hash = crypto.createHash('sha256');

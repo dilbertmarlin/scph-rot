@@ -1,12 +1,15 @@
 # Setup
 
-Start with a writable folder and [Node.js 18 or newer](https://nodejs.org/). Both built-in sessions work without a game disc. For retail games, provide your own disc images and any BIOS you use. See [Updating and backups](Updating-and-backups.md) before replacing an existing copy.
+Start with a writable folder. The Windows launcher manages its own copy of Node.js. Linux, macOS and the manual launchers need [Node.js 18 or newer](https://nodejs.org/). Both built-in sessions work without a game disc. For retail games, provide your own disc images and any BIOS you use. See [Updating and backups](Updating-and-backups.md) before replacing an existing copy.
 
 ## Windows
 
 1. Extract the [Windows ZIP](https://github.com/dilbertmarlin/scph-rot/releases/latest/download/scph-rot-windows.zip) to a writable folder. No npm packages are required.
-2. Double-click **`launch.bat`**. On first run it downloads PCSX-Redux into `emulator/` and opens [the studio](http://127.0.0.1:3333). Keep the terminal open. The browser, Node host and emulator run on the same computer.
-3. When the start screen appears, choose a session.
+2. On Windows x64, double-click **`SCPH-ROT.exe`**. The first time, approve the missing downloads. The launcher verifies each file with SHA-256 and places portable Node.js (91 MB) in `runtime/` and PCSX-Redux (51 MB) in `emulator/`. Later launches can use those files offline.
+3. The studio opens in your default browser. Keep the small launcher window open. **Open studio** brings the studio back if you close the tab. Choose **Help → Illustrated guide** for the local manual.
+4. To quit, save your work, close PCSX-Redux, then choose **Stop studio** in the launcher.
+
+**Already using Node.js?** Double-click **`launch.bat`** for the terminal launcher. It can download PCSX-Redux on first launch. Keep the terminal open until you finish, then press **Ctrl+C**.
 
 **Manual install.** With `emulator/pcsx-redux.exe` already installed, run `npm start` and open [the studio](http://127.0.0.1:3333). If the port is occupied by an application the launcher cannot identify as its own, save your work and close that application before retrying.
 
