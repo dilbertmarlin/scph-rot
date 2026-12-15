@@ -97,9 +97,9 @@ window.PerformanceDeck = (() => {
 
   function autoName(label) {
     if (!label) return 'Auto';
-    const [name, field] = label.replace(/^(GPU|SPU|Wave|VRAM):\s*/i, '').split(' · ');
-    const short = field ? field.charAt(0).toUpperCase() + field.slice(1) + ' · ' + name : name;
-    return '↻ ' + short;
+    const parts = label.replace(/^(GPU|SPU|Wave|VRAM):\s*/i, '').split(' · ').reverse();
+    if (parts.length > 1) parts[0] = parts[0].charAt(0).toUpperCase() + parts[0].slice(1);
+    return '↻ ' + parts.join(' · ');
   }
 
   function sync(refreshMidi = true) {
