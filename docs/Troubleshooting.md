@@ -33,6 +33,8 @@ For **Missing PS1 program**, extract a fresh copy of the release. Keep both `hom
 
 If a picker fails, paste the full folder path and click **Rescan**. Clear **Search games**. The scanner looks four folders deep. For a multi-track disc, keep the tracks beside the cue sheet and select the **CUE** entry.
 
+**Missing game controls?** Check **Advanced → Laboratory → Hardware → Disc serial** against the [profile list](Game-profiles.md). The studio now follows the disc directory to find `SYSTEM.CNF` even when it lies beyond the first 2 MB, as it does on the **Dead or Alive** research disc. If you upgraded with a game open, relaunch the disc from the new studio.
+
 For **BIOS not found**, enter the full path to your BIOS file or choose **OpenBIOS**. If OpenBIOS fails to start, check for `openbios.bin` in `emulator/`.
 
 ## A session stopped working

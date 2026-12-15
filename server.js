@@ -23,6 +23,8 @@ const { PROFILES, resolveProfile, profileResearch, buildDynamicVramTargets } = r
 const { readJsonStore, writeJsonStore, createRackController, countRack } = require('./rack');
 const { createSynthBridge } = require('./synth-bridge');
 const QuickEffects = require('./public/quick-effects');
+const GT2Signal = require('./public/gt2-signal');
+const gt2Signal = GT2Signal.create();
 const buildAtStartup = require('./studio-build').studioBuild();
 
 const PORT = Number(process.env.PORT || 3333);
@@ -447,6 +449,7 @@ function attachWsClient(socket) {
               const id = Number(p[1]);
               const strV = Number(p[2]);
               const spdV = Number(p[3]);
+              if (engine.activeProfile.id === 'gt2') gt2Signal.mod(id, strV, spdV, Number(p[4]));
               for (const vf of engine.circuitVram.vramFx) {
                 if (vf.id === id) {
                   if (strV >= 0) vf.strength = clamp(Math.floor(strV), 5, 100);
@@ -473,6 +476,7 @@ function attachWsClient(socket) {
 // 60 FPS TCP RECEIVER SERVER (:3334) FROM PCSX-REDUX LUA
 // =========================================================================
 const tcpServer = net.createServer((sock) => {
+  gt2Signal.sync([]);
   sock.setNoDelay(true);
   if (engine.luaSocket && !engine.luaSocket.destroyed) {
     engine.luaSocket.destroy();
@@ -485,11 +489,15 @@ const tcpServer = net.createServer((sock) => {
     engine.latestFrame = frame;
     engine._fpsCounter++;
     updateVideoFreezeMetrics(frame.pixels, frame.bpp);
+    // Keep the watchdog on the original GPU feed. The studio and recording
+    // both receive the same processed frame, including skipped-frame timing.
+    if (engine.activeProfile.id === 'gt2') gt2Signal.process(frame);
     broadcastVideoPacket(frame.frame);
   }));
   function disconnect() {
     if (engine.luaSocket !== sock) return;
     engine.luaSocket = null;
+    gt2Signal.sync([]);
     engine.latestFrame = null;
   }
   sock.on('close', disconnect);
@@ -683,6 +691,7 @@ async function maybeSaveDiskUndo() {
 }
 
 async function stopAllEffects() {
+  gt2Signal.sync([]);
   engine.vramFxLoop.enabled = false;
   engine.ramFeedLoop.enabled = false;
   engine.pinnedLayers = [];
@@ -1822,6 +1831,7 @@ async function refreshGameProfileAndVram(force = false) {
     return current();
   }
   let gpuInfo = engine.gpuInfo;
+  let freshScan = false;
   try {
     // Auto-detect and status often arrive together at launch. Share the
     // expensive GPU scan, but never reuse an old session's response.
@@ -1835,6 +1845,7 @@ async function refreshGameProfileAndVram(force = false) {
     if (engine.sessionId !== session) return current();
     if (r.ok && r.data && r.data.ok) {
       gpuInfo = r.data;
+      freshScan = true;
       engine.gpuInfo = gpuInfo;
       engine.lastGpuAnalyzeAt = now;
       if (!engine.discSerial) engine.discSerial = canonicalSerial(gpuInfo.discSerial);
@@ -1851,7 +1862,7 @@ async function refreshGameProfileAndVram(force = false) {
   const vramTargets = buildDynamicVramTargets(profile, gpuInfo);
   engine.activeProfile = profile;
   engine.vramTargets = vramTargets;
-  return { profile, vramTargets, gpuInfo };
+  return { profile, vramTargets, gpuInfo, freshScan };
 }
 
 function getProfilePayload() {
@@ -1941,6 +1952,7 @@ async function runVramGlitchOnce(opts) {
   let dst;
   let fullVram = null;
   const canUseLiveFrame =
+    engine.activeProfile.id !== 'gt2' && // GT2 monitor pixels can include studio-only feedback.
     engine.latestFrame &&
     engine.latestFrame.bpp === 0 &&
     engine.latestFrame.pixels.length === width * height * 2 &&
@@ -2121,6 +2133,7 @@ async function restoreCircuitVramBackups() {
 
 function syncCircuitVramMirror(luaCircuit) {
   if (!luaCircuit || !Array.isArray(luaCircuit.modules)) return;
+  gt2Signal.sync(engine.activeProfile.id === 'gt2' ? luaCircuit.modules : []);
   const cv = engine.circuitVram;
   const hadAny = cv.vramFx.length > 0 || cv.vramCables.length > 0;
   const oldPhases = new Map(cv.vramFx.map((x) => [x.id, x.phase || 0]));
@@ -2656,6 +2669,7 @@ async function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
   engine.latestFrame = null;
   engine._fpsCounter = engine.streamFps = 0;
   engine.sessionId++;
+  gt2Signal.sync([]);
   cachedLiveRam = null;
   engine.circuitVram.telemetry = { spuEnergy: 0, padEnergy: 0, motionEnergy: 0 };
   engine.circuitVram.tick = 0;
@@ -2747,7 +2761,7 @@ function beforeFaderGesture(before, body) {
     if (body[field]) target = before.rack[field + 's'].find(m => m.mode === body[field]);
   }
   if (!target || !(body.action === 'set' || target.mode && !target.kind)) return true;
-  const key = body.strength != null ? 'strength' : 'speed';
+  const key = body.strength != null ? 'strength' : body.spread != null ? 'spread' : 'speed';
   if (Number.isFinite(body.previousValue)) target[key] = body.previousValue;
   return target[key] !== body[key];
 }
@@ -2876,7 +2890,8 @@ const server = http.createServer(async (req, res) => {
     }
     writing = req.method === 'POST';
     if (writing) activeWrites++;
-    if ((req.method === 'POST' && rackRoutes.test(pathname)) || (req.method === 'GET' && pathname === '/api/rack')) {
+    if ((req.method === 'POST' && rackRoutes.test(pathname)) ||
+        (req.method === 'GET' && (pathname === '/api/rack' || pathname === '/api/circuit/status'))) {
       return await rackController.serial(() => handleRackRequest(req, res, pathname, query));
     }
     await handleRequest(req, res, pathname, query, sendJson);
@@ -3356,8 +3371,11 @@ async function handleRequest(req, res, pathname, query, sendJson) {
     }
 
     if (pathname === '/api/circuit/gpu/add' && req.method === 'POST') {
-      await ensureCheckpoint();
       const body = await readJson(req);
+      if (GT2Signal.effects.includes(body.fx) && engine.activeProfile.id !== 'gt2') {
+        return sendJson(res, {ok:false, error:'Load Gran Turismo 2 to use this effect.'}, 409);
+      }
+      await ensureCheckpoint();
       const r = await pcsxLua('circuit_gpu_add', {
         fx: body.fx || 'vortex',
         strength: body.strength ?? 65,
@@ -3496,6 +3514,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
         action: body.action || 'toggle',
         strength: body.strength,
         speed: body.speed,
+        spread: body.spread,
       });
       await refreshCircuitVramMirrorFromLua();
       return sendJson(res, r.data, r.ok ? 200 : r.status);
@@ -3523,6 +3542,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
     if (pathname === '/api/circuit/clear' && req.method === 'POST') {
       const body = await readJson(req);
       const r = await pcsxLua('circuit_clear', { restore: body.restore !== false ? 1 : 0 });
+      gt2Signal.sync([]);
       engine.circuitVram.vramFx = [];
       engine.circuitVram.vramCables = [];
       if (body.restore !== false) await restoreCircuitVramBackups().catch(() => {});
@@ -3574,7 +3594,9 @@ async function handleRequest(req, res, pathname, query, sendJson) {
         const modules = (act.bends || [act]).map(b => ({
           kind: 'gpu', fx: b.fx, strength: b.strength, speed: b.speed, spread: b.spread,
           skipHud: b.skipHud, skipLowTx: b.skipLowTx,
-          label: act.bends ? preset.name + ': ' + b.fx : preset.name,
+          label: !act.bends ? preset.name : profile.id === 'gt2'
+            ? preset.name + ' · ' + profile.presets.find(p => p.id === b.fx).name
+            : preset.name + ': ' + b.fx,
         }));
         const result = await rackController.apply({ rack: { modules }, replace: !stack });
         if (!stack) {
@@ -3583,6 +3605,28 @@ async function handleRequest(req, res, pathname, query, sendJson) {
           engine.pinnedLayers = [];
         }
         return sendJson(res, { ...result, preset, stacked: stack, liveKind: 'circuit_gpu' });
+      }
+      if (act.type === 'gt2_texture') {
+        const { gpuInfo, freshScan } = await refreshGameProfileAndVram(true);
+        if (!freshScan || engine.activeProfile.id !== 'gt2' || !GT2Signal.pageAvailable(act.rect, engine.latestFrame, gpuInfo)) {
+          return sendJson(res, {ok:false, error:'This texture page is unavailable. Try the 320 × 240 Shelby replay.'}, 409);
+        }
+        await ensureCheckpoint();
+        const before = await rackController.capture();
+        if (!stack) await stopAllEffects();
+        // Take the destination only from the profile. Never fall back to the
+        // screen or accept an arbitrary rectangle from a preset request.
+        const { x, y, width, height } = act.rect;
+        const original = extractVramRect(await getRawVram(), x, y, width, height);
+        const data = Buffer.alloc(width * height * 2);
+        for (let row = 0; row < height; row++) {
+          for (let col = 0; col < width; col++) {
+            data.writeUInt16LE(GT2Signal.textureWord(preset.id, col, row), (row * width + col) * 2);
+          }
+        }
+        await postVramRect(x, y, width, height, data);
+        rackController.record({ ...before, restorePixels: () => postVramRect(x, y, width, height, original) });
+        return sendJson(res, {ok:true, preset, stacked:stack, rect:act.rect});
       }
       await ensureCheckpoint();
       const before = await rackController.capture();
@@ -3982,7 +4026,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
     const safeRel = path.normalize(filePath).replace(/^(\.\.[/\\])+/, '');
     // Keep Guide.html usable both from disk and in Help without exposing the project root.
     const guideAsset = pathname === '/Guide.html' || pathname === '/docs/guide.css' ||
-      /^\/docs\/screenshots\/[\w-]+\.jpg$/.test(pathname) ||
+      /^\/docs\/screenshots\/[\w-]+\.(?:jpg|png)$/.test(pathname) ||
       /^\/public\/(?:alpine-(?:dusk|rot)|synth-(?:[1-9]|1[01]))\.png$/.test(pathname);
     const fullPath = path.join(guideAsset ? ROOT_DIR : PUBLIC_DIR, safeRel);
     if ((guideAsset || fullPath.startsWith(PUBLIC_DIR + path.sep)) && fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {

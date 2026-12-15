@@ -37,7 +37,8 @@ Both PS1 executables are included. To rebuild them, place **PSn00bSDK 0.24 (win3
 | `rack.js` | Rack validation, ordered edits, undo and JSON storage |
 | `analyze.js` | Memory analysis worker, custom targets and VRAM edits |
 | `studio-store.js` | Scene and timeline libraries |
-| `profiles.js` | Hardware-verified PS1 game profiles, exact VRAM zones & stackable presets |
+| `profiles.js` | Disc serials, research status, memory targets and presets for each game |
+| `public/gt2-signal.js` | Gran Turismo 2 effects on the 15-bit picture sent to the studio and recorder |
 | `lua/glitch_bridge.lua` | 60 FPS PCSX-Redux Lua engine (GPU OT hooks, RAM/VRAM/SPU bending, 3D engines, undo/rewind) |
 | `public/` | Studio, Performance, Laboratory, automation and capture UI plus the replay worker |
 | `homebrew/` | Native PS1 programs for the cabin (`src/main.c`) and Video Synth (`src/synth.c`), shared GPU setup, build script and prebuilt executables |

@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { effects: gt2Effects } = require('./public/gt2-signal');
 
 // File replacement always happens on the same filesystem. Never promote an
 // unreadable primary over a working backup or turn an invalid catalog into [].
@@ -95,7 +96,7 @@ const limits = { gpu: 16, wave: 12, cable: 12, vram: 8, spu: 10 };
 const profiles = { tr1Modes: 'tomb_raider_1', doaModes: 'dead_or_alive', germsModes: 'germs' };
 const hardwareDefaults = { cdScratchRate: 0, ditherMode: 1, bnwMdec: false, spuInterp: 2, spuSpeed: 100, spuMono: false };
 const options = {
-  gpu: 'tpage_hijack clut_rot uv_barcode poly_bitcrush subtractive_ghost sky_void_drop no_clear xray_glass mirror_world lowpoly_flat wireframe point_cloud z_reverse z_scramble vortex hsync_poly gravity_melt shatter cubist_snap kaleidoscope liquid_uv gouraud_acid spike_extrude tpage_roulette void_sky tex_window',
+  gpu: 'tpage_hijack clut_rot uv_barcode poly_bitcrush subtractive_ghost sky_void_drop no_clear xray_glass mirror_world lowpoly_flat wireframe point_cloud z_reverse z_scramble vortex hsync_poly gravity_melt shatter cubist_snap kaleidoscope liquid_uv gouraud_acid spike_extrude tpage_roulette void_sky tex_window ' + gt2Effects.join(' '),
   vram: 'rgb555_twist hsync_tear vram_ghost screen_bleed pixel_drip',
   spu: 'pitch_melt reverb_cavern fm_synth noise_crush adsr_drone loop_hijack vram_to_spu',
   zone: 'gte_matrices hot_motion vertex_clusters scratchpad wild_ram',
@@ -174,6 +175,10 @@ function normalizeHostLoop(input, isRam) {
 function normalizeRack(rack, profileId) {
   check(rack && Array.isArray(rack.modules), 'Rack must contain a modules array');
   const result = { modules: rack.modules.map(normalizeModule) };
+  if (profileId !== 'gt2') {
+    check(!result.modules.some(m => m.kind === 'gpu' && gt2Effects.includes(m.fx)),
+      'Load Gran Turismo 2 before applying these video effects', 409);
+  }
   for (const [key, profile] of Object.entries(profiles)) {
     const modes = rack[key] ?? [];
     check(Array.isArray(modes), 'Invalid game mode list');

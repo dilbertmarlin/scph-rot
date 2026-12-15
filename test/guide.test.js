@@ -16,19 +16,20 @@ const repo = 'https://github.com/dilbertmarlin/scph-rot';
 
 test('the game research table lists the serials recognized for each disc profile', () => {
   const { PROFILES, resolveProfile, profileResearch } = require('../profiles');
-  const table = read('docs/Game-profiles.md').split(/\r?\n/).filter(line => line.startsWith('| ') && line.includes('`'));
+  const serialsIn = text => Array.from(text.matchAll(/`([A-Z]{4}_\d{3}\.\d{2})`/g), match => match[1]).sort();
+  const table = read('docs/Game-profiles.md').split(/\r?\n/).filter(line => line.startsWith('| ') && serialsIn(line).length);
   const games = Object.values(PROFILES).filter(profile => profile.serials.length);
   assert.equal(table.length, games.length, 'Update the game profiles table when adding a game');
-  for (const { id, name, serials } of games) {
+  for (const { id, name, serials, researchSerials } of games) {
     const title = name.replace(/ \(PS1\)$/, '');
     const row = table.find(line => line.split('|')[1].trim() === title);
     assert.ok(row, title);
-    const listed = Array.from(row.matchAll(/`([A-Z]{4}_\d{3}\.\d{2})`/g), match => match[1]);
-    assert.deepEqual(listed.sort(), [...serials].sort(), title);
-    const researchColumn = row.split('|')[2];
+    const listed = serialsIn(row);
+    assert.deepEqual(listed, [...serials].sort(), title);
+    assert.deepEqual(serialsIn(row.split('|')[2]), [...researchSerials].sort(), title);
     for (const discSerial of listed) {
       assert.equal(resolveProfile({ discSerial }).id, id);
-      const coverage = researchColumn.includes(discSerial) ? 'mapped' : 'recognized';
+      const coverage = researchSerials.includes(discSerial) ? 'mapped' : 'recognized';
       assert.deepEqual(profileResearch(id, discSerial), { serial: discSerial, title: name, coverage });
     }
   }

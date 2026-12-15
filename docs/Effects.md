@@ -36,7 +36,7 @@ Open **Advanced → Studio → Effects**. The badge identifies the active game p
 
 ### Game-specific presets
 
-Recognized discs offer a selection of the presets above plus their own effects. Try these after the level or fight has loaded.
+The presets depend on the disc. Try these after the level or fight has loaded.
 
 | Game | Preset | Result |
 | --- | --- | --- |
@@ -49,6 +49,32 @@ Recognized discs offer a selection of the presets above plus their own effects. 
 | Dead or Alive | Depth Collapse & X-Ray | Shuffles draw order and uses subtractive blending for dark silhouettes. |
 | Germs | TMD Vertex Bit-Rot | Displaces vertices in the town’s building and street models. |
 | Germs | Void Smear (No-Clear) | Skips screen clears and drops backdrop polygons so previous frames show through. |
+
+### Gran Turismo 2
+
+On either disc, let the title screen run until a replay starts. Watch **PS1 Screen** in the studio and choose **Advanced → Studio → Effects → Instant Effects**. Turn **Stack** off to compare presets one at a time.
+
+**Expect intense motion and rapid color changes.** Start with **Asphalt Rift** on its own. Press **K** for **Stop All** if the picture gets overwhelming. **Reset to Clean** also takes you back to your checkpoint.
+
+![The nine GT2 preset cards use an illustrated race to preview the effects. The final two cards are marked VRAM.](screenshots/gt2-presets.png)
+
+| Preset | What to watch |
+| --- | --- |
+| Asphalt Rift | The road below the horizon curls into strips. |
+| Tunnel Vision | A rotating kaleidoscope folds the track around the center of the picture. |
+| Slipstream | Earlier frames feed back into the picture as separate red, green and blue trails. |
+| Time Crash | Frozen blocks of earlier frames drift across the race. |
+| Liquid Chrome | Colors solarize and bright neon lines trace the edges. |
+| Overdrive | Asphalt Rift, Slipstream and Liquid Chrome leave glowing trails along the torn road. |
+| Pileup | Tunnel Vision, Time Crash and Slipstream spin earlier moments into a tunnel of color. |
+
+These seven presets process the studio's live 15-bit picture, including the HUD. Studio recordings capture the result. The separate PCSX-Redux window, game physics, RAM and VRAM stay unchanged. In **Circuit Lab → Active Signal Rack**, raise **Coverage from bottom** to extend an effect higher up the picture. At 100% it covers the whole frame.
+
+**Change textures in the game.** For a 320 × 240 race or replay in 15-bit color, choose **Stop All**, then **Save Checkpoint**. Look for the two presets marked **VRAM**. Try **Body Static** on the green Shelby or **Zebra Road** on the track. See [which textures changed in our replay](Game-profiles.md#gran-turismo-2).
+
+Each VRAM preset writes once to the game's video memory and stays out of the rack. Use **Undo** immediately after the edit or **Reset to Clean** to reload the saved checkpoint. **Stop All** clears the undo history and leaves VRAM edits in place.
+
+**Try all four together.** During the Shelby replay, save a clean checkpoint and turn on **Stack**. Click **Body Static**, **Zebra Road**, **Overdrive** and **Pileup** in that order. Watch the striped track break into neon shards that spin and trail behind the car. Open **Circuit Lab → Active Signal Rack** to adjust the six live layers individually. Choose **Reset to Clean** to remove the layers and restore both textures.
 
 ### 3D Test Scene
 

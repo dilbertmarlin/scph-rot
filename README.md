@@ -1,4 +1,4 @@
-# SCPH-ROT 3.3.0
+# SCPH-ROT 3.3.1
 
 Bend a PlayStation game's geometry, swap the textures on a wall, or make a room pulse to the bass. SCPH-ROT is a live glitch studio for the original PlayStation. PCSX-Redux runs the game on your computer while you control the effects from a browser.
 
@@ -27,9 +27,11 @@ Choose **Load Game / BIOS**, select your BIOS or OpenBIOS and click **Choose Fol
 
 In **Simple**, each picture replaces the previous quick effect. Switch to **Advanced** under the monitor to combine effects, pick a surface on screen, edit video memory or map a MIDI controller. Save a scene to recall the game and its effects together, or record a performance as a GIF or WebM.
 
+**Playing Gran Turismo 2?** During a replay, open **Advanced → Studio → Effects → Instant Effects**. Try **Asphalt Rift** to curl the road or **Pileup** for a spinning mosaic of earlier frames. Press **K** to stop the studio effects. [Two VRAM presets](https://github.com/dilbertmarlin/scph-rot/wiki/Effects#gran-turismo-2) also let you change textures in the game. Save a checkpoint first.
+
 ## Help us map more PS1 games
 
-We've mapped [Tomb Raider, Dead or Alive and Germs](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles). Pick a game and one object you'd like to change. Open **Advanced → Laboratory → Research** to preview and copy a prompt for your coding assistant. [Build a profile with an LLM](https://github.com/dilbertmarlin/scph-rot/wiki/Adding-a-game-with-an-LLM), test it in PCSX-Redux and have your assistant draft the [pull request](CONTRIBUTING.md).
+See [which games and discs we've researched](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles). Pick a game and one object you'd like to change. Open **Advanced → Laboratory → Research** to preview and copy a prompt for your coding assistant. [Build a profile with an LLM](https://github.com/dilbertmarlin/scph-rot/wiki/Adding-a-game-with-an-LLM), test it in PCSX-Redux and have your assistant draft the [pull request](CONTRIBUTING.md).
 
 ## Choose your platform
 

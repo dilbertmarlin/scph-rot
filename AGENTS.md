@@ -21,7 +21,7 @@ When helping a contributor research or add a PS1 game profile, prepare the submi
 
 Keep the latest GitHub release in sync with program updates. Changes limited to CI or repository administration need no version bump or release. A prior release's approval covers only that release.
 
-Use small version increments. Default to the next patch for refinements and fixes, and group new capabilities into minor releases. Keep the current major version unless the user explicitly requests a major release.
+Use small version increments. Default to the next patch for fixes, refinements and individual game profiles, including new presets and controls specific to that game. Reserve minor releases for broader studio features or substantial groups of changes. Keep the current major version unless the user explicitly requests a major release.
 
 ### Prepare the release on the branch
 
