@@ -2,9 +2,11 @@
 
 Our next goal is to make it easier to research a PS1 game and contribute a working profile. See the [release notes](https://github.com/dilbertmarlin/scph-rot/releases) for what already ships.
 
-## Map Gran Turismo 2 textures
+## Test Gran Turismo 2 beyond the Shelby replay
 
-We traced body and road textures in the Shelby replay on both discs. Try **Body Static** and **Zebra Road** on other cars and tracks. Record what changes after a camera cut or checkpoint reload. [GT2 Bank A and GT2 Bank B](docs/Game-profiles.md#gran-turismo-2) still need a reliable match to objects on screen.
+Try one [PS1 geometry preset](docs/Effects.md#gran-turismo-2) on another car or track. Record the disc, replay shot and what happens after a camera cut, bypass and checkpoint reload. For **Crane Drop**, note where scenery blocks the view.
+
+Under **VRAM**, check which textures **Body Static** and **Zebra Road** change in other races. Try a different starting grid and record whether [GT2 Bank A and GT2 Bank B](docs/Game-profiles.md#gran-turismo-2) follow the car, its grid position or the order in which the cars load.
 
 ## Test more disc editions
 

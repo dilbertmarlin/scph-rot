@@ -3,7 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { effects: gt2Effects } = require('./public/gt2-signal');
+const GT2Signal = require('./public/gt2-signal');
+const gt2Effects = [...GT2Signal.effects, ...GT2Signal.nativeEffects];
 
 // File replacement always happens on the same filesystem. Never promote an
 // unreadable primary over a working backup or turn an invalid catalog into [].
@@ -119,7 +120,13 @@ function numeric(value, min, max, fractional = false) {
   return Math.max(min, Math.min(max, fractional ? value : Math.round(value)));
 }
 
-function normalizeModule(m) {
+function validateGpuEffect(fx, profileId) {
+  choice('gpu', fx);
+  check(profileId === 'gt2' || !gt2Effects.includes(fx), 'Load Gran Turismo 2 to use this effect.', 409);
+  return fx;
+}
+
+function normalizeModule(m, profileId) {
   check(m && Object.hasOwn(limits, m.kind), 'Unsupported rack module');
   const out = { kind: m.kind, enabled: m.enabled !== false };
   if (Number.isInteger(m.id)) out.id = m.id;
@@ -139,7 +146,7 @@ function normalizeModule(m) {
     out.dest = choice('dest', m.dest);
     out.mode = choice('mode', m.mode || 'mix');
   } else {
-    out.fx = choice(m.kind, m.fx);
+    out.fx = m.kind === 'gpu' ? validateGpuEffect(m.fx, profileId) : choice(m.kind, m.fx);
     if (m.kind === 'gpu') {
       out.spread = numeric(m.spread ?? 100, 5, 100);
       out.skipHud = Boolean(m.skipHud);
@@ -174,11 +181,7 @@ function normalizeHostLoop(input, isRam) {
 
 function normalizeRack(rack, profileId) {
   check(rack && Array.isArray(rack.modules), 'Rack must contain a modules array');
-  const result = { modules: rack.modules.map(normalizeModule) };
-  if (profileId !== 'gt2') {
-    check(!result.modules.some(m => m.kind === 'gpu' && gt2Effects.includes(m.fx)),
-      'Load Gran Turismo 2 before applying these video effects', 409);
-  }
+  const result = { modules: rack.modules.map(m => normalizeModule(m, profileId)) };
   for (const [key, profile] of Object.entries(profiles)) {
     const modes = rack[key] ?? [];
     check(Array.isArray(modes), 'Invalid game mode list');
@@ -391,8 +394,11 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
         const params = moduleParams(m);
         // A rack edit has its own undo step. Never push a duplicate RAM step.
         if (kind === 'cable') params.rack_edit = 1;
+        // Reinstall a bypassed model even if the replay has already ended.
+        // It won't need valid geometry until the user re-enables it.
+        if (!m.enabled && kind === 'gpu' && GT2Signal.nativeEffects.includes(m.fx)) params.enabled = 0;
         const data = await call('circuit_' + m.kind + '_add', params, 'POST', m.label || m.fx || m.kind);
-        if (!m.enabled) await call('circuit_mod_update', { id: data.id, action: 'toggle' });
+        if (!m.enabled && params.enabled !== 0) await call('circuit_mod_update', { id: data.id, action: 'toggle' });
       }
     }
     for (const key of Object.keys(profiles)) {
@@ -460,4 +466,4 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
   };
 }
 
-module.exports = { readJsonStore, writeJsonStore, randomSource, countRack, normalizeRack, createRackController };
+module.exports = { readJsonStore, writeJsonStore, randomSource, countRack, validateGpuEffect, normalizeRack, createRackController };

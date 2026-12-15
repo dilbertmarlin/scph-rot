@@ -26,6 +26,7 @@ local MAX_REWIND = 5
 
 if _G.PSXGlitchBridge then
     pcall(function()
+        if _G.PSXGlitchBridge.gt2 then _G.PSXGlitchBridge.gt2.clear(true) end
         if _G.PSXGlitchBridge.vsyncListener then _G.PSXGlitchBridge.vsyncListener:remove() end
         if _G.PSXGlitchBridge.circuit and _G.PSXGlitchBridge.circuit.dmaBp then
             _G.PSXGlitchBridge.circuit.dmaBp:remove()
@@ -479,7 +480,7 @@ end
 local function captureUndoSnapshot()
     -- Only push healthy snapshots onto the Undo stack!
     if state.health.badPcFrames > 4 then return false end
-    local ok, slice = pcall(function() return PCSX.createSaveState() end)
+    local ok, slice = state.gt2.snapshot()
     if not ok or not slice then return false end
     return { saveState = slice, savedAtFrame = state.frameCount }
 end
@@ -928,6 +929,7 @@ local function pushVideoFrame()
         local raw = tostring(ss.data)
         if not raw or #raw == 0 then return end
         local bppNum = tonumber(ss.bpp) or 0
+        state.gt2.screen = ss.width == 320 and ss.height == 240 and bppNum == 0
         local header = 'PSXF'
             .. u16le(ss.width) .. u16le(ss.height)
             .. u16le(bppNum) .. u16le(bit.band(state.frameCount, 0xFFFF))
@@ -983,7 +985,7 @@ state.vsyncListener = PCSX.Events.createEventListener('GPU::Vsync', function()
         and state.frameCount > 120
     then
         state.lastRewindFrame = state.frameCount
-        local ok, slice = pcall(function() return PCSX.createSaveState() end)
+        local ok, slice = state.gt2.snapshot()
         if ok and slice then
             table.insert(state.rewindRing, { saveState = slice, savedAtFrame = state.frameCount })
             while #state.rewindRing > MAX_REWIND do
@@ -1201,7 +1203,7 @@ PCSX.WebServer.Handlers['history_state'] = wrapHandler(function(req)
         for _, item in ipairs(history) do if item.id == id then entry = item; break end end
     end
     if not entry or entry.id ~= id then return fail('That history frame has expired.') end
-    local ok, err = pcall(function() return PCSX.loadSaveState(entry.saveState) end)
+    local ok, err = state.gt2.loadHistory(entry.saveState)
     if not ok or err == false then return fail('Could not load the saved PS1 frame.') end
     if op == 'restore' then
         state.live.enabled = false
@@ -3313,7 +3315,302 @@ local function tickDrawEnvHardwareBends(bends)
     end
 end
 
+-- GT2 live geometry. Resolve relocated data from the running game. No fixed
+-- disc offsets, emulated instructions, vehicle physics or collision records.
+state.gt2 = (function()
+    local gt = { screen = false }
+    local groups = {}
+    local sin, cos, floor = math.sin, math.cos, math.floor
+    local entries = ffi.typeof('struct { int index, original, last; float bias, wave, cross; }[?]')
+    local builders = {}
+
+    -- All pointers are aligned PS1 KSEG0 addresses within the 2 MiB RAM.
+    -- Remember each header word used to establish ownership of a write.
+    local function word(g, addr)
+        assert(addr >= 0x10000 and addr <= RAM_SIZE - 4 and addr % 4 == 0)
+        local value = g.words[addr / 4]
+        g.guards[addr / 4] = value
+        return value
+    end
+    local function pointer(g, addr)
+        local p = word(g, addr) - 0x80000000
+        assert(p >= 0x10000 and p < RAM_SIZE and p % 4 == 0)
+        return p
+    end
+    local function add(g, addr, bias, wave, cross)
+        assert(g.n < g.limit and addr >= 0x10000 and addr <= RAM_SIZE - g.size and addr % g.size == 0)
+        local t = g.targets[g.n]
+        t.index = addr / g.size
+        t.original = g.values[t.index]
+        t.last = t.original
+        t.bias, t.wave, t.cross = bias, wave, cross or 0
+        g.n = g.n + 1
+    end
+
+    -- Car slots have 3 detail levels with runtime pointers to the vertices,
+    -- normals and next mesh. Only edit XYZ components of the render mesh.
+    local function car(g, base)
+        local first = base + 0x884
+        assert(word(g, base) == 0x25447 and word(g, base + 0x868) == 3)
+        for lod = 0, 2 do
+            local h = pointer(g, base + 0x870 + lod * 8)
+            assert(h == first and h + 80 <= base + 0x5000)
+            local n = bit.band(word(g, h), 0xffff)
+            local v = pointer(g, h + 0x14)
+            first = pointer(g, h + 0x34)
+            assert(n >= 3 and n <= 512 and v == h + 80 and pointer(g, h + 0x18) == v + n * 8)
+            assert(v + n * 8 <= first and first <= base + 0x5000)
+            for p = v, v + n * 8 - 1, 8 do
+                local i = p / 2
+                local x, y, z = g.values[i], g.values[i+1], g.values[i+2]
+                assert(g.values[i+3] == 0 and math.abs(x) < 12000 and math.abs(y) < 12000 and math.abs(z) < 16000)
+                local a = z * 0.001
+                add(g, p, x * 0.36, 1800 * sin(a), 1800 * cos(a))
+                add(g, p+2, y * 1.04, z * 0.72, (x + y) * 0.88)
+            end
+        end
+    end
+
+    -- Each front/rear pair has a tread, side and back at each detail
+    -- level. Pairs are stored as X0 Y0 Z0 Z1 X1 Y1. Only scale the radii.
+    local function wheels(g, base)
+        assert(word(g, base) == 0x25447 and word(g, base + 0x868) == 3)
+        assert(pointer(g, base + 0x870) == base + 0x884)
+        local function radius(p)
+            local v = g.values[p / 2]
+            assert(math.abs(v) <= 4096)
+            add(g, p, v * 1.6, v * 1.52)
+        end
+        for _, offset in ipairs({0x48, 0x5c}) do
+            for j = 0, 14, 2 do radius(base + offset + j) end
+        end
+        local p = base + 0x70
+        for section, count in ipairs({17,17,8, 17,17,8, 9,9,4, 9,9,4, 7,7,3, 7,7,3}) do
+            assert(word(g, p) == count)
+            p = p + 4
+            for j = 1, count do
+                radius(p); radius(p+2); radius(p+8); radius(p+10)
+                p = p + 12
+            end
+            if section % 3 == 0 then p = p + 4 end
+        end
+        assert(p == base + 0x868)
+    end
+    local function vehicles(g, build)
+        for i = 0x80000 / 4, (RAM_SIZE - 0x5000) / 4 do
+            if g.words[i] == 0x25447 and g.words[i + 0x870 / 4] == 0x80000884 + i * 4 then
+                build(g, i * 4)
+            end
+        end
+    end
+    builders.gt2_car = function(g) vehicles(g, car) end
+    builders.gt2_wheels = function(g) vehicles(g, wheels) end
+
+    -- GT-PS course descriptor, followed by relocated chunk, object and
+    -- replay tables. A matching string alone never authorizes an edit.
+    local function course(g)
+        for i = 0x70000 / 4, (RAM_SIZE - 40) / 4 do
+            if g.words[i] == 0x29232840 and g.words[i+1] == 0x502d5447 and g.words[i+2] == 0x53 then
+                local p = i * 4
+                word(g,p); word(g,p+4); word(g,p+8)
+                local road, objects = pointer(g,p+16), pointer(g,p+24)
+                local cameras, finish = pointer(g,p+28), pointer(g,p+32)
+                assert(p < road and road < objects and objects < cameras and cameras < finish)
+                return road, objects, cameras, finish
+            end
+        end
+        error('Course unavailable')
+    end
+    local function meshes(g, road)
+        local track, objects, cameras = course(g)
+        local list = road and track + 12 or objects + 4
+        local count = road and bit.band(word(g,track+4),0xffff) or word(g,objects)
+        local finish = road and pointer(g,track+8) or cameras
+        assert(count >= 2 and count <= 1024 and list + count * 4 < finish)
+        if road then assert(finish <= objects) end
+        assert(pointer(g,list) == list + count * 4)
+        for j = 0, count - 1 do
+            local chunk = pointer(g,list + j*4)
+            local stop = j+1 < count and pointer(g,list + (j+1)*4) or finish
+            local h = road and chunk + 0xa4 or chunk
+            assert(h + 68 <= stop and stop <= finish)
+            if road then
+                assert(pointer(g,chunk+4) == pointer(g,list + ((j-1)%count)*4))
+                assert(pointer(g,chunk+8) == pointer(g,list + ((j+1)%count)*4))
+            end
+            local v, n = pointer(g,h), word(g,h+44)
+            assert(n > 0 and n <= 1024 and v == h + (road and 68 or 88))
+            assert(pointer(g,h+4) == v + 8*n and v + 8*n <= pointer(g,h+40) and pointer(g,h+40) <= stop)
+            for p = v, v + n*8 - 1, 8 do
+                local k = p / 2
+                local x, y = g.values[k], g.values[k+1]
+                assert(g.values[k+3] == 0)
+                if road then
+                    -- Road segments use the third component for elevation.
+                    local a = (x + y) * 0.015
+                    add(g, p+4, 0, 240 * sin(a), 240 * cos(a))
+                else
+                    add(g, p, 0, y * 0.96, y * 0.29)
+                    add(g, p+2, y * 1.26, y * sin(j) * 1.5, y * cos(j) * 1.5)
+                end
+            end
+        end
+    end
+    builders.gt2_road = function(g) meshes(g,true) end
+    builders.gt2_scenery = function(g) meshes(g,false) end
+
+    -- Fixed and moving replay cameras. Use the authored shot data, never
+    -- the renderer's transient matrices on the emulated stack.
+    local function shots(g, lens)
+        local _, _, list, finish = course(g)
+        local count = bit.band(word(g,list),0xffff)
+        assert(count >= 2 and count <= 512 and pointer(g,list+4) == list + (count+1)*4)
+        local function zoom(p)
+            local f = g.values[p/2]
+            assert(f > 0 and f < 16384)
+            add(g,p,-f*0.12,f*0.64)
+        end
+        for i = 1, count do
+            local p = pointer(g,list+4*i)
+            local stop = i < count and pointer(g,list+4*i+4) or finish
+            assert(p + 20 <= stop and stop <= finish)
+            local mode, length = bit.band(word(g,p),255), stop-p
+            local offset
+            if mode == 1 and length == 40 then offset = 20
+            elseif mode == 0 and (length == 60 or length == 84) then offset = 32
+            elseif mode == 3 and (length == 64 or length == 88) then offset = 36 end
+            if offset then
+                if lens then
+                    zoom(p+16)
+                    if mode ~= 1 then zoom(p+18) end
+                else
+                    -- One or two points, Q16 height at +4 in each point.
+                    add(g,p+offset+4,0x28000,0x28000)
+                    if length == 60 or length == 64 then add(g,p+offset+20,0x28000,0x28000) end
+                end
+            end
+        end
+    end
+    builders.gt2_camera = function(g) shots(g,false) end
+    builders.gt2_lens = function(g) shots(g,true) end
+
+    function gt.native(fx) return builders[fx] ~= nil end
+    local function valid(g)
+        if g.mem ~= getMem() then return false end
+        for index, value in pairs(g.guards) do
+            if g.words[index] ~= value then return false end
+        end
+        return true
+    end
+    local function release(fx, restore)
+        local g = groups[fx]
+        groups[fx] = nil
+        if not restore or not g or not valid(g) then return end
+        for i = 0, g.n-1 do
+            local t = g.targets[i]
+            if g.values[t.index] == t.last then g.values[t.index] = t.original end
+        end
+    end
+    function gt.clear(restore)
+        gt.holdUntil, gt.loadingUntil = nil, nil
+        for fx in pairs(groups) do release(fx,restore) end
+    end
+    function gt.prepare(fx)
+        local ss = PCSX.GPU.takeScreenShot()
+        gt.screen = ss and ss.width == 320 and ss.height == 240 and tonumber(ss.bpp) == 0
+        if not gt.screen then return false end
+        if groups[fx] then return valid(groups[fx]) end
+        local mem = getMem()
+        local wide = fx == 'gt2_camera'
+        local limit = (wide or fx == 'gt2_lens') and 1024 or 32768
+        local g = { mem=mem, words=ffi.cast('uint32_t*',mem), guards={}, n=0, limit=limit,
+            size=wide and 4 or 2, values=ffi.cast(wide and 'int32_t*' or 'int16_t*',mem),
+            targets=entries(limit) }
+        if not pcall(builders[fx],g) or g.n == 0 then return false end
+        groups[fx] = g
+        return true
+    end
+
+    -- Recompute from the clean baseline, never from a previously bent frame.
+    -- Layers with the same target share one original and one owner per word.
+    local function draw(g)
+        if not gt.screen or not valid(g) then return false end
+        local scale = 1 / math.max(1,g.level)
+        local a, b, c = g.level*scale, g.s*scale, g.c*scale
+        local values = g.values
+        for i = 0, g.n-1 do
+            local t = g.targets[i]
+            if values[t.index] ~= t.last then return false end
+            local v = floor(t.original + a*t.bias + b*t.wave + c*t.cross + 0.5)
+            if g.size == 2 then v = clamp(v,-32768,32767) end
+            values[t.index], t.last = v, v
+        end
+        return true
+    end
+    function gt.tick(advance)
+        if not next(groups) then return end
+        if gt.loadingUntil then
+            if state.frameCount < gt.loadingUntil then return end
+            gt.loadingUntil = nil
+        end
+        if gt.holdUntil and state.frameCount >= gt.holdUntil then gt.holdUntil = nil end
+        for _, g in pairs(groups) do g.level, g.s, g.c, g.used = 0, 0, 0, false end
+        for _, m in ipairs(state.circuit.gpuBends) do
+            local g = groups[m.fx]
+            if g then
+                g.used = true
+                if m.enabled and not gt.holdUntil then
+                    if advance then m.phase = m.phase + m.speed * 0.00084 end
+                    local level = m.strength / 100
+                    g.level = g.level + level
+                    g.s = g.s + level * sin(m.phase)
+                    g.c = g.c + level * cos(m.phase)
+                end
+            end
+        end
+        for fx, g in pairs(groups) do
+            if not g.used or not draw(g) then
+                release(fx,true)
+                for _, m in ipairs(state.circuit.gpuBends) do
+                    if m.fx == fx then m.enabled = false end
+                end
+            end
+        end
+    end
+    function gt.active() return next(groups) ~= nil end
+
+    -- Save original vertices and shot data, so reloading cannot bake in a
+    -- distortion. Expire an interrupted disk save even if the host disappears.
+    function gt.hold(enabled)
+        gt.holdUntil = enabled and gt.active() and state.frameCount + 600 or nil
+        gt.tick(false)
+    end
+    function gt.snapshot()
+        local resume = gt.active() and not gt.holdUntil
+        if resume then gt.hold(true) end
+        local ok, slice = pcall(PCSX.createSaveState)
+        if resume then gt.hold(false) end
+        return ok, slice
+    end
+
+    -- PCSX-Redux can finish applying a history frame after loadSaveState
+    -- returns. Keep the clean baseline until we have a fresh video frame,
+    -- then let draw() verify every target before resuming the live rack.
+    function gt.loadHistory(slice)
+        local resume = gt.active() and not gt.holdUntil
+        if resume then gt.hold(true) end
+        local ok, err = pcall(PCSX.loadSaveState, slice)
+        if resume then
+            if ok and err ~= false then gt.loadingUntil = state.frameCount + 2 end
+            gt.hold(false)
+        end
+        return ok, err
+    end
+    return gt
+end)()
+
 function clearAllCircuitModules(restore)
+    state.gt2.clear(restore)
     local c = state.circuit
     if restore then
         for i = #c.waves, 1, -1 do restoreWaveTargets(c.waves[i]) end
@@ -4191,7 +4488,7 @@ local function collectEffectiveGpuBends()
         table.insert(active, c.surface)
     end
     for _, b in ipairs(c.gpuBends) do
-        if b.enabled and not b.studioOnly then
+        if b.enabled and not b.studioOnly and not state.gt2.native(b.fx) then
             b.phase = (b.phase or 0) + (b.speed or 30) * 0.0045
             table.insert(active, b)
         end
@@ -4842,10 +5139,11 @@ end
 
 function tickCircuitLab()
     local c = state.circuit
+    state.gt2.tick(true)
     -- GT2 video modules share the rack but never trigger a native packet scan.
     local needGpu = c.surface ~= nil or #c.cables > 0 or isDoaGpuActive() or isGermsGpuActive()
     for _, b in ipairs(c.gpuBends) do
-        if not b.studioOnly then needGpu = true; break end
+        if not b.studioOnly and not state.gt2.native(b.fx) then needGpu = true; break end
     end
     sampleCircuitTelemetry(needGpu)
     local sh = c.spuHook
@@ -4987,6 +5285,12 @@ PCSX.WebServer.Handlers['circuit_vram_boxes'] = wrapHandler(function(req)
 end)
 
 local GPU_FX_LABELS = {
+    gt2_car = 'GT2: Accordion Body',
+    gt2_wheels = 'GT2: Wheel Bloom',
+    gt2_road = 'GT2: Fault Line',
+    gt2_scenery = 'GT2: Skyline Melt',
+    gt2_camera = 'GT2: Crane Drop',
+    gt2_lens = 'GT2: Fisheye',
     gt2_fault = 'GT2: Asphalt Rift',
     gt2_fold = 'GT2: Tunnel Vision',
     gt2_slip = 'GT2: Slipstream',
@@ -5025,6 +5329,10 @@ PCSX.WebServer.Handlers['circuit_gpu_add'] = wrapHandler(function(req)
     local fx = p.fx or 'tpage_hijack'
     if not GPU_FX_LABELS[fx] then return jsonResponse('{"ok":false,"error":"Unknown GPU effect"}', '400 Bad Request') end
     if #state.circuit.gpuBends >= 16 then return jsonResponse('{"ok":false,"error":"All 16 GPU slots are occupied"}', '409 Conflict') end
+    local enabled = parseBool(p.enabled, true)
+    if enabled and state.gt2.native(fx) and not state.gt2.prepare(fx) then
+        return jsonResponse('{"ok":false,"error":"GT2 geometry unavailable. Wait for the 320 × 240 race replay and try again."}', '409 Conflict')
+    end
     local strength = clamp(math.floor(parseNum(p.strength, 65)), 1, 100)
     local speed = clamp(math.floor(parseNum(p.speed, 35)), 0, 100)
     local spread = clamp(math.floor(parseNum(p.spread, 100)), 5, 100)
@@ -5032,9 +5340,9 @@ PCSX.WebServer.Handlers['circuit_gpu_add'] = wrapHandler(function(req)
         id = allocCircuitId(),
         kind = 'gpu',
         fx = fx,
-        studioOnly = fx:sub(1, 4) == 'gt2_',
+        studioOnly = fx:sub(1, 4) == 'gt2_' and not state.gt2.native(fx),
         label = (p.label and p.label ~= '') and p.label or (GPU_FX_LABELS[fx] or ('GPU: ' .. fx)),
-        enabled = true,
+        enabled = enabled,
         strength = strength,
         speed = speed,
         spread = spread,
@@ -5331,6 +5639,7 @@ PCSX.WebServer.Handlers['circuit_controls'] = wrapHandler(function(req)
         if m.kind == 'gpu' then m.spread = clamp(edit.spread, 5, 100) end
     end
     for cfg, edit in pairs(modeEdits) do cfg.strength = edit.strength; cfg.speed = edit.speed end
+    state.gt2.tick(false)
     updateCircuitHardware(p)
     return jsonResponse(serializeCircuitStatus())
 end)
@@ -5345,7 +5654,11 @@ PCSX.WebServer.Handlers['circuit_mod_update'] = wrapHandler(function(req)
         for _, m in ipairs(list) do
             if m.id == id then
                 if action == 'toggle' then
+                    if not m.enabled and state.gt2.native(m.fx) and not state.gt2.prepare(m.fx) then
+                        return jsonResponse('{"ok":false,"error":"Load a GT2 replay before restoring this layer."}', '409 Conflict')
+                    end
                     m.enabled = not m.enabled
+                    if state.gt2.native(m.fx) then state.gt2.tick(false) end
                     if not m.enabled and m.kind == 'wave' then restoreWaveTargets(m) end
                     if not m.enabled and m.kind == 'cable' then restoreCableTargets(m) end
                     if not m.enabled and m.kind == 'spu' then restoreCleanSpuRegs() end
@@ -5422,12 +5735,18 @@ PCSX.WebServer.Handlers['circuit_mod_remove'] = wrapHandler(function(req)
                     restoreDrawEnvs()
                 end
                 table.remove(list, i)
+                if state.gt2.native(m.fx) then state.gt2.tick(false) end
                 if #c.spuBends == 0 then uninstallSpuMipsHook() end
                 return jsonResponse(string.format('{"ok":true,"removed":%d}', id))
             end
         end
     end
     return jsonResponse('{"ok":false,"error":"Rack module not found"}', '404 Not Found')
+end)
+
+PCSX.WebServer.Handlers['gt2_hold'] = wrapHandler(function(req)
+    state.gt2.hold(parseBool(parseParams(req).enabled, false))
+    return jsonResponse('{"ok":true}')
 end)
 
 PCSX.WebServer.Handlers['circuit_clear'] = wrapHandler(function(req)

@@ -565,6 +565,7 @@ function applyProfileToUI(profile) {
   if (sig === app.profileSig) return;
   app.profileSig = sig;
   app.profileId = profile.id;
+  if (profileChanged) app.gt2View = 'geometry';
   $('presetHint').textContent = presetHint();
 
   syncVideoMemory(profileChanged);
@@ -599,6 +600,21 @@ function applyProfileToUI(profile) {
   // Render dynamic self-explaining Presets Grid
   const presetsEl = $('instantPresets');
   presetsEl.innerHTML = '';
+  if (profile.id === 'gt2') {
+    const views = document.createElement('div');
+    views.className = 'gt2-views';
+    views.setAttribute('role', 'group');
+    views.setAttribute('aria-label', 'GT2 effect type');
+    for (const [id, label] of [['geometry','PS1 geometry'], ['video','Studio video'], ['vram','VRAM']]) {
+      const choice = document.createElement('button');
+      choice.className = 'mini-pill';
+      choice.dataset.view = id;
+      choice.textContent = label;
+      choice.addEventListener('click', () => showGt2Effects(id));
+      views.appendChild(choice);
+    }
+    presetsEl.appendChild(views);
+  }
   for (const p of (profile.presets || [])) {
     const btn = document.createElement('button');
     btn.className = 'preset-btn';
@@ -614,12 +630,19 @@ function applyProfileToUI(profile) {
     btn.appendChild(nm);
     btn.appendChild(ds);
     btn.addEventListener('click', () => runInstantPreset(p.id));
-    presetsEl.appendChild(Studio.decoratePreset(btn, p));
+    const tile = Studio.decoratePreset(btn, p);
+    if (profile.id === 'gt2') {
+      const action = p.action;
+      tile.dataset.group = action.type === 'gt2_texture' ? 'vram'
+        : GT2Signal.nativeEffects.includes(action.fx || action.bends?.[0].fx) ? 'geometry' : 'video';
+    }
+    presetsEl.appendChild(tile);
   }
+  if (profile.id === 'gt2') showGt2Effects(app.gt2View || 'geometry');
 
   if (profileChanged && !VideoSynth.active()) {
     if (profile.id === 'gt2') {
-      notify('Gran Turismo 2 loaded. Try Overdrive during a replay. Stop All clears the studio effects.');
+      notify('Gran Turismo 2 loaded. In a race replay, save a clean checkpoint and try Total Wreck.');
     } else if (profile.id === 'tomb_raider_1') {
       notify('Tomb Raider profile loaded with VRAM pages, CLUT palettes and 3D presets.');
     } else if (profile.id === 'dead_or_alive') {
@@ -628,10 +651,23 @@ function applyProfileToUI(profile) {
   }
 }
 
+function showGt2Effects(view) {
+  app.gt2View = view;
+  const grid = $('instantPresets');
+  for (const button of grid.querySelectorAll('[data-view]')) {
+    const selected = button.dataset.view === view;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+  for (const tile of grid.querySelectorAll('[data-group]')) tile.hidden = tile.dataset.group !== view;
+  $('presetHint').textContent = presetHint();
+}
+
 function presetHint() {
-  return app.profileId === 'gt2'
-    ? 'Intense motion and color. Stop All clears live effects. Use Undo for VRAM edits.'
-    : 'Hover for details. Star to pin in Performance.';
+  if (app.profileId !== 'gt2') return 'Hover for details. Star to pin in Performance.';
+  if (app.gt2View === 'video') return 'Intense motion and color in the studio and recordings. Stop All clears live effects.';
+  if (app.gt2View === 'vram') return 'One-time texture edits. Use Undo right away or reload a clean checkpoint.';
+  return 'Changes 3D models in the PS1. Save a clean checkpoint first. Tune Strength and Speed in Circuit Lab.';
 }
 
 let synthMemoryActive = false;
@@ -2070,7 +2106,8 @@ function renderCircuitRack() {
     btnOn.textContent = m.enabled ? 'ON' : 'BYP';
     btnOn.title = 'Bypass or re-enable this module live';
     btnOn.addEventListener('click', async () => {
-      await api('/api/circuit/mod/update', { id: m.id, action: 'toggle' });
+      try { await api('/api/circuit/mod/update', { id: m.id, action: 'toggle' }); }
+      catch (error) { notify(error.message, 'err'); }
       refreshCircuitStatus();
     });
 

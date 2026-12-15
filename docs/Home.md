@@ -18,7 +18,7 @@ New to the studio? Choose **3D Test Scene**, point the camera at the cabin and t
 ## Create a look
 
 - [Corrupting games](Game-corruption.md) — Pick a wall, change its texture or make the room move to a beat.
-- [Effects](Effects.md) — Compare presets and learn what each control changes.
+- [Effects](Effects.md) — Compare presets, including Gran Turismo 2 geometry, replay camera, video and texture controls.
 - [RAM and video memory](Memory.md) — Find a moving target and edit a small region.
 - [PS1 Video Synth](Video-Synth.md) — Layer patterns, route audio and feed video into the PS1.
 

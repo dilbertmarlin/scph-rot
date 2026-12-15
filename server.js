@@ -20,7 +20,7 @@ const { findEmulator, pcsxStatesRoot: getPcsxReduxStatesRoot, emulatorLocation, 
 const { allocateFrame, createVideoDecoder } = require('./video-stream');
 const { canonicalSerial, readBootSerial, discHash, compatibleDisc } = require('./disc-identity');
 const { PROFILES, resolveProfile, profileResearch, buildDynamicVramTargets } = require('./profiles');
-const { readJsonStore, writeJsonStore, createRackController, countRack } = require('./rack');
+const { readJsonStore, writeJsonStore, createRackController, countRack, validateGpuEffect } = require('./rack');
 const { createSynthBridge } = require('./synth-bridge');
 const QuickEffects = require('./public/quick-effects');
 const GT2Signal = require('./public/gt2-signal');
@@ -670,9 +670,24 @@ async function loadDiskState(slot = 0) {
   return false;
 }
 
+async function withCleanGt2Geometry(save) {
+  if (engine.activeProfile.id !== 'gt2') return save();
+  try {
+    const hold = await pcsxLua('gt2_hold', { enabled: 1 });
+    if (!hold.ok || !hold.data.ok) throw Error('Could not pause GT2 geometry for the save.');
+    return await save();
+  } finally {
+    const resume = await pcsxLua('gt2_hold', { enabled: 0 });
+    if (!resume.ok || !resume.data.ok) throw Error('Could not resume GT2 geometry after the save.');
+  }
+}
+
 async function saveFullCheckpoint(slot = 0) {
-  const luaRes = await pcsxLua('anchor_save', { slot });
-  const diskSaved = await saveDiskState(slot);
+  const { luaRes, diskSaved } = await withCleanGt2Geometry(async () => {
+    const luaRes = await pcsxLua('anchor_save', { slot });
+    const diskSaved = await saveDiskState(slot);
+    return { luaRes, diskSaved };
+  });
   try { engine.lastVramSnapshot = await getRawVram(); } catch {}
   engine.hasCheckpoint = true;
   return { ...(luaRes.data || {}), diskSaved };
@@ -687,7 +702,7 @@ async function maybeSaveDiskUndo() {
   if (engine.scene3d && engine.scene3d.active) return false;
   const now = Date.now();
   if (engine.hasDiskUndo && (now - engine.lastDiskUndoAt) < 5500) return false;
-  return await saveDiskState(1);
+  return withCleanGt2Geometry(() => saveDiskState(1));
 }
 
 async function stopAllEffects() {
@@ -1059,7 +1074,8 @@ async function createNamedSavestate(name) {
   const { gameKey, gameTitle } = getCurrentGameIdentity();
   const iso = engine.lastLaunchConfig.iso;
 
-  const saveRes = await pcsxHttp(`/api/v1/state/save?name=${encodeURIComponent(stateName)}`, 'GET', null, 4000);
+  const saveRes = await withCleanGt2Geometry(() =>
+    pcsxHttp(`/api/v1/state/save?name=${encodeURIComponent(stateName)}`, 'GET', null, 4000));
   if (!saveRes.ok) throw new Error(`PCSX-Redux could not save state (HTTP ${saveRes.status})`);
 
   // Capture crisp live thumbnail PNG!
@@ -2750,7 +2766,7 @@ const analyze = require('./analyze')({
 
 // Serialize rack operations so quick taps and automation cannot interleave a
 // capture, replacement and undo. Keep status, video and unrelated reads live.
-const rackRoutes = /^\/api\/(?:history|rack(?:\/(?:controls|quick))?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|lab\/vram|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|rebirth|warp\/jump|savestates\/load|emulator\/launch(?:-3d|-synth)?)$/;
+const rackRoutes = /^\/api\/(?:history|rack(?:\/(?:controls|quick))?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|lab\/vram|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|rebirth|warp\/jump|checkpoint\/save|savestates\/(?:load|save)|emulator\/launch(?:-3d|-synth)?)$/;
 const trackEdits = /^\/api\/(?:circuit\/(?:(?:gpu|wave|spu|vram|cable)\/add|hw|mod\/(?:update|remove)|clear)|(?:tr1|doa|germs)\/loop|vram\/(?:glitch|ram-feed))$/;
 
 function beforeFaderGesture(before, body) {
@@ -2810,6 +2826,10 @@ async function handleRackRequest(req, res, pathname, query) {
     }
   }
   if (pathname === '/api/seed') return sendJson(res, { ok: true, seed: await rackController.seed(body.seed) });
+  if (pathname === '/api/circuit/gpu/add') {
+    // Reject incompatible effects before even capturing the current rack.
+    validateGpuEffect(body.fx || 'vortex', engine.activeProfile.id);
+  }
   if (pathname === '/api/rack/controls') {
     const before = body.history ? await rackController.capture() : null;
     const result = body.gestureOnly && before ? { ok: true } : await rackController.controls(body.rack);
@@ -3372,9 +3392,6 @@ async function handleRequest(req, res, pathname, query, sendJson) {
 
     if (pathname === '/api/circuit/gpu/add' && req.method === 'POST') {
       const body = await readJson(req);
-      if (GT2Signal.effects.includes(body.fx) && engine.activeProfile.id !== 'gt2') {
-        return sendJson(res, {ok:false, error:'Load Gran Turismo 2 to use this effect.'}, 409);
-      }
       await ensureCheckpoint();
       const r = await pcsxLua('circuit_gpu_add', {
         fx: body.fx || 'vortex',

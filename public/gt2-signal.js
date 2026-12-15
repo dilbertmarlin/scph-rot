@@ -4,6 +4,8 @@
 // and recorder. The preset thumbnails use this same signal path.
 const GT2Signal = (() => {
   const effects = ['gt2_fault', 'gt2_fold', 'gt2_slip', 'gt2_mosh', 'gt2_chrome'];
+  // These share rack controls with the video passes and run entirely in Lua.
+  const nativeEffects = ['gt2_car', 'gt2_wheels', 'gt2_road', 'gt2_scenery', 'gt2_camera', 'gt2_lens'];
   const { sin, cos, floor, abs, min, max } = Math;
   const mirror = (x, size) => {
     x = floor(x) % (2 * size);
@@ -185,7 +187,7 @@ const GT2Signal = (() => {
     if (id === 'gt2_zebra') return ((x + Math.round(4 * sin(y * 0.12))) & 2) ? 0x3333 : 0xffff;
     throw new Error('Unknown GT2 texture pattern');
   }
-  return { create, effects, pageAvailable, textureWord };
+  return { create, effects, nativeEffects, pageAvailable, textureWord };
 })();
 
 if (typeof module !== 'undefined') module.exports = GT2Signal;

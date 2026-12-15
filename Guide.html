@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SCPH-ROT 3.3.1 · Illustrated guide</title>
+<title>SCPH-ROT 3.3.2 · Illustrated guide</title>
 <link rel="stylesheet" href="docs/guide.css">
 </head>
 <body>
 <nav id="contents" aria-label="Chapters">
-<div class="brand">SCPH-ROT <small>3.3.1</small></div>
+<div class="brand">SCPH-ROT <small>3.3.2</small></div>
 <p><a href="#Home">SCPH-ROT guide</a></p>
 <h2 id="contents-start-here">Start here</h2>
 <ul>
@@ -45,7 +45,7 @@
 
 </nav>
 <main>
-<section id="Home" data-source-sha256="0fd251936019b98dbd7ab4a4905e5e631700cea6c108a6f33e045c24b69514d9">
+<section id="Home" data-source-sha256="1209359b96b0532c27cb24b3777b5c33c0f32df94680d915a158438ac56973f2">
 <h1 id="Home-scph-rot-illustrated-guide">SCPH-ROT illustrated guide</h1>
 <p>New to the studio? Choose <strong>3D Test Scene</strong>, point the camera at the cabin and try <strong>Wave</strong>. Press <strong>U</strong> to undo it. You can explore most of the studio before loading a disc.</p>
 <h2 id="Home-start-here">Start here</h2>
@@ -63,7 +63,7 @@
 <h2 id="Home-create-a-look">Create a look</h2>
 <ul>
 <li><a href="#Game-corruption">Corrupting games</a> — Pick a wall, change its texture or make the room move to a beat.</li>
-<li><a href="#Effects">Effects</a> — Compare presets and learn what each control changes.</li>
+<li><a href="#Effects">Effects</a> — Compare presets, including Gran Turismo 2 geometry, replay camera, video and texture controls.</li>
 <li><a href="#Memory">RAM and video memory</a> — Find a moving target and edit a small region.</li>
 <li><a href="#Video-Synth">PS1 Video Synth</a> — Layer patterns, route audio and feed video into the PS1.</li>
 </ul>
@@ -264,9 +264,9 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-profiles" data-source-sha256="bb4575d90985c7d069d5d07689c3dad262bf1849c0cccb06a7eccb63579eef8d">
+<section id="Game-profiles" data-source-sha256="0f0c61da420dc35feabc9f4dcf992992885189f975e791d7da48f1d7b24edd65">
 <h1 id="Game-profiles-game-profiles-and-research">Game profiles and research</h1>
-<p>Each game profile adds presets and named targets for a particular disc. You can bend a room in <strong>Tomb Raider</strong>, change one fighter in <strong>Dead or Alive</strong>, stretch the view in <strong>Germs: Nerawareta Machi</strong> or turn a <strong>Gran Turismo 2</strong> replay into a kaleidoscope.</p>
+<p>Each game profile adds presets and named targets for a particular disc. You can bend a room in <strong>Tomb Raider</strong>, change one fighter in <strong>Dead or Alive</strong>, stretch the view in <strong>Germs: Nerawareta Machi</strong> or buckle the track in <strong>Gran Turismo 2</strong>.</p>
 <p><strong>Want to add your favorite PS1 game?</strong> <a href="#Adding-a-game-with-an-LLM">Build a game profile with an LLM</a>. Start with one effect you can reproduce, test it in PCSX-Redux and have your assistant draft the pull request description.</p>
 <h2 id="Game-profiles-which-discs-have-we-mapped">Which discs have we mapped?</h2>
 <div class="table"><table>
@@ -321,8 +321,10 @@
 <p>The studio scans for loaded PlayStation 3D models (TMDs) and groups them into town geometry, props and sky. Texture targets include buildings, streets, signs, mutants and the clock and map. <strong>Chapter Warp</strong> offers 12 destinations.</p>
 <p><strong>Try it outdoors.</strong> Find a street with a clear skyline. Change <strong>Camera FOV</strong>, choose <strong>Reset Germs</strong>, then try <strong>TPage / VRAM Bleed</strong>. Compare the shift in perspective with the change in textures. Repeat after entering a building to check which targets remain useful.</p>
 <h3 id="Game-profiles-gran-turismo-2">Gran Turismo 2</h3>
-<p>We tested both discs in PCSX-Redux during the automatic Shelby GT350 ’66 replay from the title screen. All <a href="#Effects-gran-turismo-2">seven studio presets</a> worked on each disc, and <strong>Stop All</strong> cleared them.</p>
-<p><strong>Which textures changed?</strong> We applied temporary stripes to two regions of PS1 video memory on each disc. Each region spans 64 VRAM words by 224 rows. We repeated the test at different camera angles and verified that the original bytes were restored.</p>
+<p>Let the title screen start the Shelby GT350 ’66 replay in PCSX-Redux. Save a checkpoint, then open <a href="#Effects-gran-turismo-2">Advanced → Studio → Effects → Instant Effects</a>.</p>
+<p><strong>PS1 geometry.</strong> On both North American discs, we stretched the bodywork and enlarged the wheels independently. We also buckled the road and barriers and made repeated scenery lean. On supported 320 × 240 replay shots, <strong>Crane Drop</strong> raised the camera above the cars and <strong>Fisheye</strong> changed the projected zoom. A tree blocked the raised camera after one cut. Other cars, tracks, disc revisions and replay shots still need testing.</p>
+<p><strong>Studio video.</strong> All seven video presets worked on both discs in the Shelby replay, and <strong>Stop All</strong> cleared them.</p>
+<p><strong>VRAM.</strong> We applied temporary stripes to two regions of PS1 video memory on each disc. Each region spans 64 VRAM words by 224 rows. We repeated the test at different camera angles and verified that the original bytes were restored.</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -345,7 +347,7 @@
 </tbody>
 </table></div>
 <p>Other races, cars, tracks and camera views may use these regions differently. Save a checkpoint before either VRAM preset. Choose <strong>Undo</strong> right away or <strong>Reset to Clean</strong> to reload the checkpoint. <strong>Stop All</strong> leaves texture edits in place.</p>
-<p><strong>Two more banks to investigate.</strong> The 3D overlay code on both discs uploads two other 64 × 224 regions. <strong>GT2 Bank A</strong> starts at (512, 256) and <strong>GT2 Bank B</strong> at (576, 256). Both contained data during the replay. We couldn't reliably match either bank to an object on screen.</p>
+<p><strong>Two more cars to try.</strong> Around four seconds into the Shelby replay, the <strong>GT2 Bank A</strong> texture at (512, 256) put stripes on the silver car passing on the left. <strong>GT2 Bank B</strong> at (576, 256) striped the orange car approaching the camera just afterward. Each region spans 64 VRAM words by 224 rows. These are manual targets. Check which cars use them in your race.</p>
 <ol>
 <li>Choose <strong>Stop All</strong>, then <strong>Save Checkpoint</strong> during a replay. Under <strong>Apply to</strong>, select <strong>GT2 Bank A</strong>. Choose <strong>Laboratory → VRAM → Read selection</strong> to inspect the contents.</li>
 <li>For a small test, pause the game, paint a short mark in the preview and choose <strong>Write changes</strong>. This edits emulator video memory. Resume briefly and note what changes.</li>
@@ -480,7 +482,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-corruption" data-source-sha256="a55bbf94178bed370347f8d70bd36345d45c622636b42598e70c2cf60faceb93">
+<section id="Game-corruption" data-source-sha256="f2b547372a7c031c3f984061153d0f3de98a0ce403ee6eba7fb85801e60b04a9">
 <h1 id="Game-corruption-corrupting-games">Corrupting games</h1>
 <p>Start with the part of the game you want to change. The <strong>Apply to</strong> row, the <strong>Memory Target</strong> buttons and the rack address different parts of the PS1.</p>
 <div class="table"><table>
@@ -563,8 +565,8 @@ the draft for review. Do not post it.
 </tr>
 <tr>
 <td>Gran Turismo 2 · <code>SCUS_944.55</code>, <code>SCUS_944.88</code></td>
-<td>Try <a href="#Effects-gran-turismo-2">Asphalt Rift</a> in a replay. Save a checkpoint before trying <strong>Body Static</strong> or <strong>Zebra Road</strong> in VRAM.</td>
-<td><strong>Stop All</strong> for studio effects. <strong>Undo</strong> right away or <strong>Reset to Clean</strong> for VRAM edits.</td>
+<td>Save a checkpoint. In the Shelby replay on either disc, try <strong>Instant Effects → PS1 geometry → Fault Line</strong>. Compare the buckled road with <strong>Studio video → Asphalt Rift</strong>. <a href="#Effects-gran-turismo-2">Explore all three groups</a>.</td>
+<td><strong>Stop All</strong> for geometry and video. For <strong>VRAM</strong>, use <strong>Undo</strong> immediately or <strong>Reset to Clean</strong>.</td>
 </tr>
 </tbody>
 </table></div>
@@ -636,7 +638,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Effects" data-source-sha256="fae1a5ac1f02e7d948930624ead82fbc29bffc880f465f8717ec21eef3596b75">
+<section id="Effects" data-source-sha256="07f217dacdb65f887e108342e7af2227ef9870efca16b0671a3c3a713caab483">
 <h1 id="Effects-effects">Effects</h1>
 <p>Try <strong>3D Test Scene → Wave</strong> at 55% and watch the edges of the cabin. Click <strong>Clear</strong>. To keep those edges straight while the paint moves, add <strong>Liquid UVs</strong> in Circuit Lab. The first effect moves the corners of polygons. The second moves the texture on them.</p>
 <p>In a game, start in a textured 3D area. Menus and movies may barely respond. <strong>Save Checkpoint</strong> before editing memory. <strong>Undo</strong> reverses the last change and <strong>Reset to Clean</strong> returns to your checkpoint. <strong>Stop All</strong> ends active effects and clears rack history. Some changes to memory can remain.</p>
@@ -787,9 +789,52 @@ the draft for review. Do not post it.
 </tbody>
 </table></div>
 <h3 id="Effects-gran-turismo-2">Gran Turismo 2</h3>
-<p>On either disc, let the title screen run until a replay starts. Watch <strong>PS1 Screen</strong> in the studio and choose <strong>Advanced → Studio → Effects → Instant Effects</strong>. Turn <strong>Stack</strong> off to compare presets one at a time.</p>
-<p><strong>Expect intense motion and rapid color changes.</strong> Start with <strong>Asphalt Rift</strong> on its own. Press <strong>K</strong> for <strong>Stop All</strong> if the picture gets overwhelming. <strong>Reset to Clean</strong> also takes you back to your checkpoint.</p>
-<p><img src="docs/screenshots/gt2-presets.png" alt="The nine GT2 preset cards use an illustrated race to preview the effects. The final two cards are marked VRAM." /></p>
+<p>On either North American disc, wait at the title screen for the Shelby GT350 ’66 replay. Choose <strong>Save Checkpoint</strong> and open <strong>Advanced → Studio → Effects → Instant Effects</strong>. The three buttons here select <strong>PS1 geometry</strong> (the default), <strong>Studio video</strong> or <strong>VRAM</strong>.</p>
+<p><strong>Expect intense motion and rapid color changes.</strong> Start with <strong>Stack</strong> off and try one preset at a time. Press <strong>K</strong> for <strong>Stop All</strong> or <strong>R</strong> for <strong>Reset to Clean</strong> to reload the checkpoint.</p>
+<p><strong>PS1 geometry</strong> changes the models and replay camera in emulated RAM. Watch the result in both PCSX-Redux and the studio.</p>
+<p><img src="docs/screenshots/gt2-geometry.png" alt="Illustrated comparison of the clean view, stretching bodywork, enlarged wheels, buckled road, leaning scenery, two camera views and Total Wreck." /></p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>What to watch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accordion Body</td>
+<td>The body stretches and contracts independently of the wheels.</td>
+</tr>
+<tr>
+<td>Wheel Bloom</td>
+<td>Wheels swell beyond the wheel arches.</td>
+</tr>
+<tr>
+<td>Fault Line</td>
+<td>The road and barriers buckle together.</td>
+</tr>
+<tr>
+<td>Skyline Melt</td>
+<td>Repeated objects along the track lean sideways.</td>
+</tr>
+<tr>
+<td>Crane Drop</td>
+<td>The replay camera rises above the cars. Trees or other scenery can block the view after a cut.</td>
+</tr>
+<tr>
+<td>Fisheye</td>
+<td>The camera zooms in and out by changing the game’s 3D projection.</td>
+</tr>
+<tr>
+<td>Total Wreck</td>
+<td>The first four effects run together for the most intense geometry changes.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For a chaotic mix, start <strong>Total Wreck</strong>, turn on <strong>Stack</strong>, then choose <strong>Studio video → Overdrive</strong>. In <strong>Circuit Lab → Active Signal Rack</strong>, adjust <strong>Strength</strong> and <strong>Speed</strong> for each layer. If the road hides the cars, turn down <strong>Fault Line</strong> or bypass it.</p>
+<p>Use <strong>Undo</strong> for the last edit or <strong>Stop All</strong> to restore the geometry. Checkpoints and bookmarks save the original geometry while the effects keep running. If anything remains distorted, choose <strong>Reset to Clean</strong>. The two camera controls need a supported 320 × 240 replay shot. <a href="#Game-profiles-gran-turismo-2">See what we tested</a>.</p>
+<p><strong>Studio video</strong> processes the 15-bit picture and HUD sent to the studio and recorder. The separate PCSX-Redux window and game memory stay unchanged. Watch <strong>PS1 Screen</strong> and raise <strong>Coverage from bottom</strong> in the rack to extend an effect higher up the picture.</p>
+<p><img src="docs/screenshots/gt2-presets.png" alt="Illustrations of seven Studio video presets followed by Body Static and Zebra Road, the two VRAM edits." /></p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -828,10 +873,8 @@ the draft for review. Do not post it.
 </tr>
 </tbody>
 </table></div>
-<p>These seven presets process the studio's live 15-bit picture, including the HUD. Studio recordings capture the result. The separate PCSX-Redux window, game physics, RAM and VRAM stay unchanged. In <strong>Circuit Lab → Active Signal Rack</strong>, raise <strong>Coverage from bottom</strong> to extend an effect higher up the picture. At 100% it covers the whole frame.</p>
-<p><strong>Change textures in the game.</strong> For a 320 × 240 race or replay in 15-bit color, choose <strong>Stop All</strong>, then <strong>Save Checkpoint</strong>. Look for the two presets marked <strong>VRAM</strong>. Try <strong>Body Static</strong> on the green Shelby or <strong>Zebra Road</strong> on the track. See <a href="#Game-profiles-gran-turismo-2">which textures changed in our replay</a>.</p>
-<p>Each VRAM preset writes once to the game's video memory and stays out of the rack. Use <strong>Undo</strong> immediately after the edit or <strong>Reset to Clean</strong> to reload the saved checkpoint. <strong>Stop All</strong> clears the undo history and leaves VRAM edits in place.</p>
-<p><strong>Try all four together.</strong> During the Shelby replay, save a clean checkpoint and turn on <strong>Stack</strong>. Click <strong>Body Static</strong>, <strong>Zebra Road</strong>, <strong>Overdrive</strong> and <strong>Pileup</strong> in that order. Watch the striped track break into neon shards that spin and trail behind the car. Open <strong>Circuit Lab → Active Signal Rack</strong> to adjust the six live layers individually. Choose <strong>Reset to Clean</strong> to remove the layers and restore both textures.</p>
+<p><strong>VRAM</strong> writes directly to the game’s textures once, outside the rack. In a 320 × 240 race or replay in 15-bit color, choose <strong>Stop All</strong>, then <strong>Save Checkpoint</strong>. Select <strong>VRAM</strong> and try <strong>Body Static</strong> on the green Shelby or <strong>Zebra Road</strong> on the track. Use <strong>Undo</strong> immediately after a write or <strong>Reset to Clean</strong> to reload the checkpoint. <strong>Stop All</strong> clears the undo history and leaves texture edits in place.</p>
+<p><strong>Combine geometry and video.</strong> From a clean checkpoint, enable <strong>Stack</strong>. Choose <strong>PS1 geometry → Total Wreck</strong>, then <strong>Studio video → Overdrive</strong>. Compare the buckling road in PCSX-Redux with the neon trails in the studio. Bypass individual layers to see what each contributes.</p>
 <h3 id="Effects-d-test-scene">3D Test Scene</h3>
 <div class="table"><table>
 <thead>
@@ -1686,7 +1729,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Development" data-source-sha256="9ff8df34dfcefdd86926b53cabb348c8921c44f174b8c3b321580b049482eda2">
+<section id="Development" data-source-sha256="1217a293c51a298827938d3ac91b229e145b45c812de0a9e6b0a4b1fccd084c1">
 <h1 id="Development-architecture-and-development">Architecture and development</h1>
 <ul>
 <li><strong>PS1 graphics.</strong> Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.</li>
@@ -1703,6 +1746,7 @@ Node.js Host Server (server.js)
 </code></pre>
 <h2 id="Development-local-data-and-testing">Local data and testing</h2>
 <p>See <a href="#Updating-and-backups">Updating and backups</a> for saved data. Run <code>npm test</code> for the automated suite. For an isolated UI session without a BIOS or disc, run <code>node test-support/demo.js 17333</code>, open <a href="http://127.0.0.1:17333">the demo</a> and press <strong>Enter</strong> in the terminal when finished. The demo simulates the emulator bridge with a synthetic video feed. The <a href="#Walkthrough">illustrated walkthrough</a> shows gameplay in PCSX-Redux.</p>
+<p>For the GT2 profile, run <code>node test-support/demo.js 17333 SCUS_944.55</code> to inspect the controls on a synthetic feed. If you have LuaJIT, run <code>luajit test-support/gt2-geometry.lua</code> from the project root to test deformation, recovery and stale data handling on synthetic PS1 memory. Use a real replay to check the visible result.</p>
 <h2 id="Development-rebuilding-the-windows-launcher">Rebuilding the Windows launcher</h2>
 <p>Use Windows x64 with .NET Framework 4.8 and run <code>pwsh -File scripts/build-desktop.ps1</code>. Rebuild <code>SCPH-ROT.exe</code> when changing <code>scripts/Desktop.cs</code> or its icon. The launcher verifies its pinned downloads before use. Check the upstream builds and update the SHA-256 values together when changing those URLs.</p>
 <h2 id="Development-rebuilding-the-ps1-programs-optional">Rebuilding the PS1 programs (optional)</h2>
@@ -1746,11 +1790,11 @@ Node.js Host Server (server.js)
 </tr>
 <tr>
 <td><code>public/gt2-signal.js</code></td>
-<td>Gran Turismo 2 effects on the 15-bit picture sent to the studio and recorder</td>
+<td>Gran Turismo 2 <strong>Studio video</strong> effects on the 15-bit picture sent to the studio and recorder</td>
 </tr>
 <tr>
 <td><code>lua/glitch_bridge.lua</code></td>
-<td>60 FPS PCSX-Redux Lua engine (GPU OT hooks, RAM/VRAM/SPU bending, 3D engines, undo/rewind)</td>
+<td>PCSX-Redux Lua engine, including GPU hooks, memory and audio effects, GT2 geometry and replay camera controls, undo and rewind</td>
 </tr>
 <tr>
 <td><code>public/</code></td>
@@ -1794,6 +1838,7 @@ Node.js Host Server (server.js)
 </tr>
 </tbody>
 </table></div>
+<p>For GT2 model and track formats, see Submaniac’s <a href="https://nenkai.github.io/gt-modding-hub/ps1/gt2/documents/Gran_Turismo_2_files_full_documentation.pdf#page=16">Gran Turismo 2 – In-depth file info</a> (PDF, pp. 15–17 and 23–28). Check how the game loads each structure in PCSX-Redux before using it as a target. See <a href="#Game-profiles-gran-turismo-2">our replay observations</a>.</p>
 <h2 id="Development-documentation-changes">Documentation changes</h2>
 <p>Keep the quick start in <code>README.md</code>. Edit the detailed instructions in <code>docs/</code> and list each Markdown chapter once in <code>docs/Home.md</code>. Review the screenshots when a control changes. Readers only need a browser to open the offline guide.</p>
 <ol>

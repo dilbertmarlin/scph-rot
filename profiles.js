@@ -556,21 +556,61 @@ const PROFILES = {
     manualVramTargets: [
       {
         id: 'gt2_bank_a', label: 'GT2 Bank A', overlayLabel: 'GT2 BANK A',
-        desc: 'Inspect the first 3D overlay bank. Check the contents in this scene before editing.',
+        desc: 'Silver car in the opening Shelby replay. Check which car uses it in your race.',
         overlayColor: 'rgba(255, 160, 100, 0.75)',
         rect: { x: 512, y: 256, width: 64, height: 224 },
       },
       {
         id: 'gt2_bank_b', label: 'GT2 Bank B', overlayLabel: 'GT2 BANK B',
-        desc: 'Inspect the second 3D overlay bank. Check the contents in this scene before editing.',
+        desc: 'Orange car in the opening Shelby replay. Check which car uses it in your race.',
         overlayColor: 'rgba(120, 190, 255, 0.75)',
         rect: { x: 576, y: 256, width: 64, height: 224 },
       },
     ],
     ramTargets: genericRamTargets(),
     defaultRamTarget: 'safe',
-    // Studio layers use spread as coverage from the bottom of the picture.
     presets: [
+      {
+        id: 'gt2_car', name: 'Accordion Body',
+        desc: 'Stretch and twist the native PS1 body models of all cars on the track.',
+        action: { type: 'circuit_gpu', fx: 'gt2_car', strength: 74, speed: 40, spread: 100 },
+      },
+      {
+        id: 'gt2_wheels', name: 'Wheel Bloom',
+        desc: 'Pulse the size of the native PS1 wheels as the cars move.',
+        action: { type: 'circuit_gpu', fx: 'gt2_wheels', strength: 72, speed: 44, spread: 100 },
+      },
+      {
+        id: 'gt2_road', name: 'Fault Line',
+        desc: 'Buckle the native PS1 road surface and trackside barriers.',
+        action: { type: 'circuit_gpu', fx: 'gt2_road', strength: 70, speed: 38, spread: 100 },
+      },
+      {
+        id: 'gt2_scenery', name: 'Skyline Melt',
+        desc: 'Stretch and tilt repeated scenery models in the native PS1 track.',
+        action: { type: 'circuit_gpu', fx: 'gt2_scenery', strength: 72, speed: 36, spread: 100 },
+      },
+      {
+        id: 'gt2_camera', name: 'Crane Drop',
+        desc: 'Swing the native PS1 replay camera up and down over the race.',
+        action: { type: 'circuit_gpu', fx: 'gt2_camera', strength: 68, speed: 40, spread: 100 },
+      },
+      {
+        id: 'gt2_lens', name: 'Fisheye',
+        desc: 'Make the native PS1 replay camera zoom in and out in waves.',
+        action: { type: 'circuit_gpu', fx: 'gt2_lens', strength: 70, speed: 42, spread: 100 },
+      },
+      {
+        id: 'gt2_quake', name: 'Total Wreck',
+        desc: 'Twist car bodies, pulse wheels, buckle the road and tilt the scenery together in native PS1 geometry.',
+        action: { type: 'circuit_gpu_combo', bends: [
+          { fx: 'gt2_car', strength: 76, speed: 42, spread: 100 },
+          { fx: 'gt2_wheels', strength: 72, speed: 48, spread: 100 },
+          { fx: 'gt2_road', strength: 42, speed: 36, spread: 100 },
+          { fx: 'gt2_scenery', strength: 70, speed: 39, spread: 100 },
+        ] },
+      },
+      // Studio layers use spread as coverage from the bottom of the picture.
       {
         id: 'gt2_fault', name: 'Asphalt Rift',
         desc: 'Tear the lower half of the picture into curling strips of asphalt.',
