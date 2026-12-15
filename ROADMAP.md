@@ -1,17 +1,22 @@
 # SCPH-ROT roadmap
 
-These are areas where contributions would help. Priorities can change with testing and feedback. See the [release notes](https://github.com/dilbertmarlin/scph-rot/releases) for what already ships.
+Our next goal is to make it easier to research a PS1 game and contribute a working profile. See the [release notes](https://github.com/dilbertmarlin/scph-rot/releases) for what already ships.
 
-## Check pull requests on all three platforms
+## Make game research easier
 
-[Issue #3](https://github.com/dilbertmarlin/scph-rot/issues/3) proposes running `npm test` on Windows, Linux and macOS for each pull request. The goal is to see a separate result for each system so contributors can spot a platform regression before merging. Check the discussion before starting a workflow of your own.
+- **Prepare notes in Laboratory.** Let players preview and copy the detected disc serial, active profile, display mode and selected RAM or video memory coordinates with a prompt for an LLM. Keep filenames, local paths, saves and raw memory out of the notes.
+- **Show which editions have been tested.** Distinguish a recognized disc serial from an effect someone has reproduced in PCSX-Redux. Start with the [Tomb Raider and Dead or Alive editions that still need testing](docs/Game-profiles.md).
 
-## Verify experimental desktop support
+## Add a fourth game profile
 
-Hands-on reports help cover what the automated tests can’t see. On Linux and Apple Silicon, try the [setup guide](docs/Setup.md) on a fresh installation. Check whether the folder picker opens, the cabin responds to **Wave**, a checkpoint survives a restart and Video Synth responds to **Demo Beat**. Include your OS, processor, browser and PCSX-Redux build in a report.
+Pick one object in a repeatable scene. Can you change the grandstands in a racing game while leaving the car alone? [Investigate a game with an LLM](docs/Adding-a-game-with-an-LLM.md), check the effect after reloading, and document how to undo it.
 
-## Expand game profile coverage
+Send working code in a [pull request](CONTRIBUTING.md). If you need a collaborator, [share a research report](https://github.com/dilbertmarlin/scph-rot/issues/new?template=game_profile.md) with your observations and the next test to try.
 
-Check the [games we've mapped](docs/Game-profiles.md) and help verify another disc edition, or [use an LLM to investigate a new game](docs/Adding-a-game-with-an-LLM.md). Start with one object you can isolate in a repeatable scene. Submit the profile in a pull request. If you need a collaborator, [share your assistant's research report](https://github.com/dilbertmarlin/scph-rot/issues/new?template=game_profile.md).
+## Test the desktop experience on Linux and macOS
 
-See [Contributing](CONTRIBUTING.md) for issue forms and local test instructions.
+The [automated tests](https://github.com/dilbertmarlin/scph-rot/actions/workflows/ci.yml) run on Windows, Linux and macOS. We still need hands-on reports from Linux and Apple Silicon Macs. Follow the [setup guide](docs/Setup.md) on a fresh installation. Check the folder picker, try **Wave** on the cabin, reload a checkpoint after restarting and try **Demo Beat** in Video Synth. Include your OS, processor, browser and PCSX-Redux build in a [bug report](https://github.com/dilbertmarlin/scph-rot/issues/new?template=bug_report.yml) if something fails.
+
+## Automate release checks
+
+Build the Windows ZIP from the merged commit, test a clean extraction and compare the README, Wiki and offline guide before publication. Keep the final release approval with the maintainer.
