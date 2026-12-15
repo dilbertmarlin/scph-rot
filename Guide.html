@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SCPH-ROT 3.3.2 · Illustrated guide</title>
+<title>SCPH-ROT 3.3.3 · Illustrated guide</title>
 <link rel="stylesheet" href="docs/guide.css">
 </head>
 <body>
 <nav id="contents" aria-label="Chapters">
-<div class="brand">SCPH-ROT <small>3.3.2</small></div>
+<div class="brand">SCPH-ROT <small>3.3.3</small></div>
 <p><a href="#Home">SCPH-ROT guide</a></p>
 <h2 id="contents-start-here">Start here</h2>
 <ul>
@@ -638,7 +638,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Effects" data-source-sha256="07f217dacdb65f887e108342e7af2227ef9870efca16b0671a3c3a713caab483">
+<section id="Effects" data-source-sha256="6a03fd48a055f8a02bda508772cc23684f4cb47b0d4063ed8bf9a2f4b69bdd61">
 <h1 id="Effects-effects">Effects</h1>
 <p>Try <strong>3D Test Scene → Wave</strong> at 55% and watch the edges of the cabin. Click <strong>Clear</strong>. To keep those edges straight while the paint moves, add <strong>Liquid UVs</strong> in Circuit Lab. The first effect moves the corners of polygons. The second moves the texture on them.</p>
 <p>In a game, start in a textured 3D area. Menus and movies may barely respond. <strong>Save Checkpoint</strong> before editing memory. <strong>Undo</strong> reverses the last change and <strong>Reset to Clean</strong> returns to your checkpoint. <strong>Stop All</strong> ends active effects and clears rack history. Some changes to memory can remain.</p>
@@ -831,7 +831,40 @@ the draft for review. Do not post it.
 </tr>
 </tbody>
 </table></div>
-<p>For a chaotic mix, start <strong>Total Wreck</strong>, turn on <strong>Stack</strong>, then choose <strong>Studio video → Overdrive</strong>. In <strong>Circuit Lab → Active Signal Rack</strong>, adjust <strong>Strength</strong> and <strong>Speed</strong> for each layer. If the road hides the cars, turn down <strong>Fault Line</strong> or bypass it.</p>
+<p>To control all four layers from one screen, apply <strong>Total Wreck</strong> with <strong>Stack</strong> off. Open <a href="#Workspaces-live-performance-and-midi">Performance → Live</a> and leave all eight macros on <strong>↻</strong> for automatic assignment.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Strength</th>
+<th>Speed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accordion Body</td>
+<td>1</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Wheel Bloom</td>
+<td>3</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Fault Line</td>
+<td>5</td>
+<td>6</td>
+</tr>
+<tr>
+<td>Skyline Melt</td>
+<td>7</td>
+<td>8</td>
+</tr>
+</tbody>
+</table></div>
+<p>Try raising <strong>3</strong> to enlarge the wheels, then move <strong>4</strong> to change how quickly they pulse. If the road hides the cars, lower <strong>5</strong>. In <strong>Studio → Evolution</strong>, choose <strong>Capture parent</strong> and open <strong>Lock parameters</strong>. The same eight rack controls appear there. Lock both <strong>Wheel Bloom</strong> controls to keep the wheels consistent while you vary the other layers.</p>
+<p>For a chaotic mix, turn on <strong>Stack</strong> and add <strong>Studio video → Overdrive</strong>. Each PS1 geometry layer uses <strong>Strength</strong> and <strong>Speed</strong>. Studio video layers also use <strong>Spread</strong>, called <strong>Coverage from bottom</strong> in <strong>Circuit Lab → Active Signal Rack</strong>.</p>
 <p>Use <strong>Undo</strong> for the last edit or <strong>Stop All</strong> to restore the geometry. Checkpoints and bookmarks save the original geometry while the effects keep running. If anything remains distorted, choose <strong>Reset to Clean</strong>. The two camera controls need a supported 320 × 240 replay shot. <a href="#Game-profiles-gran-turismo-2">See what we tested</a>.</p>
 <p><strong>Studio video</strong> processes the 15-bit picture and HUD sent to the studio and recorder. The separate PCSX-Redux window and game memory stay unchanged. Watch <strong>PS1 Screen</strong> and raise <strong>Coverage from bottom</strong> in the rack to extend an effect higher up the picture.</p>
 <p><img src="docs/screenshots/gt2-presets.png" alt="Illustrations of seven Studio video presets followed by Body Static and Zebra Road, the two VRAM edits." /></p>
@@ -1361,7 +1394,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Workspaces" data-source-sha256="2041fa93e425dfacd3e71461774116a9b8645212dc5d989a064c5c5ede76e4e7">
+<section id="Workspaces" data-source-sha256="3f01750a21fa0dbd9aea1388322b5ebf91d655b7ca2cf5a43130dbe37f368b25">
 <h1 id="Workspaces-workspaces">Workspaces</h1>
 <p>Select <strong>Advanced</strong> below the monitor to see all three workspaces. Each workspace remembers the last tab you used while the studio stays open. The monitor, capture tools and recovery buttons stay in place when you switch.</p>
 <div class="table"><table>
@@ -1389,7 +1422,8 @@ the draft for review. Do not post it.
 <p>On a narrow window the workspaces move below the monitor. Scroll down to reach the tools. On a wide window, drag the divider to resize the monitor or double-click it to reset.</p>
 <h2 id="Workspaces-live-performance-and-midi">Live performance and MIDI</h2>
 <p><strong>Live.</strong> Star presets in <strong>Studio → Effects</strong> to choose your pads. The same mix fader appears in <strong>Performance → Live</strong> once both A/B slots are filled.</p>
-<p><strong>MIDI.</strong> Go to <strong>Performance → MIDI → Connect MIDI</strong>, choose a macro, pad or the A/B fader, click <strong>Learn</strong>, then move a CC knob or play a note. Leaving the tab cancels Learn. Existing mappings keep working. Web MIDI requires a compatible browser and permission. In <strong>Live</strong>, choose a control by name to keep a macro fixed, or let it follow the active controls.</p>
+<p><strong>Macros.</strong> Each of the eight sliders controls one setting. <strong>↻</strong> follows the current controls, so adding or bypassing a layer can change what a slider does. Choose a named control from the menu to keep that assignment fixed. If the control is unavailable, the slider shows <strong>Offline</strong> until the control returns or you choose another one. <a href="#Effects-gran-turismo-2">See how Total Wreck uses all eight sliders</a>.</p>
+<p><strong>MIDI.</strong> Go to <strong>Performance → MIDI → Connect MIDI</strong>, choose a macro, pad or the A/B fader, click <strong>Learn</strong>, then move a CC knob or play a note. Leaving the tab cancels Learn. Existing mappings keep working. Web MIDI requires a compatible browser and permission.</p>
 <h2 id="Workspaces-restore-a-recent-edit-or-audition-variations">Restore a recent edit or audition variations</h2>
 <p><strong>Studio → Scenes → Corruption history</strong> keeps up to 12 temporary PS1 snapshots with thumbnails. Use <strong>Keep frame</strong> or leave <strong>Auto-capture after edits</strong> on. Restoring a frame replaces the current undo stack. Save a scene before switching programs or reloading the browser if you want to keep it.</p>
 <p><a href="docs/screenshots/evolution-live.jpg"><img src="docs/screenshots/evolution-live.jpg" alt="Nine frame captures rendered by the PS1 in Evolution, with the original two-layer synth restored" /></a></p>
@@ -1583,7 +1617,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Updating-and-backups" data-source-sha256="f9247aaf775ef2fabad9a357a2b4237123dd055a3fbe4fea4f1df524ded82fea">
+<section id="Updating-and-backups" data-source-sha256="9fc2fecf5b4d94a2d2a0e88e1aed9f13a0ccb237a49c30e9a0f8c17a46551ead">
 <h1 id="Updating-and-backups-updating-and-backups">Updating and backups</h1>
 <h2 id="Updating-and-backups-check-for-updates">Check for updates</h2>
 <p>Open <strong>Settings → Updates</strong> and choose <strong>Check now</strong>. The studio also checks GitHub for a stable release when you open it, at most once every 24 hours per browser profile and studio address. Turn off the checkbox to check manually. Offline sessions still work.</p>
@@ -1602,6 +1636,7 @@ the draft for review. Do not post it.
 <li>Follow <a href="#Setup">Setup</a> and open the new studio. Before starting a game or built-in session, choose <strong>Settings → Restore backup...</strong> if you have a backup file. Only use your own trusted files. Confirm the restore and let the studio reload.</li>
 <li>Verify the games folder and BIOS paths, open a bookmark and check your recipes. Keep the old installation until everything you need is working.</li>
 </ol>
+<p><strong>Gran Turismo 2 users upgrading from 3.3.2.</strong> Check your <a href="#Workspaces-live-performance-and-midi">Live macros</a> before using a MIDI controller. Automatic slots now skip <strong>Spread</strong> on PS1 geometry layers. If a fixed assignment to one of those controls shows <strong>Offline</strong>, choose <strong>Strength</strong> or <strong>Speed</strong> in that slot. Your saved scenes and recipes still work.</p>
 <p>A restore replaces each included catalog as a whole. Save a fresh backup first if the destination already has work you want to keep. Replaced files are copied into a new <code>studio-data/recovery-…/</code> folder, including any replaced emulator states under <code>pcsx-redux/</code>. Browser settings are separate, so keep that fresh backup too.</p>
 <h2 id="Updating-and-backups-older-synth-sessions">Older synth sessions</h2>
 <p>Older save states can restore the combined cabin and synth program. Its synth controls are read-only. Choose <strong>Restart Video Synth…</strong> to start the standalone program.</p>

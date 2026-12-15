@@ -70,7 +70,18 @@ On either North American disc, wait at the title screen for the Shelby GT350 ’
 | Fisheye | The camera zooms in and out by changing the game’s 3D projection. |
 | Total Wreck | The first four effects run together for the most intense geometry changes. |
 
-For a chaotic mix, start **Total Wreck**, turn on **Stack**, then choose **Studio video → Overdrive**. In **Circuit Lab → Active Signal Rack**, adjust **Strength** and **Speed** for each layer. If the road hides the cars, turn down **Fault Line** or bypass it.
+To control all four layers from one screen, apply **Total Wreck** with **Stack** off. Open [Performance → Live](Workspaces.md#live-performance-and-midi) and leave all eight macros on **↻** for automatic assignment.
+
+| Layer | Strength | Speed |
+| --- | --- | --- |
+| Accordion Body | 1 | 2 |
+| Wheel Bloom | 3 | 4 |
+| Fault Line | 5 | 6 |
+| Skyline Melt | 7 | 8 |
+
+Try raising **3** to enlarge the wheels, then move **4** to change how quickly they pulse. If the road hides the cars, lower **5**. In **Studio → Evolution**, choose **Capture parent** and open **Lock parameters**. The same eight rack controls appear there. Lock both **Wheel Bloom** controls to keep the wheels consistent while you vary the other layers.
+
+For a chaotic mix, turn on **Stack** and add **Studio video → Overdrive**. Each PS1 geometry layer uses **Strength** and **Speed**. Studio video layers also use **Spread**, called **Coverage from bottom** in **Circuit Lab → Active Signal Rack**.
 
 Use **Undo** for the last edit or **Stop All** to restore the geometry. Checkpoints and bookmarks save the original geometry while the effects keep running. If anything remains distorted, choose **Reset to Clean**. The two camera controls need a supported 320 × 240 replay shot. [See what we tested](Game-profiles.md#gran-turismo-2).
 
