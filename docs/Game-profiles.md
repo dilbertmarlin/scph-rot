@@ -1,6 +1,6 @@
 # Game profiles and research
 
-SCPH-ROT has dedicated controls for **Tomb Raider**, **Dead or Alive** and **Germs: Nerawareta Machi**. A game profile tells the studio where a game keeps things like walls, character models and textures. That lets you bend the room while leaving the character alone, or change one fighter without changing the other.
+Each game profile adds presets and named targets for a particular disc. You can bend a room in **Tomb Raider**, change one fighter in **Dead or Alive**, stretch the view in **Germs: Nerawareta Machi** or turn a **Gran Turismo 2** replay into a kaleidoscope.
 
 **Want to add your favorite PS1 game?** [Build a game profile with an LLM](Adding-a-game-with-an-LLM.md). Start with one effect you can reproduce, test it in PCSX-Redux and have your assistant draft the pull request description.
 
@@ -11,6 +11,7 @@ SCPH-ROT has dedicated controls for **Tomb Raider**, **Dead or Alive** and **Ger
 | Tomb Raider | `SLUS_001.52` | `SLES_000.24`, `SLPS_006.17` |
 | Dead or Alive | `SLUS_006.06` | `SLPS_012.89`, `SLES_012.59` |
 | Germs: Nerawareta Machi | `SLPS_021.07` | None listed |
+| Gran Turismo 2 | `SCUS_944.55` (Arcade), `SCUS_944.88` (Simulation) | None listed |
 
 With a game running, open **Advanced → Laboratory → Hardware**. **Disc serial** shows the detected code and **Profile** identifies the active controls. Renaming a game file won't activate a profile.
 
@@ -43,6 +44,25 @@ The studio looks up the two fighters' model data separately and follows the join
 The studio scans for loaded PlayStation 3D models (TMDs) and groups them into town geometry, props and sky. Texture targets include buildings, streets, signs, mutants and the clock and map. **Chapter Warp** offers 12 destinations.
 
 **Try it outdoors.** Find a street with a clear skyline. Change **Camera FOV**, choose **Reset Germs**, then try **TPage / VRAM Bleed**. Compare the shift in perspective with the change in textures. Repeat after entering a building to check which targets remain useful.
+
+### Gran Turismo 2
+
+We tested both discs in PCSX-Redux during the automatic Shelby GT350 ’66 replay from the title screen. All [seven studio presets](Effects.md#gran-turismo-2) worked on each disc, and **Stop All** cleared them.
+
+**Which textures changed?** We applied temporary stripes to two regions of PS1 video memory on each disc. Each region spans 64 VRAM words by 224 rows. We repeated the test at different camera angles and verified that the original bytes were restored.
+
+| VRAM preset | Start (X, Y) | What we saw in the Shelby replay |
+| --- | --- | --- |
+| Body Static | (640, 256) | Stripes appeared on the green Shelby. The nearby blue car stayed intact. |
+| Zebra Road | (768, 0) | Stripes appeared on the road and some barriers. |
+
+Other races, cars, tracks and camera views may use these regions differently. Save a checkpoint before either VRAM preset. Choose **Undo** right away or **Reset to Clean** to reload the checkpoint. **Stop All** leaves texture edits in place.
+
+**Two more banks to investigate.** The 3D overlay code on both discs uploads two other 64 × 224 regions. **GT2 Bank A** starts at (512, 256) and **GT2 Bank B** at (576, 256). Both contained data during the replay. We couldn't reliably match either bank to an object on screen.
+
+1. Choose **Stop All**, then **Save Checkpoint** during a replay. Under **Apply to**, select **GT2 Bank A**. Choose **Laboratory → VRAM → Read selection** to inspect the contents.
+2. For a small test, pause the game, paint a short mark in the preview and choose **Write changes**. This edits emulator video memory. Resume briefly and note what changes.
+3. Use **Undo write** for the last edit. Choose **Reset to Clean** to return to the checkpoint. Repeat with **GT2 Bank B** from the same camera angle.
 
 ## What about other games?
 

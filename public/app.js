@@ -565,6 +565,7 @@ function applyProfileToUI(profile) {
   if (sig === app.profileSig) return;
   app.profileSig = sig;
   app.profileId = profile.id;
+  $('presetHint').textContent = presetHint();
 
   syncVideoMemory(profileChanged);
 
@@ -617,12 +618,20 @@ function applyProfileToUI(profile) {
   }
 
   if (profileChanged && !VideoSynth.active()) {
-    if (profile.id === 'tomb_raider_1') {
+    if (profile.id === 'gt2') {
+      notify('Gran Turismo 2 loaded. Try Overdrive during a replay. Stop All clears the studio effects.');
+    } else if (profile.id === 'tomb_raider_1') {
       notify('Tomb Raider profile loaded with VRAM pages, CLUT palettes and 3D presets.');
     } else if (profile.id === 'dead_or_alive') {
       notify('Dead or Alive Profile loaded — exact 512x480 VRAM pages, fighter/skeleton 3D sliders & arena presets ready!');
     }
   }
+}
+
+function presetHint() {
+  return app.profileId === 'gt2'
+    ? 'Intense motion and color. Stop All clears live effects. Use Undo for VRAM edits.'
+    : 'Hover for details. Star to pin in Performance.';
 }
 
 let synthMemoryActive = false;
@@ -1132,20 +1141,19 @@ const syncRamStreamLive = debounce(async () => {
 async function runInstantPreset(presetId) {
   if (!app.connected) { notify('Click "3D Test Scene", "Load Game / BIOS", or "Save States" first!', 'warn'); return; }
   const stack = $('chkStackPresets') ? $('chkStackPresets').checked : true;
-  if (!stack) {
-    document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => b.classList.toggle('active', b.dataset.preset === presetId));
-    $('chkVideoLive').checked = false;
-    $('chkShapeLoop').checked = false;
-    $('chkImageLive').checked = false;
-    $('chkRamStream').checked = false;
-  } else {
-    document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => {
-      if (b.dataset.preset === presetId) b.classList.add('active');
-    });
-  }
-
   try {
     const r = await api('/api/preset/run', { presetId, stack });
+    // A rejected texture edit must leave the current effects selected.
+    document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => {
+      const match = b.dataset.preset === presetId;
+      if (!stack || match) b.classList.toggle('active', match && r.preset?.action?.type !== 'gt2_texture');
+    });
+    if (!stack) {
+      $('chkVideoLive').checked = false;
+      $('chkShapeLoop').checked = false;
+      $('chkImageLive').checked = false;
+      $('chkRamStream').checked = false;
+    }
     const rect = r.rect || app.smartRegions[r.targetId];
     if (r.targetId && rect) {
       // The host already started this preset. A normal target change would
@@ -1164,7 +1172,12 @@ async function runInstantPreset(presetId) {
     if (r.liveKind === 'circuit_gpu' || r.liveKind === 'doa_loop' || r.liveKind === 'tr1_loop' || r.liveKind === 'germs_loop') refreshCircuitStatus();
 
     const p = r.preset || {};
-    notify(`${stack ? 'Stacked: ' : ''}${p.name || 'Preset'} — ${p.desc || 'Use Undo or Reset to Clean.'}`);
+    if (p.action?.type === 'gt2_texture') {
+      await refreshCircuitStatus();
+      notify(p.name + ' applied once. Use Undo to restore the original texture.');
+    } else {
+      notify(`${stack ? 'Stacked: ' : ''}${p.name || 'Preset'} — ${p.desc || 'Use Undo or Reset to Clean.'}`);
+    }
     pollStatus();
   } catch (e) {
     Studio.fetchRack().catch(() => {});
@@ -1940,6 +1953,11 @@ function renderCircuitRack() {
         const lbl = listEl.querySelector(`[data-rack-val="${m.id}:speed"]`);
         if (lbl) lbl.textContent = `${m.speed ?? 0}`;
       }
+      const coverage = listEl.querySelector(`input[data-rack-id="${m.id}"][data-param="spread"]`);
+      if (coverage && document.activeElement !== coverage) {
+        coverage.value = m.spread;
+        listEl.querySelector(`[data-rack-val="${m.id}:spread"]`).textContent = m.spread + '%';
+      }
     }
     for (const tm of tr1) {
       const tIn = listEl.querySelector(`input[data-rack-tr1="${tm.mode}"]`);
@@ -1988,6 +2006,7 @@ function renderCircuitRack() {
 
     const input = document.createElement('input');
     input.type = 'range';
+    input.setAttribute('aria-label', label);
     input.min = String(min);
     input.max = String(max);
     input.value = String(value);
@@ -2109,6 +2128,21 @@ function renderCircuitRack() {
       }));
     }
 
+    if (m.kind === 'gpu' && GT2Signal.effects.includes(m.fx)) {
+      const coverage = mkRackSlider({
+        label: 'Coverage from bottom', min: 5, max: 100, value: m.spread ?? 100, suffix: '%',
+        dataAttrs: { id: m.id, param: 'spread', valKey: m.id + ':spread' },
+        onInput: (val) => {
+          m.spread = val;
+          if (app.ws && app.ws.readyState === WebSocket.OPEN) app.ws.send(`MOD ${m.id} -1 -1 ${val}`);
+        },
+        onChange: (val, previousValue) => {
+          api('/api/circuit/mod/update', { id: m.id, action: 'set', spread: val, previousValue }).catch(() => {});
+        },
+      });
+      coverage.style.gridColumn = '1 / -1';
+      sliders.appendChild(coverage);
+    }
     row.appendChild(sliders);
     listEl.appendChild(row);
   }

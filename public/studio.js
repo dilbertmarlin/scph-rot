@@ -819,8 +819,8 @@ window.Studio = (() => {
     $('openHelp').onclick=()=>showInfo(false);
     $('openAbout').onclick=()=>showInfo($('aboutContent').hidden);
     document.addEventListener('keydown',titleKey);
-    const hint=$('presetHint'), defaultHint=hint.textContent;
-    const restoreHint=()=>{ hint.textContent=defaultHint; };
+    const hint=$('presetHint');
+    const restoreHint=()=>{ hint.textContent=presetHint(); };
     $('instantPresets').addEventListener('pointerleave',restoreHint);
     $('instantPresets').addEventListener('focusout',restoreHint);
     $('togglePresets').onclick=()=>{

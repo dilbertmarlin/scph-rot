@@ -8,8 +8,16 @@ const { canonicalSerial } = require('./disc-identity');
 const { buffers } = require('./public/vram-map');
 
 // The research disc and additional recognized editions share the same controls.
-function discEditions(researchSerial, ...otherSerials) {
-  return { researchSerial, serials: [researchSerial, ...otherSerials] };
+function discEditions(researchSerials, ...otherSerials) {
+  return { researchSerials, serials: [...researchSerials, ...otherSerials] };
+}
+
+function genericRamTargets() {
+  return [
+    { id: 'safe', label: 'Upper RAM (Safest)', desc: 'Mutates upper heap & 3D data while skipping executable code & stack' },
+    { id: 'models', label: 'High Heap / Models', desc: 'Targets upper memory blocks where 3D models & level data usually sit' },
+    { id: 'chaos', label: 'Wide RAM (Wild)', desc: 'Wider memory scan — more extreme glitches, protected by Auto-Rescue' },
+  ];
 }
 
 const PROFILES = {
@@ -17,7 +25,7 @@ const PROFILES = {
     id: 'tomb_raider_1',
     name: 'Tomb Raider (PS1)',
     badge: 'Tomb Raider Profile Active',
-    ...discEditions('SLUS_001.52', 'SLES_000.24', 'SLPS_006.17'),
+    ...discEditions(['SLUS_001.52'], 'SLES_000.24', 'SLPS_006.17'),
     defaultTarget: 'world_tex',
     vramTargets: [
       {
@@ -165,7 +173,7 @@ const PROFILES = {
     id: 'dead_or_alive',
     name: 'Dead or Alive (PS1)',
     badge: 'Dead or Alive Profile Active',
-    ...discEditions('SLUS_006.06', 'SLPS_012.89', 'SLES_012.59'),
+    ...discEditions(['SLUS_006.06'], 'SLPS_012.89', 'SLES_012.59'),
     defaultTarget: 'p1_tex',
     vramTargets: [
       {
@@ -307,7 +315,7 @@ const PROFILES = {
     id: 'germs',
     name: 'Germs: Nerawareta Machi (PS1)',
     badge: 'Germs Profile Active',
-    ...discEditions('SLPS_021.07'),
+    ...discEditions(['SLPS_021.07']),
     defaultTarget: 'buildings',
     vramTargets: [
       {
@@ -537,6 +545,90 @@ const PROFILES = {
     ],
   },
 
+  gt2: {
+    id: 'gt2',
+    name: 'Gran Turismo 2 (PS1)',
+    badge: 'Gran Turismo 2 Profile Active',
+    ...discEditions(['SCUS_944.55', 'SCUS_944.88']),
+    defaultTarget: 'textures',
+    vramTargets: [],
+    // These 3D overlay upload regions are inspection targets. Their contents can change with the scene.
+    manualVramTargets: [
+      {
+        id: 'gt2_bank_a', label: 'GT2 Bank A', overlayLabel: 'GT2 BANK A',
+        desc: 'Inspect the first 3D overlay bank. Check the contents in this scene before editing.',
+        overlayColor: 'rgba(255, 160, 100, 0.75)',
+        rect: { x: 512, y: 256, width: 64, height: 224 },
+      },
+      {
+        id: 'gt2_bank_b', label: 'GT2 Bank B', overlayLabel: 'GT2 BANK B',
+        desc: 'Inspect the second 3D overlay bank. Check the contents in this scene before editing.',
+        overlayColor: 'rgba(120, 190, 255, 0.75)',
+        rect: { x: 576, y: 256, width: 64, height: 224 },
+      },
+    ],
+    ramTargets: genericRamTargets(),
+    defaultRamTarget: 'safe',
+    // Studio layers use spread as coverage from the bottom of the picture.
+    presets: [
+      {
+        id: 'gt2_fault', name: 'Asphalt Rift',
+        desc: 'Tear the lower half of the picture into curling strips of asphalt.',
+        action: { type: 'circuit_gpu', fx: 'gt2_fault', strength: 82, speed: 48, spread: 55 },
+      },
+      {
+        id: 'gt2_fold', name: 'Tunnel Vision',
+        desc: 'Fold the track into a rotating kaleidoscope.',
+        action: { type: 'circuit_gpu', fx: 'gt2_fold', strength: 78, speed: 36, spread: 100 },
+      },
+      {
+        id: 'gt2_slip', name: 'Slipstream',
+        desc: 'Stretch the last frames into separate red, green and blue trails.',
+        action: { type: 'circuit_gpu', fx: 'gt2_slip', strength: 80, speed: 58, spread: 100 },
+      },
+      {
+        id: 'gt2_mosh', name: 'Time Crash',
+        desc: 'Let frozen blocks of earlier frames drift across the race.',
+        action: { type: 'circuit_gpu', fx: 'gt2_mosh', strength: 76, speed: 47, spread: 100 },
+      },
+      {
+        id: 'gt2_chrome', name: 'Liquid Chrome',
+        desc: 'Solarize the picture and trace the edges in neon.',
+        action: { type: 'circuit_gpu', fx: 'gt2_chrome', strength: 74, speed: 32, spread: 100 },
+      },
+      {
+        id: 'gt2_overdrive', name: 'Overdrive',
+        desc: 'Rip open the road, smear the colors and light up the torn edges.',
+        action: { type: 'circuit_gpu_combo', bends: [
+          { fx: 'gt2_fault', strength: 94, speed: 64, spread: 66 },
+          { fx: 'gt2_slip', strength: 77, speed: 68, spread: 88 },
+          { fx: 'gt2_chrome', strength: 68, speed: 40, spread: 100 },
+        ] },
+      },
+      {
+        id: 'gt2_pileup', name: 'Pileup',
+        desc: 'Spin the view into a tunnel of drifting time blocks and color trails.',
+        action: { type: 'circuit_gpu_combo', bends: [
+          { fx: 'gt2_fold', strength: 90, speed: 54, spread: 100 },
+          { fx: 'gt2_mosh', strength: 78, speed: 62, spread: 100 },
+          { fx: 'gt2_slip', strength: 72, speed: 58, spread: 100 },
+        ] },
+      },
+      // One-shot writes observed in the Shelby GT350 '66 demo on both US discs.
+      // The texture occupying a page can change between cars and tracks.
+      {
+        id: 'gt2_paint', name: 'Body Static · VRAM',
+        desc: 'Stripe the Shelby texture page once. Other cars may use this slot. Undo restores the page.',
+        action: { type: 'gt2_texture', rect: { x: 640, y: 256, width: 64, height: 224 } },
+      },
+      {
+        id: 'gt2_zebra', name: 'Zebra Road · VRAM',
+        desc: 'Burn waves into the asphalt and barriers once. Use Undo before changing tracks.',
+        action: { type: 'gt2_texture', rect: { x: 768, y: 0, width: 64, height: 224 } },
+      },
+    ],
+  },
+
   synth: {
     id: 'synth',
     name: 'Video Synth',
@@ -587,11 +679,7 @@ const PROFILES = {
     serials: [],
     defaultTarget: 'textures',
     vramTargets: [], // Built dynamically from live GPU packet analysis (gpu_analyze)!
-    ramTargets: [
-      { id: 'safe', label: 'Upper RAM (Safest)', desc: 'Mutates upper heap & 3D data while skipping executable code & stack' },
-      { id: 'models', label: 'High Heap / Models', desc: 'Targets upper memory blocks where 3D models & level data usually sit' },
-      { id: 'chaos', label: 'Wide RAM (Wild)', desc: 'Wider memory scan — more extreme glitches, protected by Auto-Rescue' },
-    ],
+    ramTargets: genericRamTargets(),
     defaultRamTarget: 'safe',
     presets: [
       { id: 'gen_tpage_hijack', name: 'TPage VRAM Hijack', desc: 'Rewires GPU TPAGE pointers & 4/8/15-bit modes — bleeds live screen onto 3D surfaces', action: { type: 'circuit_gpu', fx: 'tpage_hijack', strength: 80, speed: 24, spread: 100 } },
@@ -622,7 +710,7 @@ function profileResearch(profileId, discSerial) {
   const serial = canonicalSerial(discSerial);
   if (!serial) return { serial: '', title: '', coverage: 'unknown' };
   if (!profile?.serials?.includes(serial)) return { serial, title: '', coverage: 'generic' };
-  const coverage = profile.researchSerial === serial ? 'mapped' : 'recognized';
+  const coverage = profile.researchSerials.includes(serial) ? 'mapped' : 'recognized';
   return { serial, title: profile.name, coverage };
 }
 
@@ -702,6 +790,10 @@ function buildDynamicVramTargets(profile, gpuInfo) {
       overlayColor: 'rgba(255, 110, 220, 0.5)',
       rect: { x: 0, y: Math.min(480, fb0.height), width: 512, height: 32 },
     });
+  }
+
+  for (const target of profile.manualVramTargets || []) {
+    targets.push({ ...target, rect: { ...target.rect } });
   }
 
   targets.push({

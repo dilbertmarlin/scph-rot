@@ -147,7 +147,7 @@ function lua(name, p) {
     const m = rack.modules.find(m => m.id === +p.id);
     if (!m) return { ok: false, error: 'Unknown module' };
     if (p.action === 'toggle') m.enabled = !m.enabled;
-    for (const k of ['strength', 'speed']) if (p[k] != null) m[k] = +p[k];
+    for (const k of ['strength', 'speed', 'spread']) if (p[k] != null) m[k] = +p[k];
   }
   if (name === 'circuit_hw_set' || name === 'circuit_controls') {
     const keys = { cd_scratch: 'cdScratchRate', dither: 'ditherMode', bnw_mdec: 'bnwMdec',
@@ -220,11 +220,12 @@ mock.listen(base + 2, host, () => {
     const lines = queue.split('\n');
     queue = lines.pop();
     for (const line of lines) {
-      const [op, id, strength, speed] = line.split(' ');
+      const [op, id, strength, speed, spread] = line.split(' ');
       if (op !== 'MOD') continue;
       const m = rack.modules.find(item => item.id === +id);
       if (m && +strength >= 0) m.strength = +strength;
       if (m && +speed >= 0) m.speed = +speed;
+      if (m && m.kind === 'gpu' && +spread >= 5) m.spread = Math.min(100, +spread);
     }
   });
   setInterval(() => {

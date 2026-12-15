@@ -64,6 +64,80 @@ test('CUE identity covers every track and the layout, independent of paths and t
   await assert.rejects(discHash(cue), /disc folder/);
 });
 
+// Synthetic ISO directory with padding before SYSTEM.CNF and a misleading
+// boot string outside the file. Keep raw and cooked fixtures independent of
+// any real disc or emulator.
+function bootImage(stride, header, index = 0, configBlock = 25) {
+  const bytes = Buffer.alloc((index + configBlock + 1) * stride);
+  function sector(n) {
+    const start = (n + index) * stride + header;
+    return bytes.subarray(start, start + 2048);
+  }
+  function record(dest, name, block, size, flags) {
+    dest[0] = (33 + name.length + 1) & ~1;
+    dest.writeUInt32LE(block, 2);
+    dest.writeUInt32LE(size, 10);
+    dest[25] = flags;
+    dest[32] = name.length;
+    dest.write(name, 33);
+  }
+  sector(3).write('BOOT = cdrom:\\SLUS_001.52;1\r\n');
+  const volume = sector(16);
+  volume.write('\x01CD001\x01');
+  volume.writeUInt32LE(configBlock + 1, 80);
+  volume.writeUInt16LE(2048, 128);
+  record(volume.subarray(156), '\0', 21, 4096, 2);
+  record(sector(21), '\0', 21, 4096, 2);
+  const entry = sector(22);
+  const config = 'BOOT = cdrom:\\SLUS_006.06;1\r\n';
+  record(entry, 'system.cnf;1', configBlock, config.length, 0);
+  sector(configBlock).write(config);
+  return { bytes, entry, volume };
+}
+
+test('ISO root lookup follows a late SYSTEM.CNF and ignores unrelated boot strings', async t => {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'scph-rot-iso-'));
+  t.after(() => fs.rm(folder, { recursive: true, force: true }));
+  const file = path.join(folder, 'disc.bin');
+  for (const [stride, header] of [[2352, 24], [2352, 16], [2048, 0], [2336, 8]]) {
+    const { bytes } = bootImage(stride, header, 0, 1100);
+    await fs.writeFile(file, bytes);
+    assert.equal(await readBootSerial(file), 'SLUS_006.06');
+  }
+});
+
+test('CUE boot lookup reads the data file from INDEX 01 and skips audio', async t => {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'scph-rot-cue-'));
+  t.after(() => fs.rm(folder, { recursive: true, force: true }));
+  const cue = path.join(folder, 'disc.cue');
+  const audio = 'FILE "audio.bin" BINARY\n TRACK 01 AUDIO\n INDEX 01 00:00:00\n';
+  await fs.writeFile(path.join(folder, 'audio.bin'), 'BOOT = cdrom:\\SLUS_001.52;1');
+  await fs.writeFile(cue, audio);
+  assert.equal(await readBootSerial(cue), '');
+  await fs.writeFile(path.join(folder, 'track.bin'), bootImage(2352, 24, 150).bytes);
+  await fs.writeFile(cue, audio + 'FILE "track.bin" BINARY\n TRACK 02 MODE2/2352\n INDEX 00 00:00:00\n INDEX 01 00:02:00');
+  assert.equal(await readBootSerial(cue), 'SLUS_006.06');
+});
+
+test('invalid ISO entries cannot select a profile from unrelated bytes', async t => {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'scph-rot-bad-iso-'));
+  t.after(() => fs.rm(folder, { recursive: true, force: true }));
+  const file = path.join(folder, 'disc.iso');
+  for (const corrupt of [
+    ({ entry }) => entry.write('X', 33),
+    ({ entry }) => { entry[0] = 1; },
+    ({ entry }) => entry.writeUInt32LE(4, 10),
+    ({ entry }) => entry.writeUInt32LE(0xffffffff, 2),
+    ({ volume }) => volume.writeUInt32LE(0xffffffff, 166),
+    image => { image.bytes = image.bytes.subarray(0, 25 * 2048); },
+  ]) {
+    const image = bootImage(2048, 0);
+    corrupt(image);
+    await fs.writeFile(file, image.bytes);
+    assert.equal(await readBootSerial(file), '');
+  }
+});
+
 test('bookmarks reject conflicting revisions, unrelated profile matches and empty paths', () => {
   const candidate = {iso:'game.iso',hash:'a'.repeat(64), serial:'SLUS_001.52'};
   const entry = {profileId:'tomb_raider_1', gameKey:'SLUS00152', discHash:candidate.hash};

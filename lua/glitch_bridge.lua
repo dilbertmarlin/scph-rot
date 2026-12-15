@@ -820,7 +820,7 @@ local function handleControlLine(line)
         end
     elseif cmd == 'MOD' then
         -- 0.1ms Active Signal Rack direct slider updates (no +/- clicking!)
-        local idS, strS, spdS = line:match('^MOD%s+(%d+)%s+([%-]?%d+)%s+([%-]?%d+)')
+        local idS, strS, spdS, spreadS = line:match('^MOD%s+(%d+)%s+([%-]?%d+)%s+([%-]?%d+)%s*(%d*)')
         local id = tonumber(idS)
         local strV = tonumber(strS)
         local spdV = tonumber(spdS)
@@ -830,6 +830,9 @@ local function handleControlLine(line)
             for _, list in ipairs(lists) do
                 for _, m in ipairs(list) do
                     if m.id == id then
+                        if m.kind == 'gpu' and tonumber(spreadS) then
+                            m.spread = clamp(tonumber(spreadS), 5, 100)
+                        end
                         if strV and strV >= 0 then
                             if m.kind == 'wave' then m.depth = clamp(math.floor(strV), 5, 100)
                             elseif m.kind == 'cable' then m.gain = clamp(math.floor(strV), 5, 100)
@@ -3510,7 +3513,7 @@ local function runCircuitRadarScan()
 end
 
 -- ---- LIVE TELEMETRY (SPU AUDIO ENVELOPE, DMA2 OT DISCOVERY, JOYPAD, MOTION) ----
-local function sampleCircuitTelemetry()
+local function sampleCircuitTelemetry(needGpu)
     local c = state.circuit
     local tel = c.telemetry
 
@@ -3521,7 +3524,7 @@ local function sampleCircuitTelemetry()
     end
 
     -- Arm HWEvents for SPU audio triggers & DMA2 OT discovery
-    local needHw = c.surface ~= nil or (#c.gpuBends > 0) or (#c.cables > 0) or isDoaGpuActive() or isGermsGpuActive() or (#tel.otHeads < 2 and state.frameCount < 180)
+    local needHw = needGpu or (#tel.otHeads < 2 and state.frameCount < 180)
     if needHw and not c.hwEventsArmed then
         pcall(function()
             PCSX.HWEvents.clear()
@@ -4188,7 +4191,7 @@ local function collectEffectiveGpuBends()
         table.insert(active, c.surface)
     end
     for _, b in ipairs(c.gpuBends) do
-        if b.enabled then
+        if b.enabled and not b.studioOnly then
             b.phase = (b.phase or 0) + (b.speed or 30) * 0.0045
             table.insert(active, b)
         end
@@ -4838,15 +4841,21 @@ local function tickSpuCircuitEngine()
 end
 
 function tickCircuitLab()
-    sampleCircuitTelemetry()
-    local sh = state.circuit.spuHook
+    local c = state.circuit
+    -- GT2 video modules share the rack but never trigger a native packet scan.
+    local needGpu = c.surface ~= nil or #c.cables > 0 or isDoaGpuActive() or isGermsGpuActive()
+    for _, b in ipairs(c.gpuBends) do
+        if not b.studioOnly then needGpu = true; break end
+    end
+    sampleCircuitTelemetry(needGpu)
+    local sh = c.spuHook
     if sh.pendingUninstall and sh.pendingUninstall > 0 then
         sh.pendingUninstall = sh.pendingUninstall - 1
         if sh.pendingUninstall == 0 and #state.circuit.spuBends == 0 then
             uninstallSpuMipsHook()
         end
     end
-    if state.circuit.surface or #state.circuit.gpuBends > 0 or #state.circuit.cables > 0 or isDoaGpuActive() or isGermsGpuActive() then
+    if needGpu then
         tickPatchbayAndVramFx()
         runGpuPipelinePass()
     end
@@ -4978,6 +4987,11 @@ PCSX.WebServer.Handlers['circuit_vram_boxes'] = wrapHandler(function(req)
 end)
 
 local GPU_FX_LABELS = {
+    gt2_fault = 'GT2: Asphalt Rift',
+    gt2_fold = 'GT2: Tunnel Vision',
+    gt2_slip = 'GT2: Slipstream',
+    gt2_mosh = 'GT2: Time Crash',
+    gt2_chrome = 'GT2: Liquid Chrome',
     tpage_hijack = 'GPU: TPage VRAM Hijack',
     clut_rot = 'GPU: CLUT Memory Rot',
     uv_barcode = 'GPU: UV Barcode Tear',
@@ -5018,6 +5032,7 @@ PCSX.WebServer.Handlers['circuit_gpu_add'] = wrapHandler(function(req)
         id = allocCircuitId(),
         kind = 'gpu',
         fx = fx,
+        studioOnly = fx:sub(1, 4) == 'gt2_',
         label = (p.label and p.label ~= '') and p.label or (GPU_FX_LABELS[fx] or ('GPU: ' .. fx)),
         enabled = true,
         strength = strength,

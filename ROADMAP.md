@@ -2,15 +2,17 @@
 
 Our next goal is to make it easier to research a PS1 game and contribute a working profile. See the [release notes](https://github.com/dilbertmarlin/scph-rot/releases) for what already ships.
 
+## Map Gran Turismo 2 textures
+
+We traced body and road textures in the Shelby replay on both discs. Try **Body Static** and **Zebra Road** on other cars and tracks. Record what changes after a camera cut or checkpoint reload. [GT2 Bank A and GT2 Bank B](docs/Game-profiles.md#gran-turismo-2) still need a reliable match to objects on screen.
+
 ## Test more disc editions
 
-Start with the [Tomb Raider and Dead or Alive editions that still need testing](docs/Game-profiles.md). In **Advanced → Laboratory → Research**, copy the notes for your disc. Try one effect in PCSX-Redux and repeat it after reloading a checkpoint. Record the scene, disc revision if known, what changed and whether **Reset to Clean** restored the scene.
+Try one of the [Tomb Raider and Dead or Alive editions that still need testing](docs/Game-profiles.md). In **Advanced → Laboratory → Research**, copy the notes for your disc. Record the scene, disc revision if known, the effect you tried and whether the result repeated after a reload.
 
-Use those reports to show which effects players have reproduced on each edition. A matching serial alone only tells us which profile the studio selects.
+## Contribute another game
 
-## Add a fourth game profile
-
-Pick one object in a repeatable scene. Can you change the grandstands in a racing game while leaving the car alone? [Investigate a game with an LLM](docs/Adding-a-game-with-an-LLM.md), check the effect after reloading, and document how to undo it.
+Pick one object in a repeatable scene. [Investigate a game with an LLM](docs/Adding-a-game-with-an-LLM.md), check the effect after reloading, and document how to undo it.
 
 Send working code in a [pull request](CONTRIBUTING.md). If you need a collaborator, [share a research report](https://github.com/dilbertmarlin/scph-rot/issues/new?template=game_profile.md) with your observations and the next test to try.
 
