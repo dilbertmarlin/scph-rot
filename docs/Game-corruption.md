@@ -35,7 +35,7 @@ A recognized game adds controls below the monitor and named memory targets. Othe
 | Tomb Raider · `SLUS_001.52` | Stand near a doorway. Raise **Cave Wall Melt** a little and toggle **Light Pulse**. Compare the walls with **Lara Body Warp** on the character. | **Reset TR1** |
 | Dead or Alive · `SLUS_006.06` | In a fight, raise **Fighter 1 Warp** while leaving **Fighter 2 Warp** at zero. Toggle **Arena Wave** to move the stage. | **Reset DOA** |
 | Germs · `SLPS_021.07` | On a street, try **TPage / VRAM Bleed** and **CLUT Palette Rot** separately. Change **Camera FOV** to stretch the view. | **Reset Germs** |
-| Gran Turismo 2 · `SCUS_944.55`, `SCUS_944.88` | Try [Asphalt Rift](Effects.md#gran-turismo-2) in a replay. Save a checkpoint before trying **Body Static** or **Zebra Road** in VRAM. | **Stop All** for studio effects. **Undo** right away or **Reset to Clean** for VRAM edits. |
+| Gran Turismo 2 · `SCUS_944.55`, `SCUS_944.88` | Save a checkpoint. In the Shelby replay on either disc, try **Instant Effects → PS1 geometry → Fault Line**. Compare the buckled road with **Studio video → Asphalt Rift**. [Explore all three groups](Effects.md#gran-turismo-2). | **Stop All** for geometry and video. For **VRAM**, use **Undo** immediately or **Reset to Clean**. |
 
 **Jump to another area.** With a matching disc running, **Save States → Chapter Warp → Warp Here** offers 16 Tomb Raider destinations and 12 Germs chapters. Save a named spot first. Loading a bookmark or jumping to another chapter updates the clean checkpoint. Use **Export Pack** and **Import Pack** to move bookmarks between installations that have the matching disc.
 

@@ -52,11 +52,31 @@ The presets depend on the disc. Try these after the level or fight has loaded.
 
 ### Gran Turismo 2
 
-On either disc, let the title screen run until a replay starts. Watch **PS1 Screen** in the studio and choose **Advanced → Studio → Effects → Instant Effects**. Turn **Stack** off to compare presets one at a time.
+On either North American disc, wait at the title screen for the Shelby GT350 ’66 replay. Choose **Save Checkpoint** and open **Advanced → Studio → Effects → Instant Effects**. The three buttons here select **PS1 geometry** (the default), **Studio video** or **VRAM**.
 
-**Expect intense motion and rapid color changes.** Start with **Asphalt Rift** on its own. Press **K** for **Stop All** if the picture gets overwhelming. **Reset to Clean** also takes you back to your checkpoint.
+**Expect intense motion and rapid color changes.** Start with **Stack** off and try one preset at a time. Press **K** for **Stop All** or **R** for **Reset to Clean** to reload the checkpoint.
 
-![The nine GT2 preset cards use an illustrated race to preview the effects. The final two cards are marked VRAM.](screenshots/gt2-presets.png)
+**PS1 geometry** changes the models and replay camera in emulated RAM. Watch the result in both PCSX-Redux and the studio.
+
+![Illustrated comparison of the clean view, stretching bodywork, enlarged wheels, buckled road, leaning scenery, two camera views and Total Wreck.](screenshots/gt2-geometry.png)
+
+| Preset | What to watch |
+| --- | --- |
+| Accordion Body | The body stretches and contracts independently of the wheels. |
+| Wheel Bloom | Wheels swell beyond the wheel arches. |
+| Fault Line | The road and barriers buckle together. |
+| Skyline Melt | Repeated objects along the track lean sideways. |
+| Crane Drop | The replay camera rises above the cars. Trees or other scenery can block the view after a cut. |
+| Fisheye | The camera zooms in and out by changing the game’s 3D projection. |
+| Total Wreck | The first four effects run together for the most intense geometry changes. |
+
+For a chaotic mix, start **Total Wreck**, turn on **Stack**, then choose **Studio video → Overdrive**. In **Circuit Lab → Active Signal Rack**, adjust **Strength** and **Speed** for each layer. If the road hides the cars, turn down **Fault Line** or bypass it.
+
+Use **Undo** for the last edit or **Stop All** to restore the geometry. Checkpoints and bookmarks save the original geometry while the effects keep running. If anything remains distorted, choose **Reset to Clean**. The two camera controls need a supported 320 × 240 replay shot. [See what we tested](Game-profiles.md#gran-turismo-2).
+
+**Studio video** processes the 15-bit picture and HUD sent to the studio and recorder. The separate PCSX-Redux window and game memory stay unchanged. Watch **PS1 Screen** and raise **Coverage from bottom** in the rack to extend an effect higher up the picture.
+
+![Illustrations of seven Studio video presets followed by Body Static and Zebra Road, the two VRAM edits.](screenshots/gt2-presets.png)
 
 | Preset | What to watch |
 | --- | --- |
@@ -68,13 +88,9 @@ On either disc, let the title screen run until a replay starts. Watch **PS1 Scre
 | Overdrive | Asphalt Rift, Slipstream and Liquid Chrome leave glowing trails along the torn road. |
 | Pileup | Tunnel Vision, Time Crash and Slipstream spin earlier moments into a tunnel of color. |
 
-These seven presets process the studio's live 15-bit picture, including the HUD. Studio recordings capture the result. The separate PCSX-Redux window, game physics, RAM and VRAM stay unchanged. In **Circuit Lab → Active Signal Rack**, raise **Coverage from bottom** to extend an effect higher up the picture. At 100% it covers the whole frame.
+**VRAM** writes directly to the game’s textures once, outside the rack. In a 320 × 240 race or replay in 15-bit color, choose **Stop All**, then **Save Checkpoint**. Select **VRAM** and try **Body Static** on the green Shelby or **Zebra Road** on the track. Use **Undo** immediately after a write or **Reset to Clean** to reload the checkpoint. **Stop All** clears the undo history and leaves texture edits in place.
 
-**Change textures in the game.** For a 320 × 240 race or replay in 15-bit color, choose **Stop All**, then **Save Checkpoint**. Look for the two presets marked **VRAM**. Try **Body Static** on the green Shelby or **Zebra Road** on the track. See [which textures changed in our replay](Game-profiles.md#gran-turismo-2).
-
-Each VRAM preset writes once to the game's video memory and stays out of the rack. Use **Undo** immediately after the edit or **Reset to Clean** to reload the saved checkpoint. **Stop All** clears the undo history and leaves VRAM edits in place.
-
-**Try all four together.** During the Shelby replay, save a clean checkpoint and turn on **Stack**. Click **Body Static**, **Zebra Road**, **Overdrive** and **Pileup** in that order. Watch the striped track break into neon shards that spin and trail behind the car. Open **Circuit Lab → Active Signal Rack** to adjust the six live layers individually. Choose **Reset to Clean** to remove the layers and restore both textures.
+**Combine geometry and video.** From a clean checkpoint, enable **Stack**. Choose **PS1 geometry → Total Wreck**, then **Studio video → Overdrive**. Compare the buckling road in PCSX-Redux with the neon trails in the studio. Bypass individual layers to see what each contributes.
 
 ### 3D Test Scene
 

@@ -19,6 +19,8 @@ Node.js Host Server (server.js)
 
 See [Updating and backups](Updating-and-backups.md) for saved data. Run `npm test` for the automated suite. For an isolated UI session without a BIOS or disc, run `node test-support/demo.js 17333`, open [the demo](http://127.0.0.1:17333) and press **Enter** in the terminal when finished. The demo simulates the emulator bridge with a synthetic video feed. The [illustrated walkthrough](Walkthrough.md) shows gameplay in PCSX-Redux.
 
+For the GT2 profile, run `node test-support/demo.js 17333 SCUS_944.55` to inspect the controls on a synthetic feed. If you have LuaJIT, run `luajit test-support/gt2-geometry.lua` from the project root to test deformation, recovery and stale data handling on synthetic PS1 memory. Use a real replay to check the visible result.
+
 ## Rebuilding the Windows launcher
 
 Use Windows x64 with .NET Framework 4.8 and run `pwsh -File scripts/build-desktop.ps1`. Rebuild `SCPH-ROT.exe` when changing `scripts/Desktop.cs` or its icon. The launcher verifies its pinned downloads before use. Check the upstream builds and update the SHA-256 values together when changing those URLs.
@@ -38,8 +40,8 @@ Both PS1 executables are included. To rebuild them, place **PSn00bSDK 0.24 (win3
 | `analyze.js` | Memory analysis worker, custom targets and VRAM edits |
 | `studio-store.js` | Scene and timeline libraries |
 | `profiles.js` | Disc serials, research status, memory targets and presets for each game |
-| `public/gt2-signal.js` | Gran Turismo 2 effects on the 15-bit picture sent to the studio and recorder |
-| `lua/glitch_bridge.lua` | 60 FPS PCSX-Redux Lua engine (GPU OT hooks, RAM/VRAM/SPU bending, 3D engines, undo/rewind) |
+| `public/gt2-signal.js` | Gran Turismo 2 **Studio video** effects on the 15-bit picture sent to the studio and recorder |
+| `lua/glitch_bridge.lua` | PCSX-Redux Lua engine, including GPU hooks, memory and audio effects, GT2 geometry and replay camera controls, undo and rewind |
 | `public/` | Studio, Performance, Laboratory, automation and capture UI plus the replay worker |
 | `homebrew/` | Native PS1 programs for the cabin (`src/main.c`) and Video Synth (`src/synth.c`), shared GPU setup, build script and prebuilt executables |
 | `SCPH-ROT.exe`, `scripts/Desktop.cs`, `scripts/desktop-host.js` | Windows launcher, private Node.js runtime setup and studio shutdown |
@@ -50,6 +52,8 @@ Both PS1 executables are included. To rebuild them, place **PSn00bSDK 0.24 (win3
 | `scripts/setup-emulator.ps1` | Fetches the latest official PCSX-Redux Win64 build into `emulator/` |
 | `scripts/Picker.cs` | Native Win32 folder & BIOS file picker source |
 | `docs/` and `scripts/build-guide.ps1` | Illustrated guide sources and the builder for the offline manual and GitHub Wiki |
+
+For GT2 model and track formats, see Submaniac’s [Gran Turismo 2 – In-depth file info](https://nenkai.github.io/gt-modding-hub/ps1/gt2/documents/Gran_Turismo_2_files_full_documentation.pdf#page=16) (PDF, pp. 15–17 and 23–28). Check how the game loads each structure in PCSX-Redux before using it as a target. See [our replay observations](Game-profiles.md#gran-turismo-2).
 
 ## Documentation changes
 

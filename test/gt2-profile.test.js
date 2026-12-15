@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { PROFILES, resolveProfile, profileResearch, buildDynamicVramTargets } = require('../profiles');
-const { effects, pageAvailable, textureWord } = require('../public/gt2-signal');
-const { normalizeRack, createRackController } = require('../rack');
+const { create, effects, nativeEffects, pageAvailable, textureWord } = require('../public/gt2-signal');
+const { validateGpuEffect, normalizeRack, createRackController } = require('../rack');
 
 test('GT2 recognizes both North American research discs', () => {
   for (const discSerial of ['SCUS_944.55', 'SCUS_944.88']) {
@@ -38,16 +38,19 @@ test('GT2 keeps live GPU regions alongside two independent manual inspection ban
   assert.equal(buildDynamicVramTargets(PROFILES.gt2, null).find(t => t.id === 'gt2_bank_a').rect.x, 512);
 });
 
-test('GT2 presets use registered studio layers and round-trip through the rack in order', () => {
-  const lua = fs.readFileSync(path.join(__dirname, '..', 'lua', 'glitch_bridge.lua'), 'utf8');
+test('GT2 native geometry leads the profile and all presets round-trip through the rack in order', () => {
+  assert.deepEqual(nativeEffects, ['gt2_car', 'gt2_wheels', 'gt2_road', 'gt2_scenery', 'gt2_camera', 'gt2_lens']);
+  const first = PROFILES.gt2.presets.slice(0, 7);
+  assert.deepEqual(first.map(p => p.id), [...nativeEffects, 'gt2_quake']);
+  assert.deepEqual(first.map(p => p.name), [
+    'Accordion Body', 'Wheel Bloom', 'Fault Line', 'Skyline Melt', 'Crane Drop', 'Fisheye', 'Total Wreck',
+  ]);
   const singles = PROFILES.gt2.presets.filter(p => p.action.type === 'circuit_gpu');
-  assert.deepEqual(singles.map(p => p.id).sort(), [...effects].sort());
-  for (const { id, action } of singles) {
-    assert.equal(action.fx, id);
-    assert.match(lua, new RegExp('\\b' + id + " = 'GT2: "));
-  }
+  assert.deepEqual(singles.map(p => p.id), [...nativeEffects, ...effects]);
+  for (const { id, action } of singles) assert.equal(action.fx, id);
   const combos = PROFILES.gt2.presets.filter(p => p.action.type === 'circuit_gpu_combo');
   assert.deepEqual(combos.map(p => p.action.bends.map(b => b.fx)), [
+    ['gt2_car', 'gt2_wheels', 'gt2_road', 'gt2_scenery'],
     ['gt2_fault', 'gt2_slip', 'gt2_chrome'],
     ['gt2_fold', 'gt2_mosh', 'gt2_slip'],
   ]);
@@ -58,16 +61,45 @@ test('GT2 presets use registered studio layers and round-trip through the rack i
   }
 });
 
-test('non-GT2 sessions reject GT2 recipes and automation before contacting the bridge', async () => {
+test('GT2 native and studio layers have matching Lua registrations', () => {
+  const lua = fs.readFileSync(path.join(__dirname, '..', 'lua', 'glitch_bridge.lua'), 'utf8');
+  for (const { id, name, action } of PROFILES.gt2.presets) {
+    if (action.type === 'circuit_gpu') assert.ok(lua.includes(`${id} = 'GT2: ${name}'`), id);
+  }
+});
+
+test('GT2 native geometry never runs on the host video copy, even in a mixed rack', () => {
+  const native = nativeEffects.map(fx => ({ kind: 'gpu', fx }));
+  const studio = { kind: 'gpu', fx: 'gt2_chrome' };
+  const pixels = Buffer.from(Array.from({length: 32 * 24 * 2}, (_, i) => (i * 23) & 255));
+  function render(modules) {
+    const signal = create();
+    signal.sync(normalizeRack({ modules }, 'gt2').modules);
+    const frame = { width: 32, height: 24, bpp: 0, pixels: Buffer.from(pixels), frameNum: 1 };
+    signal.process(frame);
+    return frame.pixels;
+  }
+  assert.deepEqual(render(native), pixels);
+  const expected = render([studio]);
+  assert.notDeepEqual(expected, pixels);
+  assert.deepEqual(render([native[0], studio, ...native.slice(1)]), expected);
+});
+
+test('non-GT2 sessions reject GT2 direct edits, recipes and automation before contacting the bridge', async () => {
   const studio = createRackController({ engine: { activeProfile: PROFILES.generic },
     pcsxLua() { assert.fail('A mismatched rack reached the bridge'); } });
   const ordinary = { kind: 'gpu', fx: 'vortex' };
-  for (const fx of effects) {
+  for (const fx of [...nativeEffects, ...effects]) {
+    assert.equal(validateGpuEffect(fx, 'gt2'), fx);
+    assert.throws(() => validateGpuEffect(fx, 'generic'), { status: 409 });
     const rack = { modules: [ordinary, { kind: 'gpu', fx, enabled: false }] };
     assert.throws(() => normalizeRack(rack, 'tomb_raider_1'), { status: 409 });
     await assert.rejects(studio.apply({ rack }), { status: 409 });
     await assert.rejects(studio.controls(rack), { status: 409 });
   }
+  assert.throws(() => validateGpuEffect(['gt2_car'], 'generic'), { status: 400 });
+  assert.throws(() => validateGpuEffect('gt2_quake', 'gt2'), { status: 400 });
+  assert.equal(validateGpuEffect('vortex', 'generic'), 'vortex');
   assert.throws(() => normalizeRack({ modules: [{ kind: 'gpu', fx: 'gt2_unknown' }] }, 'gt2'), { status: 400 });
   assert.equal(normalizeRack({ modules: [ordinary] }, 'gt2').modules[0].fx, 'vortex');
 });

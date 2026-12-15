@@ -130,7 +130,7 @@ function lua(name, p) {
   if (name === 'circuit_clear') rack = fresh();
   const add = name.match(/^circuit_(gpu|spu|wave|cable|vram)_add$/);
   if (add) {
-    const m = { ...p, id: ++id, kind: add[1], label: p.label || p.fx || p.dest || p.zone, enabled: true,
+    const m = { ...p, id: ++id, kind: add[1], label: p.label || p.fx || p.dest || p.zone, enabled: p.enabled !== '0',
       strength: +(p.strength ?? p.gain ?? p.depth), skipHud: p.skipHud === '1', skipLowTx: p.skipLowTx === '1' };
     for (const k of ['speed', 'spread', 'start', 'end']) if (p[k] != null) m[k] = +p[k];
     rack.modules.push(m);

@@ -1,6 +1,6 @@
 # Game profiles and research
 
-Each game profile adds presets and named targets for a particular disc. You can bend a room in **Tomb Raider**, change one fighter in **Dead or Alive**, stretch the view in **Germs: Nerawareta Machi** or turn a **Gran Turismo 2** replay into a kaleidoscope.
+Each game profile adds presets and named targets for a particular disc. You can bend a room in **Tomb Raider**, change one fighter in **Dead or Alive**, stretch the view in **Germs: Nerawareta Machi** or buckle the track in **Gran Turismo 2**.
 
 **Want to add your favorite PS1 game?** [Build a game profile with an LLM](Adding-a-game-with-an-LLM.md). Start with one effect you can reproduce, test it in PCSX-Redux and have your assistant draft the pull request description.
 
@@ -47,9 +47,13 @@ The studio scans for loaded PlayStation 3D models (TMDs) and groups them into to
 
 ### Gran Turismo 2
 
-We tested both discs in PCSX-Redux during the automatic Shelby GT350 ’66 replay from the title screen. All [seven studio presets](Effects.md#gran-turismo-2) worked on each disc, and **Stop All** cleared them.
+Let the title screen start the Shelby GT350 ’66 replay in PCSX-Redux. Save a checkpoint, then open [Advanced → Studio → Effects → Instant Effects](Effects.md#gran-turismo-2).
 
-**Which textures changed?** We applied temporary stripes to two regions of PS1 video memory on each disc. Each region spans 64 VRAM words by 224 rows. We repeated the test at different camera angles and verified that the original bytes were restored.
+**PS1 geometry.** On both North American discs, we stretched the bodywork and enlarged the wheels independently. We also buckled the road and barriers and made repeated scenery lean. On supported 320 × 240 replay shots, **Crane Drop** raised the camera above the cars and **Fisheye** changed the projected zoom. A tree blocked the raised camera after one cut. Other cars, tracks, disc revisions and replay shots still need testing.
+
+**Studio video.** All seven video presets worked on both discs in the Shelby replay, and **Stop All** cleared them.
+
+**VRAM.** We applied temporary stripes to two regions of PS1 video memory on each disc. Each region spans 64 VRAM words by 224 rows. We repeated the test at different camera angles and verified that the original bytes were restored.
 
 | VRAM preset | Start (X, Y) | What we saw in the Shelby replay |
 | --- | --- | --- |
@@ -58,7 +62,7 @@ We tested both discs in PCSX-Redux during the automatic Shelby GT350 ’66 repla
 
 Other races, cars, tracks and camera views may use these regions differently. Save a checkpoint before either VRAM preset. Choose **Undo** right away or **Reset to Clean** to reload the checkpoint. **Stop All** leaves texture edits in place.
 
-**Two more banks to investigate.** The 3D overlay code on both discs uploads two other 64 × 224 regions. **GT2 Bank A** starts at (512, 256) and **GT2 Bank B** at (576, 256). Both contained data during the replay. We couldn't reliably match either bank to an object on screen.
+**Two more cars to try.** Around four seconds into the Shelby replay, the **GT2 Bank A** texture at (512, 256) put stripes on the silver car passing on the left. **GT2 Bank B** at (576, 256) striped the orange car approaching the camera just afterward. Each region spans 64 VRAM words by 224 rows. These are manual targets. Check which cars use them in your race.
 
 1. Choose **Stop All**, then **Save Checkpoint** during a replay. Under **Apply to**, select **GT2 Bank A**. Choose **Laboratory → VRAM → Read selection** to inspect the contents.
 2. For a small test, pause the game, paint a short mark in the preview and choose **Write changes**. This edits emulator video memory. Resume briefly and note what changes.

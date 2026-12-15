@@ -73,6 +73,7 @@ window.Previews = (() => {
   // from each effect's history so feedback can never leak between the pads.
   function twilightRun(t, pattern) {
     const words = new Uint16Array(128 * 80);
+    const wreck = pattern === 'gt2_quake';
     function rect(x,y,w,h,color) {
       const rgb = (color >> 19 & 31) | (color >> 6 & 992) | (color << 7 & 31744);
       const left = Math.max(0, x), right = Math.min(128, x+w);
@@ -104,6 +105,49 @@ window.Previews = (() => {
       rect(x,front,1,38-front,0x24204d);
       if (x%4===0) rect(x,35+(x%3),2,1,0xffaa55);
     }
+    if (pattern === 'gt2_camera') {
+      // High replay angle. Move the horizon up and show the roof on a bend.
+      words.copyWithin(0,23*128,38*128);
+      const bend = d => 65+Math.round(16*Math.cos(d*.069));
+      for (let d=0;d<66;d++) {
+        const y = d+14, x = bend(d), half = 9+Math.floor(d*.74);
+        rect(0,y,128,1,d%14<7 ? 0x30204e : 0x291944);
+        rect(x-half,y,2*half,1,0x525496-d*0x010101);
+        for (const side of [-1,1]) {
+          rect(x+side*half-2,y,5,1,d%10<5 ? 0xff407b : 0xffdc9e);
+          rect(x+side*(half+6),y,2,1,0x61fcff);
+          if (d%12<7) rect(x+side*(half>>1),y,2,1,0xaefaff);
+        }
+      }
+      for (let i=0;i<35;i++) {
+        const y = 36+i, x = bend(39)+Math.round((i-17)*.46);
+        const w = i<3 ? 6+i : i>31 ? 41-i : 9;
+        rect(x-w+2,y+3,w*2,1,0x130d29);
+        rect(x-w,y,w*2,1,0xff9628);
+        if (i<9 || (i>=15 && i<22)) rect(x-2,y,4,1,0xffedba);
+        if (i===2) for (const side of [-1,1]) rect(x+side*5-2,y,4,2,0xfff7d0);
+        if (i===10 || i===11) rect(x-11,y,22,1,0xff6535);
+        if ((i>=9 && i<15) || (i>=22 && i<28)) rect(x-7,y,14,1,i<11 ? 0x5bf7ff : 0x23163b);
+        if (i===29 || i===30) rect(x-12,y,24,1,0x100f23);
+        if (i>31) for (const side of [-1,1]) rect(x+side*6-2,y,4,1,0xff1651);
+      }
+      return new Uint8Array(words.buffer);
+    }
+    if (pattern === 'gt2_scenery' || wreck) {
+      // Draw long pointed facets and pull the lit windows up with them.
+      for (const [base,tip,lean] of [[3,17,11],[14,3,7],[25,14,10],[36,6,13],[47,24,8],
+          [82,20,-7],[93,2,-12],[104,14,-9],[115,8,5],[126,18,-8]]) {
+        for (let y=tip;y<37;y++) {
+          const f = (y-tip)/(37-tip);
+          const x = base+Math.round(lean*(1-f)), w = Math.round(6*f);
+          rect(x-w,y,w+1,1,0x155b93);
+          rect(x+1,y,w,1,0x211434);
+          rect(x-w,y,1,1,0x58faff);
+          rect(x+w,y,1,1,0xff60ac);
+          if (w>=3 && y%5<2) rect(x,y,w-1,1,0xffce7e);
+        }
+      }
+    }
     for (let d=0;d<43;d++) {
       const y = 37+d, half = 4+2*d, dash = 58/(d+4) + t*.08;
       rect(0,y,128,1,0x471757);
@@ -130,7 +174,21 @@ window.Previews = (() => {
       }
     }
 
+    if (pattern === 'gt2_road' || wreck) {
+      // Bend the pavement and barriers before drawing the untouched car.
+      const road = words.slice();
+      for (let x=0;x<128;x++) {
+        const lift = Math.round(12+12*Math.cos((x-17)*.116));
+        for (let y=36-lift;y<80;y++) {
+          const depth = (y-36+lift)/(44+lift);
+          const bend = Math.round(17*Math.sin(depth*11)*(1-Math.abs(x-64)/64));
+          words[y*128+x] = road[(36+Math.floor(depth*44))*128+x+bend];
+        }
+      }
+    }
+
     // Low coupe, stepped rear glass, wing, twin lamps and reflected light.
+    const background = (pattern === 'gt2_car' || wreck) && words.slice();
     const car = 60 + Math.floor(t*.8);
     rect(car-25,69,50,4,0x0b0a26);
     rect(car-15,72,30,2,0x454bba);
@@ -162,25 +220,69 @@ window.Previews = (() => {
     }
     rect(car-24,51,48,3,0x120d24);
     rect(car-24,51,48,1,0xffef95);
+    if (background) {
+      // Stretch only the chassis. Keep the road visible through the folds.
+      const body = words.slice();
+      words.set(background);
+      for (let y=30;y<74;y++) {
+        const row = 45+Math.floor((y-30)*29/44);
+        const scale = 1.46+.72*Math.cos((y-30)*.44), sway = Math.round(10*Math.sin(y*.25));
+        for (let x=0;x<128;x++) {
+          const dx = Math.round((x-car-sway)/scale);
+          if (Math.abs(dx)>25) continue;
+          const source = row*128 + car + dx;
+          if (body[source] !== background[source]) words[y*128+x] = body[source];
+        }
+      }
+    }
+    if (pattern === 'gt2_wheels' || wreck) {
+      for (const side of [-1,1]) {
+        const hub = car+side*34;
+        for (let y=-18;y<=18;y+=2) for (let x=-18;x<=18;x+=2) {
+          const r = Math.hypot(x,y);
+          if (r>18) continue;
+          const spoke = Math.abs(x*y)<7 || Math.abs(Math.abs(x)-Math.abs(y))<2;
+          const color = r>16 ? 0x0b0a25 : r>14 ? 0xfb4593 : r>11 ? 0x201332 :
+            r>9 ? 0x77faff : r<4 ? 0xffcc5e : spoke ? 0x557ed8 : 0x160f36;
+          rect(hub+x,58+y,2,2,color);
+        }
+      }
+    }
+    if (pattern === 'gt2_lens') {
+      const view = words.slice();
+      for (let y=0;y<80;y++) for (let x=0;x<128;x++) {
+        const dx = x-64, dy = y-48;
+        const zoom = .45+.6*((dx/64)**2+(dy/44)**2);
+        const u = 64+Math.round(dx*zoom), v = 48+Math.round(dy*zoom);
+        words[y*128+x] = u>=0 && u<128 && v>=0 && v<80 ? view[v*128+u] : 0x1002;
+      }
+    }
     return new Uint8Array(words.buffer);
   }
 
   let roadFrames;
   const roadPreviews = new Map();
+  // Native mesh and camera presets run in the emulator. Illustrate them
+  // separately from the studio layers that process the live video signal.
+  const nativePreviews = new Set(['gt2_car','gt2_wheels','gt2_road','gt2_scenery','gt2_camera','gt2_lens','gt2_quake']);
   function racingPreset(p) {
     const canvas = make(128,80), ctx = canvas.getContext('2d');
     let image = roadPreviews.get(p.id);
     if (!image) {
-      roadFrames ??= Array.from({length:8}, (_,i) => twilightRun(i));
-      const bends = p.action.type === 'circuit_gpu_combo' ? p.action.bends : [p.action];
-      const signal = GT2Signal.create();
-      signal.sync(bends.map((bend,i) => ({ ...bend, id:i+1, kind:'gpu', enabled:true })));
-      const pixels = new Uint8Array(128*80*2);
-      const frames = p.action.type === 'gt2_texture' ? [twilightRun(5,p.id)] : roadFrames;
-      frames.forEach((frame,i) => {
-        pixels.set(frame);
-        signal.process({width:128, height:80, bpp:0, frameNum:i+1, pixels});
-      });
+      let pixels;
+      if (p.action.type === 'gt2_texture' || nativePreviews.has(p.id)) {
+        pixels = twilightRun(5, p.id);
+      } else {
+        roadFrames ??= Array.from({length:8}, (_,i) => twilightRun(i));
+        const bends = p.action.type === 'circuit_gpu_combo' ? p.action.bends : [p.action];
+        const signal = GT2Signal.create();
+        signal.sync(bends.map((bend,i) => ({ ...bend, id:i+1, kind:'gpu', enabled:true })));
+        pixels = new Uint8Array(128*80*2);
+        roadFrames.forEach((frame,i) => {
+          pixels.set(frame);
+          signal.process({width:128, height:80, bpp:0, frameNum:i+1, pixels});
+        });
+      }
       image = ctx.createImageData(128,80);
       VramMap.unpack15(new Uint16Array(pixels.buffer), image.data);
       roadPreviews.set(p.id,image);

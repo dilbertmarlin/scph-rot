@@ -845,6 +845,13 @@ body[data-workspace=lab] .studio { --dock-min: 440px; }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.gt2-views {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 2px;
+  padding-bottom: 3px;
+}
+.gt2-views button { flex: 1 1 auto; }
 .preset-tile {
   position: relative;
   border-bottom: 1px solid #2b3a55;

@@ -37,7 +37,7 @@ function fakeStudio(profile = 'generic') {
     }
     if (name.endsWith('_add')) {
       data.id = ++id;
-      live.modules.push({ kind: name.split('_')[1], id, enabled: true, ...p, strength: p.strength ?? p.gain ?? p.depth });
+      live.modules.push({ kind: name.split('_')[1], id, ...p, enabled: p.enabled !== 0, strength: p.strength ?? p.gain ?? p.depth });
     }
     if (name.endsWith('_loop')) {
       const key = name.split('_')[0] + 'Modes';
@@ -181,6 +181,20 @@ test('A rejected Lua result rolls back partially installed modules without addin
   await assert.rejects(controller.apply({ rack: { modules: [gpu('wireframe'), { kind: 'spu', fx: 'fm_synth' }] } }), /Radar target/);
   assert.equal(controller.depth, 1);
   assert.deepEqual((await controller.capture()).rack.modules.map(m => m.fx), ['clut_rot']);
+});
+
+test('GT2 recall and rollback install bypassed geometry without activating it on the title screen', async () => {
+  const { controller, calls, rejectOnce } = fakeStudio('gt2');
+  const modules = [{ ...gpu('gt2_car'), enabled: false }, gpu('gt2_chrome')];
+  await controller.apply({ rack: { modules } });
+  rejectOnce('circuit_gpu_add');
+  await assert.rejects(controller.apply({ rack: { modules: [gpu('gt2_wheels')] } }), /Radar target/);
+  const cars = calls.filter(c => c.name === 'circuit_gpu_add' && c.params.fx === 'gt2_car');
+  assert.deepEqual(cars.map(c => c.params.enabled), [0, 0]);
+  assert.ok(!calls.some(c => c.name === 'circuit_mod_update' && c.params.action === 'toggle'));
+  assert.deepEqual((await controller.capture()).rack.modules.map(m => [m.fx, m.enabled]),
+    [['gt2_car', false], ['gt2_chrome', true]]);
+  assert.equal(controller.depth, 1);
 });
 
 test('Fast controls use one bridge request with stable identities, not transient IDs', async () => {
