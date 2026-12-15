@@ -7,6 +7,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const {controls, vary, morph, diff, applyDelta, topology, liveIds} = require('../public/studio-core');
 const {handle, validate} = require('../studio-store');
+const {nativeEffects, effects} = require('../public/gt2-signal');
 
 function setup() {
   return {values:{amount:70,angle:-35},rack:{
@@ -14,6 +15,21 @@ function setup() {
     germsModes:[{mode:'sky_wave',strength:60,speed:1.25}]
   },bands:{bass:{freq:40,thresh:0.25}},seed:42};
 }
+
+test('mixed racks keep video and ordinary GPU spread while preserving native spread data',()=>{
+  const modules = [...nativeEffects, ...effects, 'clut_rot'].map(fx =>
+    ({kind:'gpu', fx, strength:70, speed:40, spread:85}));
+  const scene = {rack:{modules}, values:{}};
+  const params = controls(scene,{});
+  for (const [i, layer] of modules.entries()) {
+    const fields = params.filter(p => p.path[2] === i).map(p => p.path[3]);
+    assert.deepEqual(fields, nativeEffects.includes(layer.fx)
+      ? ['strength','speed'] : ['strength','speed','spread'], layer.fx);
+  }
+  for (const child of vary(scene,params,42,50)) {
+    for (const layer of child.rack.modules.slice(0,nativeEffects.length)) assert.equal(layer.spread,85);
+  }
+});
 
 test('nine variations repeat from the same seed, honor locks and stay in range',()=>{
   const parent=setup();

@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const StudioCore = require('../public/studio-core');
+const { PROFILES } = require('../profiles');
 
 // Small event-driven stand-ins for the browser controls. No MIDI permission
 // or physical device is needed to exercise the production event handlers.
@@ -28,8 +29,9 @@ class Control extends EventTarget {
   fire(type, details) { this.dispatchEvent(Object.assign(new Event(type), details)); }
 }
 
-function setup() {
+function setup(profileId = 'scene3d', assignments) {
   const window = {}, fields = new Map(), frames = new Map(), calls = [], storage = new Map();
+  if (assignments) storage.set('scph-rot.performance.v1.' + profileId, JSON.stringify({ assignments }));
   const make = () => new Control();
   const $ = id => fields.get(id);
   const device = Object.assign(make(), { state: 'connected', id: '1', name: 'Controller' });
@@ -44,7 +46,7 @@ function setup() {
     for (const [, deckPage] of html.matchAll(/data-deck-page="(\w+)"/g)) pages.push({ dataset: { deckPage } });
   } });
   panel.querySelectorAll = selector => selector === '[data-deck]' ? buttons : pages;
-  const app = { connected: true, profileId: 'scene3d' };
+  const app = { connected: true, profileId };
   const state = { rack: { modules: [] }, values: { s3dTint: 4, vsWarp: 31 }, synthMode: 0 };
   const pad = { id: 'tint', name: 'Tint' };
   const Studio = {
@@ -70,6 +72,45 @@ function setup() {
   return { deck, $, state, pages, calls, storage, midi, device,
     async tick() { for (const [id, fn] of frames) { frames.delete(id); await fn(); } } };
 }
+
+test('Total Wreck fills Live and Evolution with the same eight geometry controls', () => {
+  const { deck, $, state } = setup('gt2');
+  const { presets } = PROFILES.gt2;
+  const combo = presets.find(p => p.id === 'gt2_quake');
+  state.rack.modules = combo.action.bends.map(b => ({
+    kind: 'gpu', ...b, label: combo.name + ' · ' + presets.find(p => p.id === b.fx).name,
+  }));
+  deck.sync();
+  const fields = ['strength', 'speed'];
+  assert.deepEqual(StudioCore.controls(state, {}).map(c => c.path),
+    state.rack.modules.flatMap((_, i) => fields.map(field => ['rack', 'modules', i, field])));
+  const rows = $('deckMacros').children;
+  assert.equal(rows.length, 8);
+  rows.forEach((row, i) => {
+    const layer = state.rack.modules[Math.floor(i / 2)];
+    const field = fields[i % 2];
+    assert.equal(row.querySelector('input').value, layer[field]);
+    const label = row.querySelector('select').selectedOptions[0].text;
+    const effect = presets.find(p => p.id === layer.fx);
+    assert.ok(label.toLowerCase().startsWith('↻ ' + field + ' · ' + effect.name.toLowerCase()), label);
+  });
+});
+
+test('saved native spread stays offline while duplicate speed assignments keep their identity', () => {
+  const key = field => JSON.stringify(['modules', 'gpu', 'gt2_car', null, null, null, null, null, null, field]);
+  const assignments = [
+    { key: key('spread') + '#1', label: 'Body · spread' },
+    { key: key('speed') + '#2', label: 'Body · speed (2)' },
+  ];
+  const { deck, $, state } = setup('gt2', assignments);
+  state.rack.modules = [42, 63].map(speed => ({ kind: 'gpu', fx: 'gt2_car', strength: 70, speed, spread: 100 }));
+  deck.sync();
+  const [offline, active] = $('deckMacros').children;
+  assert.equal(offline.querySelector('input').disabled, true);
+  assert.equal(offline.querySelector('select').selectedOptions[0].text, 'Offline · Body · spread');
+  assert.equal(active.querySelector('input').value, 63);
+  assert.equal(active.querySelector('select').value, assignments[1].key);
+});
 
 test('Performance remembers its own page and lets one scene play before the second is captured', async () => {
   const { deck, $, pages, state, calls, tick } = setup();

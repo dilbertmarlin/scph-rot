@@ -1,6 +1,7 @@
 // Pure, deterministic functions shared with the Node tests.
 (function(root) {
   'use strict';
+  const { nativeEffects } = typeof module !== 'undefined' ? require('./gt2-signal') : GT2Signal;
   const copy = x => structuredClone(x);
   const groups = ['modules','tr1Modes','doaModes','germsModes'];
   const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
@@ -40,7 +41,8 @@
       for (const [i,m] of (s.rack[k] || []).entries()) {
         if (m.enabled === false) continue;
         for (const field of ['strength','speed','spread']) {
-          if (!Number.isFinite(m[field]) || (field==='spread' && m.kind!=='gpu')) continue;
+          if (!Number.isFinite(m[field])) continue;
+          if (field==='spread' && (m.kind!=='gpu' || nativeEffects.includes(m.fx))) continue;
           const label = m.label || m.fx || m.mode || m.kind;
           const bounds = field === 'speed' ? (k === 'modules' ? [m.kind === 'wave' ? 1 : 0,100] : [0.2,5]) : [5,100];
           list.push({path:['rack',k,i,field],label:label+' · '+field,bounds});
