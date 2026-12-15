@@ -1,4 +1,4 @@
-# SCPH-ROT 3.2.0
+# SCPH-ROT 3.3.0
 
 Bend a PlayStation game's geometry, swap the textures on a wall, or make a room pulse to the bass. SCPH-ROT is a live glitch studio for the original PlayStation. PCSX-Redux runs the game on your computer while you control the effects from a browser.
 
@@ -29,7 +29,7 @@ In **Simple**, each picture replaces the previous quick effect. Switch to **Adva
 
 ## Help us map more PS1 games
 
-We've mapped [Tomb Raider, Dead or Alive and Germs](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles). What would you like to bend next? [Use an LLM to reverse engineer a game profile](https://github.com/dilbertmarlin/scph-rot/wiki/Adding-a-game-with-an-LLM), test it in PCSX-Redux and [send a pull request](CONTRIBUTING.md). The starter prompts have your assistant write up the results for you.
+We've mapped [Tomb Raider, Dead or Alive and Germs](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles). Pick a game and one object you'd like to change. Open **Advanced → Laboratory → Research** to preview and copy a prompt for your coding assistant. [Build a profile with an LLM](https://github.com/dilbertmarlin/scph-rot/wiki/Adding-a-game-with-an-LLM), test it in PCSX-Redux and have your assistant draft the [pull request](CONTRIBUTING.md).
 
 ## Choose your platform
 

@@ -38,6 +38,7 @@ window.LabStudio = (() => {
         <button data-lab="ram" aria-pressed="false">RAM</button>
         <button data-lab="vram" aria-pressed="false">VRAM</button>
         <button data-lab="profile" aria-pressed="false">Profile <span id="labCount"></span></button>
+        <button data-lab="research" aria-pressed="false">Research</button>
       </nav>
       <header>
         <div class="lab-line">
@@ -150,6 +151,29 @@ window.LabStudio = (() => {
             </div>
           </form>
         </section>
+        <section data-page="research" hidden>
+          <div class="lab-line">
+            <h3>Research notes</h3>
+            <strong id="labCoverage"></strong>
+          </div>
+          <p>Preview a snapshot for your coding assistant. Only the text below goes to your clipboard. No files, saved names or memory contents are included.</p>
+          <div class="lab-line lab-research-fields">
+            <label for="labResearchVram">Video memory</label>
+            <select id="labResearchVram">
+              <option value="studio">Studio selection</option>
+              <option value="editor">VRAM editor</option>
+              <option value="omit">Omit</option>
+            </select>
+          </div>
+          <label class="lab-check"><input type="checkbox" id="labResearchRam">Include RAM range <span id="labResearchRange"></span></label>
+          <textarea id="labPreview" aria-label="Research notes preview" readonly spellcheck="false" placeholder="Connect a game or built-in program to preview notes."></textarea>
+          <div class="lab-line lab-research-fields">
+            <button class="btn btn-sm" id="labRefreshNotes">Refresh</button>
+            <button class="btn btn-sm btn-teal" id="labCopyNotes" disabled>Copy Research Notes</button>
+          </div>
+          <p id="labCopyStatus" role="status"></p>
+          <p>After pasting, add the scene, the effect you want and what you observed in PCSX-Redux.</p>
+        </section>
       </div>`;
 
     const picker = document.createElement('select');
@@ -166,6 +190,9 @@ window.LabStudio = (() => {
     on('labScan', scan);
     on('labIdle',()=>motion('idle'));
     on('labAction',()=>motion('action'));
+    on('labRefreshNotes', previewNotes);
+    on('labCopyNotes', copyNotes);
+    $('labResearchVram').onchange = $('labResearchRam').onchange = previewNotes;
     $('labDiagnostic').parentNode.ontoggle = () => { if (lastStatus && shown()) renderStatus(lastStatus); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) close(); else if (shown()) open(); });
     on('btnToggleTheater', () => { if (shown()) open(); else close(); });
@@ -184,6 +211,7 @@ window.LabStudio = (() => {
     document.querySelectorAll('#labWorkspace [data-lab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lab === name));
     $('labScroll').scrollTop = 0;
     if (name !== 'ram') $('labLive').checked = false;
+    if (name === 'research') previewNotes();
     syncLive();
   }
 
@@ -194,6 +222,7 @@ window.LabStudio = (() => {
   }
   function open() {
     if (lastStatus) renderStatus(lastStatus);
+    if (panel === 'research') previewNotes();
     syncLive();
   }
   function syncLive() {
@@ -221,7 +250,8 @@ window.LabStudio = (() => {
     const synth = VideoSynth.active();
     const key = data.connected && !data.recovering && (data.gameIdentity?.gameKey === 'synth') === synth
       ? data.gameIdentity?.gameKey : null;
-    if (key !== gameKey || data.sessionId !== session) {
+    const changed = key !== gameKey || data.sessionId !== session;
+    if (changed) {
       if (edit?.dirty) draft = { gameKey, session, edit };
       gameKey = key;
       session = data.sessionId;
@@ -236,6 +266,11 @@ window.LabStudio = (() => {
       $('labAction').disabled=true;
       sub('labMotionStatus','');
       manualBounds = false;
+      $('labResearchRam').checked = false;
+      $('labResearchVram').value = 'studio';
+      $('labPreview').value = '';
+      $('labCopyNotes').disabled = true;
+      sub('labCopyStatus', '');
       syncVramBounds();
       $('labEdit').hidden = true;
       $('labLive').checked = false;
@@ -275,7 +310,11 @@ window.LabStudio = (() => {
         renderSaved();
       }).catch(err => { if (token === generation) report(err); });
     }
-    if (shown()) open();
+    if (shown()) {
+      renderStatus(data);
+      if (panel === 'research' && changed) previewNotes();
+      syncLive();
+    }
   }
 
   function renderStatus(data) {
@@ -288,7 +327,8 @@ window.LabStudio = (() => {
     sub('labStats', connected ? [data.streamFps + ' fps', (gpu?.totalPolys ?? '—') + ' polygons', Number.isInteger(data.lua?.rawPC) ? 'PC ' + hex(data.lua.rawPC, 8) : 'No PC'].join(' · ') : 'Waiting for PCSX-Redux');
     if (!$('labDiagnostic').parentNode.open) return;
     const info = {
-      Profile: gameKey || '—',
+      Profile: gameKey ? data.profile?.name || 'GPU Auto-Detect' : '—',
+      'Disc serial': gameKey ? data.profile?.research?.serial || (data.profile?.research?.coverage === 'builtin' ? 'N/A' : 'Unknown') : '—',
       Display: connected && gpu ? gpu.dispW + ' × ' + gpu.dispH : '—',
       'Texture pages': connected ? gpu?.tpages?.length ?? '—' : '—',
       'Lua frames': data.lua?.frameCount ?? '—',
@@ -305,6 +345,52 @@ window.LabStudio = (() => {
         list.append(dt, dd);
       }
       list.children[2 * i + 1].textContent = value;
+    }
+  }
+
+  // Freeze the preview between polls so a live display change cannot alter
+  // what the user reviewed just before copying.
+  function previewNotes() {
+    const preview = $('labPreview');
+    preview.value = '';
+    sub('labCopyStatus', '');
+    sub('labCoverage', '');
+    sub('labResearchRange', gameKey ? $('labStart').value + ' – ' + $('labEnd').value : '');
+    for (const id of ['labRefreshNotes', 'labResearchVram', 'labResearchRam']) $(id).disabled = !gameKey;
+    $('labCopyNotes').disabled = true;
+    if (!gameKey) return;
+    try {
+      const source = $('labResearchVram').value;
+      const { profile, studioVersion, gpuInfo } = lastStatus;
+      const notes = ResearchNotes.build({
+        research: profile?.research, studioVersion, display: gpuInfo,
+        ram: $('labResearchRam').checked ? {
+          start: address($('labStart').value), end: address($('labEnd').value),
+        } : null,
+        vram: source === 'editor' ? vramTarget() : source === 'studio' ? app.targetRect : null,
+      });
+      sub('labCoverage', notes.label);
+      preview.value = notes.text;
+      preview.scrollTop = 0;
+      $('labCopyNotes').disabled = false;
+    } catch (err) {
+      sub('labCopyStatus', err.message);
+    }
+  }
+
+  async function copyNotes() {
+    const preview = $('labPreview');
+    const text = preview.value;
+    if (!gameKey || !text) return;
+    const token = generation;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (token === generation && text === preview.value) sub('labCopyStatus', 'Research notes copied.');
+    } catch {
+      if (token !== generation || text !== preview.value || panel !== 'research' || !shown()) return;
+      preview.focus();
+      preview.select();
+      sub('labCopyStatus', 'Clipboard unavailable. Press Ctrl+C or Command+C to copy the selected text.');
     }
   }
 
