@@ -1,4 +1,4 @@
-# SCPH-ROT 3.3.2
+# SCPH-ROT 3.3.3
 
 Bend a PlayStation game's geometry, swap the textures on a wall, or make a room pulse to the bass. SCPH-ROT is a live glitch studio for the original PlayStation. PCSX-Redux runs the game on your computer while you control the effects from a browser.
 
@@ -27,7 +27,7 @@ Choose **Load Game / BIOS**, select your BIOS or OpenBIOS and click **Choose Fol
 
 In **Simple**, each picture replaces the previous quick effect. Switch to **Advanced** under the monitor to combine effects, pick a surface on screen, edit video memory or map a MIDI controller. Save a scene to recall the game and its effects together, or record a performance as a GIF or WebM.
 
-**Playing Gran Turismo 2?** Save a checkpoint during the Shelby replay on either North American disc. Open **Advanced → Studio → Effects → Instant Effects → PS1 geometry**. Try **Wheel Bloom** for oversized wheels or **Total Wreck** to buckle the track and stretch the cars. Press **K** to stop. [Explore the camera, video and texture effects](https://github.com/dilbertmarlin/scph-rot/wiki/Effects#gran-turismo-2).
+**Playing Gran Turismo 2?** Save a checkpoint during the Shelby replay on either North American disc. Open **Advanced → Studio → Effects → Instant Effects → PS1 geometry** and try **Total Wreck**. Switch to **Performance → Live** to adjust the cars, wheels, road and scenery independently. Press **K** to stop. [Explore the GT2 controls](https://github.com/dilbertmarlin/scph-rot/wiki/Effects#gran-turismo-2).
 
 ## Help us map more PS1 games
 
