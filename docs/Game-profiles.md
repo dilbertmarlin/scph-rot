@@ -12,9 +12,15 @@ SCPH-ROT has dedicated controls for **Tomb Raider**, **Dead or Alive** and **Ger
 | Dead or Alive | `SLUS_006.06` | `SLPS_012.89`, `SLES_012.59` |
 | Germs: Nerawareta Machi | `SLPS_021.07` | None listed |
 
-The research column identifies the builds described in the emulator bridge. The other serials come from the studio's profile list. **Those additional editions still need gameplay checks.** Memory locations can change between regions and even between revisions with the same serial.
+With a game running, open **Advanced → Laboratory → Hardware**. **Disc serial** shows the detected code and **Profile** identifies the active controls. Renaming a game file won't activate a profile.
 
-With the game running, choose **Advanced → Studio → Effects**. The badge beside **Instant Effects** shows the active profile. To find your disc serial, open **Laboratory**, expand **Hardware** and look at **Profile**. If you see a name instead of a code like `SLUS_001.52`, the studio may be using a fallback name. Renaming a game file won't activate a profile.
+Open **Laboratory → Research** to check what we know about your copy.
+
+- **Research disc** means the serial matches the edition used to map the game. Revisions with the same serial can still have different memory layouts.
+- **Needs testing** means the serial selects a dedicated profile, but the effects still need gameplay checks on this edition.
+- **Generic controls** means the studio detected a serial with no dedicated profile. Try [picking a surface](Game-corruption.md#pick-a-surface-on-screen).
+- **Unknown disc** means the studio couldn't identify the serial. Leave it unknown in your notes.
+- **Built-in** identifies the 3D Test Scene or Video Synth. Neither uses a game disc.
 
 ## What each profile can change
 

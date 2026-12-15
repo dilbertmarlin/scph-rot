@@ -2,10 +2,11 @@
 
 Our next goal is to make it easier to research a PS1 game and contribute a working profile. See the [release notes](https://github.com/dilbertmarlin/scph-rot/releases) for what already ships.
 
-## Make game research easier
+## Test more disc editions
 
-- **Prepare notes in Laboratory.** Let players preview and copy the detected disc serial, active profile, display mode and selected RAM or video memory coordinates with a prompt for an LLM. Keep filenames, local paths, saves and raw memory out of the notes.
-- **Show which editions have been tested.** Distinguish a recognized disc serial from an effect someone has reproduced in PCSX-Redux. Start with the [Tomb Raider and Dead or Alive editions that still need testing](docs/Game-profiles.md).
+Start with the [Tomb Raider and Dead or Alive editions that still need testing](docs/Game-profiles.md). In **Advanced → Laboratory → Research**, copy the notes for your disc. Try one effect in PCSX-Redux and repeat it after reloading a checkpoint. Record the scene, disc revision if known, what changed and whether **Reset to Clean** restored the scene.
+
+Use those reports to show which effects players have reproduced on each edition. A matching serial alone only tells us which profile the studio selects.
 
 ## Add a fourth game profile
 

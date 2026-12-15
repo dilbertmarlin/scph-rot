@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SCPH-ROT 3.2.0 · Illustrated guide</title>
+<title>SCPH-ROT 3.3.0 · Illustrated guide</title>
 <link rel="stylesheet" href="docs/guide.css">
 </head>
 <body>
 <nav id="contents" aria-label="Chapters">
-<div class="brand">SCPH-ROT <small>3.2.0</small></div>
+<div class="brand">SCPH-ROT <small>3.3.0</small></div>
 <p><a href="#Home">SCPH-ROT guide</a></p>
 <h2 id="contents-start-here">Start here</h2>
 <ul>
@@ -264,7 +264,7 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-profiles" data-source-sha256="4fd0dd0235cf7e19076a4f8db4bca49ec60f0d96f9766e3bf3b68b70e59c030e">
+<section id="Game-profiles" data-source-sha256="b38589eb6b2c02a8dd4cc918d5fd1ead49c5a2d11e296fdf0b55569411694d0c">
 <h1 id="Game-profiles-game-profiles-and-research">Game profiles and research</h1>
 <p>SCPH-ROT has dedicated controls for <strong>Tomb Raider</strong>, <strong>Dead or Alive</strong> and <strong>Germs: Nerawareta Machi</strong>. A game profile tells the studio where a game keeps things like walls, character models and textures. That lets you bend the room while leaving the character alone, or change one fighter without changing the other.</p>
 <p><strong>Want to add your favorite PS1 game?</strong> <a href="#Adding-a-game-with-an-LLM">Build a game profile with an LLM</a>. Start with one effect you can reproduce, test it in PCSX-Redux and have your assistant draft the pull request description.</p>
@@ -295,8 +295,15 @@
 </tr>
 </tbody>
 </table></div>
-<p>The research column identifies the builds described in the emulator bridge. The other serials come from the studio's profile list. <strong>Those additional editions still need gameplay checks.</strong> Memory locations can change between regions and even between revisions with the same serial.</p>
-<p>With the game running, choose <strong>Advanced → Studio → Effects</strong>. The badge beside <strong>Instant Effects</strong> shows the active profile. To find your disc serial, open <strong>Laboratory</strong>, expand <strong>Hardware</strong> and look at <strong>Profile</strong>. If you see a name instead of a code like <code>SLUS_001.52</code>, the studio may be using a fallback name. Renaming a game file won't activate a profile.</p>
+<p>With a game running, open <strong>Advanced → Laboratory → Hardware</strong>. <strong>Disc serial</strong> shows the detected code and <strong>Profile</strong> identifies the active controls. Renaming a game file won't activate a profile.</p>
+<p>Open <strong>Laboratory → Research</strong> to check what we know about your copy.</p>
+<ul>
+<li><strong>Research disc</strong> means the serial matches the edition used to map the game. Revisions with the same serial can still have different memory layouts.</li>
+<li><strong>Needs testing</strong> means the serial selects a dedicated profile, but the effects still need gameplay checks on this edition.</li>
+<li><strong>Generic controls</strong> means the studio detected a serial with no dedicated profile. Try <a href="#Game-corruption-pick-a-surface-on-screen">picking a surface</a>.</li>
+<li><strong>Unknown disc</strong> means the studio couldn't identify the serial. Leave it unknown in your notes.</li>
+<li><strong>Built-in</strong> identifies the 3D Test Scene or Video Synth. Neither uses a game disc.</li>
+</ul>
 <h2 id="Game-profiles-what-each-profile-can-change">What each profile can change</h2>
 <p>Save a checkpoint in a playable scene before trying the controls below the monitor. Start with one control at a time. Use <strong>Reset to Clean</strong> if a change persists after resetting the sliders.</p>
 <h3 id="Game-profiles-tomb-raider">Tomb Raider</h3>
@@ -314,13 +321,20 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Adding-a-game-with-an-LLM" data-source-sha256="8fee971b28318729d331fb47c996f1fe4a3372091ef96a6e97675a1a67fbb29c">
+<section id="Adding-a-game-with-an-LLM" data-source-sha256="673392499d8accb4f8fa11fd95fe6e9e0f283d1c52025c365dcc888aca066302">
 <h1 id="Adding-a-game-with-an-LLM-add-a-ps1-game-with-an-llm">Add a PS1 game with an LLM</h1>
 <p><strong>Pick a game you know well and one thing you'd love to control.</strong> Maybe you want to bend the grandstands in a racing game while the car stays intact. An AI coding assistant can help you reverse engineer how the game draws that scene and turn your observations into a control for everyone.</p>
 <p>Check the <a href="#Game-profiles">existing profiles</a> and <a href="https://github.com/dilbertmarlin/scph-rot/issues?q=is%3Aissue%20is%3Aopen%20%22Game%20profile%22">open game research</a> to see what others have found. <strong>Working profiles can go straight into a pull request.</strong> Your assistant can prepare the write-up from the work you do together.</p>
 <h2 id="Adding-a-game-with-an-LLM-give-the-assistant-a-concrete-question">1. Give the assistant a concrete question</h2>
-<p>Use your own disc image and a local copy of the <a href="https://github.com/dilbertmarlin/scph-rot">SCPH-ROT repository</a>. Start the game in PCSX-Redux through the studio. Switch to <strong>Advanced</strong>, then open <strong>Laboratory → Hardware</strong> and look for the serial beside <strong>Profile</strong>. Note the region or revision if you know it. Choose <strong>Save Checkpoint</strong> and save a named spot in <strong>Save States</strong>.</p>
-<p>Open the project in a coding assistant that can read the source. Replace the brackets in this prompt. If you're using a chat assistant, paste the relevant public source excerpts and describe what you see in the emulator.</p>
+<p>Use your own disc image and a local copy of the <a href="https://github.com/dilbertmarlin/scph-rot">SCPH-ROT repository</a>. Start the game in PCSX-Redux through the studio. Choose <strong>Save Checkpoint</strong> and save a named spot in <strong>Save States</strong>.</p>
+<ol>
+<li>Open <strong>Advanced → Laboratory → Research</strong>. The read-only preview includes a starter prompt, the <a href="#Game-profiles">disc and profile details</a>, the studio version and the display resolution when available.</li>
+<li>Under <strong>Video memory</strong>, choose <strong>Studio selection</strong> for the current rectangle in Video Memory, <strong>VRAM editor</strong> for the coordinates in <strong>Laboratory → VRAM</strong>, or <strong>Omit</strong>. Check <strong>Include RAM range</strong> only if the start and end in <strong>Laboratory → RAM</strong> matter to your question.</li>
+<li>Choose <strong>Refresh</strong> after changing the scene or selection. Review the preview and click <strong>Copy Research Notes</strong>. If the browser blocks copying, the studio selects the text so you can press <strong>Ctrl+C</strong> or <strong>⌘C</strong>.</li>
+<li>Open the project in your coding assistant and paste the notes. Describe how to reach the scene, what you want to change, what should stay intact and what you observed. Include the game title, region, disc revision and PCSX-Redux build if known.</li>
+</ol>
+<p>The studio copies coordinates without memory contents. It leaves out filenames, paths and saves. Nothing is posted automatically.</p>
+<p><strong>Prefer to start by hand?</strong> Find <strong>Disc serial</strong> under <strong>Laboratory → Hardware</strong>. Leave it as <strong>Unknown</strong> if unavailable. Replace the brackets in this prompt and give your assistant access to the project source or relevant public excerpts.</p>
 <pre><code class="language-text">Help me add a game profile to SCPH-ROT for [game title].
 My copy is [disc serial, region or revision if known].
 I can repeat this scene by [level and how to reach this view].
@@ -1064,13 +1078,14 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Memory" data-source-sha256="81b89f97bc8ec06a6c3c8e1bc12d2c4c302f015167254189911152ce2c6720f4">
+<section id="Memory" data-source-sha256="798e319ec121195ea2eafcb5c254708cb6daefd178186bff8ff2f8894f8297da">
 <h1 id="Memory-ram-and-video-memory">RAM and video memory</h1>
 <p>Save a checkpoint and a named bookmark before writing to memory. You can inspect data without changing it.</p>
 <h2 id="Memory-find-a-target">Find a target</h2>
 <p><strong>Find RAM by movement.</strong> In <strong>Laboratory → Discover</strong>, expand <strong>Find RAM by movement</strong>. With the game running, stand still and click <strong>1. Sample idle</strong>. Click <strong>2. Sample action</strong> and turn or walk when prompted. Repeat the action pass to keep only addresses that changed on every pass and stayed quiet at idle. The <strong>Activity</strong> list ranks candidate ranges. <strong>Inspect</strong> or <strong>Save</strong> a result before using it as a RAM target. Animation and timers can still cause false matches.</p>
 <p><a href="docs/screenshots/game-discover.jpg"><img src="docs/screenshots/game-discover.jpg" alt="Video Memory showing the screen buffers, color palettes and texture pages alongside the Tomb Raider RAM activity scan" /></a></p>
 <p>Open <strong>Laboratory → Discover → Scan game</strong> during movement. Each block in the heatmap covers 4 KiB of main memory. Brighter blocks changed more during the scan. Use <strong>Textures</strong>, <strong>Geometry</strong>, <strong>Lighting</strong> and <strong>Activity</strong> to narrow the results. A busy block might hold a timer, animation or drawing commands. Scan results are clues, and the same address can serve a different purpose after a level change.</p>
+<p>To investigate a promising target with a coding assistant, open <strong>Laboratory → Research</strong>. You can <a href="#Adding-a-game-with-an-LLM">copy the coordinates and a starter prompt</a> without sharing the contents of memory.</p>
 <h2 id="Memory-edit-a-texture">Edit a texture</h2>
 <p><a href="docs/screenshots/game-vram.jpg"><img src="docs/screenshots/game-vram.jpg" alt="VRAM editor with a 256 by 256 selection starting at 448, 0, brush controls, Invert and Undo write" /></a></p>
 <p>In <strong>Video Memory</strong>, drag a small rectangle and choose <strong>Laboratory → VRAM → Read selection</strong>. Paint, Shift-click to sample a color, or try <strong>Invert</strong>. Edits stay in the preview until <strong>Write changes</strong>. <strong>Undo write</strong> reverses that write.</p>

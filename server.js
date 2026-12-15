@@ -19,7 +19,7 @@ const { releaseEmulatorPort, findStudioPair, focusLinuxWindow } = require('./emu
 const { findEmulator, pcsxStatesRoot: getPcsxReduxStatesRoot, emulatorLocation, studioDataRoot, linuxPicker, macPicker } = require('./platform');
 const { allocateFrame, createVideoDecoder } = require('./video-stream');
 const { canonicalSerial, readBootSerial, discHash, compatibleDisc } = require('./disc-identity');
-const { PROFILES, resolveProfile, buildDynamicVramTargets } = require('./profiles');
+const { PROFILES, resolveProfile, profileResearch, buildDynamicVramTargets } = require('./profiles');
 const { readJsonStore, writeJsonStore, createRackController, countRack } = require('./rack');
 const { createSynthBridge } = require('./synth-bridge');
 const QuickEffects = require('./public/quick-effects');
@@ -1859,6 +1859,7 @@ function getProfilePayload() {
   return {
     id: p.id,
     name: p.name,
+    research: profileResearch(p.id, engine.discSerial),
     badge: p.badge,
     defaultTarget: p.defaultTarget,
     defaultRamTarget: p.defaultRamTarget,

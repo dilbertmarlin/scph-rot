@@ -7,12 +7,17 @@
 const { canonicalSerial } = require('./disc-identity');
 const { buffers } = require('./public/vram-map');
 
+// The research disc and additional recognized editions share the same controls.
+function discEditions(researchSerial, ...otherSerials) {
+  return { researchSerial, serials: [researchSerial, ...otherSerials] };
+}
+
 const PROFILES = {
   tomb_raider_1: {
     id: 'tomb_raider_1',
     name: 'Tomb Raider (PS1)',
     badge: 'Tomb Raider Profile Active',
-    serials: ['SLUS_001.52', 'SLES_000.24', 'SLPS_006.17'],
+    ...discEditions('SLUS_001.52', 'SLES_000.24', 'SLPS_006.17'),
     defaultTarget: 'world_tex',
     vramTargets: [
       {
@@ -160,7 +165,7 @@ const PROFILES = {
     id: 'dead_or_alive',
     name: 'Dead or Alive (PS1)',
     badge: 'Dead or Alive Profile Active',
-    serials: ['SLUS_006.06', 'SLPS_012.89', 'SLES_012.59'],
+    ...discEditions('SLUS_006.06', 'SLPS_012.89', 'SLES_012.59'),
     defaultTarget: 'p1_tex',
     vramTargets: [
       {
@@ -302,7 +307,7 @@ const PROFILES = {
     id: 'germs',
     name: 'Germs: Nerawareta Machi (PS1)',
     badge: 'Germs Profile Active',
-    serials: ['SLPS_021.07'],
+    ...discEditions('SLPS_021.07'),
     defaultTarget: 'buildings',
     vramTargets: [
       {
@@ -608,6 +613,19 @@ function resolveProfile({ synthActive, scene3dActive, discSerial }) {
   return Object.values(PROFILES).find(profile => profile.serials.includes(serial)) || PROFILES.generic;
 }
 
+// Only use registry titles. The local game key and title can come from a filename.
+function profileResearch(profileId, discSerial) {
+  const profile = PROFILES[profileId];
+  if (profile === PROFILES.scene3d || profile === PROFILES.synth) {
+    return { serial: '', title: profile.name, coverage: 'builtin' };
+  }
+  const serial = canonicalSerial(discSerial);
+  if (!serial) return { serial: '', title: '', coverage: 'unknown' };
+  if (!profile?.serials?.includes(serial)) return { serial, title: '', coverage: 'generic' };
+  const coverage = profile.researchSerial === serial ? 'mapped' : 'recognized';
+  return { serial, title: profile.name, coverage };
+}
+
 function buildDynamicVramTargets(profile, gpuInfo) {
   // If the profile has curated hardware-verified targets (like Tomb Raider 1 or Scene3D), start with them
   if (profile.vramTargets && profile.vramTargets.length > 0) {
@@ -699,5 +717,6 @@ function buildDynamicVramTargets(profile, gpuInfo) {
 module.exports = {
   PROFILES,
   resolveProfile,
+  profileResearch,
   buildDynamicVramTargets,
 };

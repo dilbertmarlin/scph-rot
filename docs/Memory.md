@@ -10,6 +10,8 @@ Save a checkpoint and a named bookmark before writing to memory. You can inspect
 
 Open **Laboratory → Discover → Scan game** during movement. Each block in the heatmap covers 4 KiB of main memory. Brighter blocks changed more during the scan. Use **Textures**, **Geometry**, **Lighting** and **Activity** to narrow the results. A busy block might hold a timer, animation or drawing commands. Scan results are clues, and the same address can serve a different purpose after a level change.
 
+To investigate a promising target with a coding assistant, open **Laboratory → Research**. You can [copy the coordinates and a starter prompt](Adding-a-game-with-an-LLM.md) without sharing the contents of memory.
+
 ## Edit a texture
 
 [![VRAM editor with a 256 by 256 selection starting at 448, 0, brush controls, Invert and Undo write](screenshots/game-vram.jpg)](screenshots/game-vram.jpg)

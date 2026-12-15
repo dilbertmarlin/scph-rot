@@ -6,9 +6,16 @@ Check the [existing profiles](Game-profiles.md) and [open game research](https:/
 
 ## 1. Give the assistant a concrete question
 
-Use your own disc image and a local copy of the [SCPH-ROT repository](https://github.com/dilbertmarlin/scph-rot). Start the game in PCSX-Redux through the studio. Switch to **Advanced**, then open **Laboratory → Hardware** and look for the serial beside **Profile**. Note the region or revision if you know it. Choose **Save Checkpoint** and save a named spot in **Save States**.
+Use your own disc image and a local copy of the [SCPH-ROT repository](https://github.com/dilbertmarlin/scph-rot). Start the game in PCSX-Redux through the studio. Choose **Save Checkpoint** and save a named spot in **Save States**.
 
-Open the project in a coding assistant that can read the source. Replace the brackets in this prompt. If you're using a chat assistant, paste the relevant public source excerpts and describe what you see in the emulator.
+1. Open **Advanced → Laboratory → Research**. The read-only preview includes a starter prompt, the [disc and profile details](Game-profiles.md), the studio version and the display resolution when available.
+2. Under **Video memory**, choose **Studio selection** for the current rectangle in Video Memory, **VRAM editor** for the coordinates in **Laboratory → VRAM**, or **Omit**. Check **Include RAM range** only if the start and end in **Laboratory → RAM** matter to your question.
+3. Choose **Refresh** after changing the scene or selection. Review the preview and click **Copy Research Notes**. If the browser blocks copying, the studio selects the text so you can press **Ctrl+C** or **⌘C**.
+4. Open the project in your coding assistant and paste the notes. Describe how to reach the scene, what you want to change, what should stay intact and what you observed. Include the game title, region, disc revision and PCSX-Redux build if known.
+
+The studio copies coordinates without memory contents. It leaves out filenames, paths and saves. Nothing is posted automatically.
+
+**Prefer to start by hand?** Find **Disc serial** under **Laboratory → Hardware**. Leave it as **Unknown** if unavailable. Replace the brackets in this prompt and give your assistant access to the project source or relevant public excerpts.
 
 ```text
 Help me add a game profile to SCPH-ROT for [game title].

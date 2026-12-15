@@ -6,7 +6,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const { canonicalSerial, readBootSerial, discHash, compatibleDisc } = require('../disc-identity');
-const { resolveProfile } = require('../profiles');
+const { PROFILES, resolveProfile, profileResearch } = require('../profiles');
 
 test('only a supported serial can turn on a game-specific profile', () => {
   for (const isoPath of ['Tomb Raider - The Last Revelation.cue','Tomb Raider.cue','Germs.bin','dead or alive 2.img']) {
@@ -16,6 +16,25 @@ test('only a supported serial can turn on a game-specific profile', () => {
   assert.equal(canonicalSerial('folder/slus-00152'), '');
   for (const discSerial of ['SLUS_001.52', 'slus-00152', 'SLUS00152']) {
     assert.equal(resolveProfile({discSerial}).id, 'tomb_raider_1');
+  }
+});
+
+test('research metadata uses canonical disc serials and only names matching profiles', () => {
+  assert.deepEqual(profileResearch('tomb_raider_1', 'slus-00152'),
+    { serial: 'SLUS_001.52', title: 'Tomb Raider (PS1)', coverage: 'mapped' });
+  assert.deepEqual(profileResearch('dead_or_alive', 'SLES01259'),
+    { serial: 'SLES_012.59', title: 'Dead or Alive (PS1)', coverage: 'recognized' });
+  assert.deepEqual(profileResearch('generic', 'slus-00885'),
+    { serial: 'SLUS_008.85', title: '', coverage: 'generic' });
+  assert.deepEqual(profileResearch('dead_or_alive', 'SLUS_001.52'),
+    { serial: 'SLUS_001.52', title: '', coverage: 'generic' });
+  for (const serial of [undefined, '', 'private/SLUS_001.52', 'Tomb Raider.cue', 'ps1_bios']) {
+    assert.deepEqual(profileResearch('tomb_raider_1', serial),
+      { serial: '', title: '', coverage: 'unknown' });
+  }
+  for (const id of ['scene3d', 'synth']) {
+    assert.deepEqual(profileResearch(id, 'SLUS_001.52'),
+      { serial: '', title: PROFILES[id].name, coverage: 'builtin' });
   }
 });
 

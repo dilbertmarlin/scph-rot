@@ -77,6 +77,28 @@
 }
 #labBridge { flex-shrink: 0; color: var(--teal); font: bold 12px var(--mono); }
 #labStats { margin-left: 6px; color: var(--text); font: 11px var(--mono); }
+#labWorkspace .tool-switch { flex-wrap: wrap; }
+#labCoverage {
+  color: var(--teal);
+  font: bold 11px var(--mono);
+  text-align: right;
+}
+#labResearchRange { font: 11px var(--mono); color: var(--text); }
+#labScroll .lab-research-fields, #labScroll [data-page="research"] .lab-check { flex-wrap: wrap; }
+#labPreview {
+  width: 100%;
+  height: clamp(165px, 31dvh, 370px);
+  padding: 10px;
+  resize: vertical;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: var(--inset);
+  font: 12px/1.55 var(--mono);
+  user-select: text;
+}
+#labScroll #labCopyStatus { color: var(--teal); }
+#labCopyStatus:empty { display: none; }
 #labWorkspace #labMessage {
   background: var(--bg);
   color: var(--teal);
