@@ -112,6 +112,48 @@ test('saved native spread stays offline while duplicate speed assignments keep t
   assert.equal(active.querySelector('select').value, assignments[1].key);
 });
 
+test('bypassing a duplicate keeps named speeds stable while Auto and Evolution follow active layers', async () => {
+  const key = JSON.stringify(['modules', 'gpu', 'gt2_car', null, null, null, null, null, null, 'speed']);
+  const assignments = [null, null, { key: key + '#1', label: 'Body · speed' },
+    { key: key + '#2', label: 'Body · speed (2)' }];
+  const { deck, $, state, calls, tick } = setup('gt2', assignments);
+  state.rack.modules = [42, 63].map((speed, i) => ({
+    id: i + 1, kind: 'gpu', fx: 'gt2_car', label: 'Body', strength: 70 + i, speed,
+  }));
+  deck.sync();
+  const rows = $('deckMacros').children;
+  const [autoStrength, autoSpeed, first, second] = rows.map(row => row.querySelector('input'));
+  const edit = (input, value) => { input.value = value; input.fire('input'); };
+  assert.deepEqual([first.value, second.value], [42, 63]);
+  edit(first, 90);
+  state.rack.modules[0].enabled = false;
+  deck.sync();
+  await tick();
+  assert.equal(calls.length, 0, 'discard the queued edit when its layer is bypassed');
+  assert.equal(first.disabled, true);
+  assert.equal(rows[2].querySelector('select').selectedOptions[0].text, 'Offline · Body · speed');
+  assert.equal(second.disabled, false);
+  assert.equal(second.value, 63);
+  assert.deepEqual([autoStrength.value, autoSpeed.value], [71, 63]);
+  assert.deepEqual(rows[0].querySelector('select').options.map(o => o.text),
+    ['↻ Strength (2) · Body', 'Body · strength (2)', 'Body · speed (2)', 'Tint']);
+  assert.deepEqual(StudioCore.controls(state, {}).map(c => c.path),
+    [['rack', 'modules', 1, 'strength'], ['rack', 'modules', 1, 'speed']]);
+
+  edit(second, 81);
+  await tick();
+  state.rack = calls.pop().s.rack;
+  assert.deepEqual(state.rack.modules.map(m => m.speed), [42, 81]);
+  state.rack.modules[0].enabled = true;
+  state.rack.modules.forEach(m => { m.id += 10; });
+  deck.sync();
+  assert.equal(first.disabled, false);
+  assert.deepEqual([first.value, second.value], [42, 81]);
+  edit(first, 90);
+  await tick();
+  assert.deepEqual(calls.pop().s.rack.modules.map(m => m.speed), [90, 81]);
+});
+
 test('Performance remembers its own page and lets one scene play before the second is captured', async () => {
   const { deck, $, pages, state, calls, tick } = setup();
   const visible = () => pages.filter(page => !page.hidden).map(page => page.dataset.deckPage);
