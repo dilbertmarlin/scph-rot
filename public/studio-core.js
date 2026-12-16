@@ -35,11 +35,11 @@
     for (const m of out.modules) m.id=lists.get(m.kind)?.shift();
     return out;
   }
-  function controls(s, ranges) {
+  function controls(s, ranges, { includeBypassed = false } = {}) {
     const list = [];
     for (const k of groups) {
       for (const [i,m] of (s.rack[k] || []).entries()) {
-        if (m.enabled === false) continue;
+        if (!includeBypassed && m.enabled === false) continue;
         for (const field of ['strength','speed','spread']) {
           if (!Number.isFinite(m[field])) continue;
           if (field==='spread' && (m.kind!=='gpu' || nativeEffects.includes(m.fx))) continue;

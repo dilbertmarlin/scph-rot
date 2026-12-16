@@ -65,7 +65,7 @@ window.PerformanceDeck = (() => {
   // Module IDs change on recall. Route by effect identity and occurrence
   // so removing an unrelated module never redirects a physical controller.
   function destinations(s) {
-    const list = controls(s, Studio.ranges(s.synthMode));
+    const list = controls(s, Studio.ranges(s.synthMode), { includeBypassed: true });
     // Keep the eight default synth mappings stable when effects are added.
     if (s.synthMode) list.sort((a, b) => Number(a.path[0] === 'rack') - Number(b.path[0] === 'rack'));
     const map = new Map();
@@ -78,6 +78,8 @@ window.PerformanceDeck = (() => {
         object.waveform, object.source, object.dest, object.target, field]) : item.path.join('/');
       const ordinal = 1 + (counts.get(name) || 0);
       counts.set(name, ordinal);
+      // Bypassed layers reserve their number without becoming live destinations.
+      if (object?.enabled === false) continue;
       const key = name + '#' + ordinal;
       const label = item.label + (ordinal > 1 ? ' (' + ordinal + ')' : '');
       map.set(key, { ...item, label, value: item.path.reduce((obj, k) => obj[k], s),
