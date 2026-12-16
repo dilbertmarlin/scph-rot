@@ -3,8 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const GT2Signal = require('./public/gt2-signal');
-const gt2Effects = [...GT2Signal.effects, ...GT2Signal.nativeEffects];
+const GpuEffects = require('./public/gpu-effects');
 
 // File replacement always happens on the same filesystem. Never promote an
 // unreadable primary over a working backup or turn an invalid catalog into [].
@@ -97,7 +96,6 @@ const limits = { gpu: 16, wave: 12, cable: 12, vram: 8, spu: 10 };
 const profiles = { tr1Modes: 'tomb_raider_1', doaModes: 'dead_or_alive', germsModes: 'germs' };
 const hardwareDefaults = { cdScratchRate: 0, ditherMode: 1, bnwMdec: false, spuInterp: 2, spuSpeed: 100, spuMono: false };
 const options = {
-  gpu: 'tpage_hijack clut_rot uv_barcode poly_bitcrush subtractive_ghost sky_void_drop no_clear xray_glass mirror_world lowpoly_flat wireframe point_cloud z_reverse z_scramble vortex hsync_poly gravity_melt shatter cubist_snap kaleidoscope liquid_uv gouraud_acid spike_extrude tpage_roulette void_sky tex_window ' + gt2Effects.join(' '),
   vram: 'rgb555_twist hsync_tear vram_ghost screen_bleed pixel_drip',
   spu: 'pitch_melt reverb_cavern fm_synth noise_crush adsr_drone loop_hijack vram_to_spu',
   zone: 'gte_matrices hot_motion vertex_clusters scratchpad wild_ram',
@@ -121,8 +119,9 @@ function numeric(value, min, max, fractional = false) {
 }
 
 function validateGpuEffect(fx, profileId) {
-  choice('gpu', fx);
-  check(profileId === 'gt2' || !gt2Effects.includes(fx), 'Load Gran Turismo 2 to use this effect.', 409);
+  const effect = GpuEffects.lookup(fx);
+  check(effect, 'Unsupported gpu setting: ' + fx);
+  check(!effect.profile || effect.profile === profileId, 'Load Gran Turismo 2 to use this effect.', 409);
   return fx;
 }
 
@@ -396,7 +395,7 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
         if (kind === 'cable') params.rack_edit = 1;
         // Reinstall a bypassed model even if the replay has already ended.
         // It won't need valid geometry until the user re-enables it.
-        if (!m.enabled && kind === 'gpu' && GT2Signal.nativeEffects.includes(m.fx)) params.enabled = 0;
+        if (!m.enabled && kind === 'gpu' && GpuEffects.lookup(m.fx)?.family === 'geometry') params.enabled = 0;
         const data = await call('circuit_' + m.kind + '_add', params, 'POST', m.label || m.fx || m.kind);
         if (!m.enabled && params.enabled !== 0) await call('circuit_mod_update', { id: data.id, action: 'toggle' });
       }

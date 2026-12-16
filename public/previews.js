@@ -264,13 +264,12 @@ window.Previews = (() => {
   const roadPreviews = new Map();
   // Native mesh and camera presets run in the emulator. Illustrate them
   // separately from the studio layers that process the live video signal.
-  const nativePreviews = new Set(['gt2_car','gt2_wheels','gt2_road','gt2_scenery','gt2_camera','gt2_lens','gt2_quake']);
   function racingPreset(p) {
     const canvas = make(128,80), ctx = canvas.getContext('2d');
     let image = roadPreviews.get(p.id);
     if (!image) {
       let pixels;
-      if (p.action.type === 'gt2_texture' || nativePreviews.has(p.id)) {
+      if (GpuEffects.presetGroup(p.action) !== 'video') {
         pixels = twilightRun(5, p.id);
       } else {
         roadFrames ??= Array.from({length:8}, (_,i) => twilightRun(i));

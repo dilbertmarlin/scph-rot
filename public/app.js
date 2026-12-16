@@ -631,11 +631,7 @@ function applyProfileToUI(profile) {
     btn.appendChild(ds);
     btn.addEventListener('click', () => runInstantPreset(p.id));
     const tile = Studio.decoratePreset(btn, p);
-    if (profile.id === 'gt2') {
-      const action = p.action;
-      tile.dataset.group = action.type === 'gt2_texture' ? 'vram'
-        : GT2Signal.nativeEffects.includes(action.fx || action.bends?.[0].fx) ? 'geometry' : 'video';
-    }
+    if (profile.id === 'gt2') tile.dataset.group = GpuEffects.presetGroup(p.action);
     presetsEl.appendChild(tile);
   }
   if (profile.id === 'gt2') showGt2Effects(app.gt2View || 'geometry');
@@ -1224,35 +1220,6 @@ async function runInstantPreset(presetId) {
 // =========================================================================
 // PSX CIRCUIT LAB (GPU PIPELINE, GTE RADAR WAVES, PATCHBAY, 60 FPS VRAM & RECIPES)
 // =========================================================================
-const GPU_FX_DESCS = {
-  tpage_hijack: 'TPage VRAM Hijack: Rewires live PS1 GP0 TPAGE page pointers & 4/8/15-bit color depths so 3D surfaces pull live screen mirrors, HUD sheets & raw VRAM bitmaps!',
-  clut_rot: 'CLUT Memory Rot: XORs & offsets polygon CLUT addresses into raw VRAM rows — authentic broken-BIOS dark/phosphor/inverted palette decay (zero generic rainbow).',
-  uv_barcode: 'UV Barcode Tear: Collapses, swaps & bit-crushes polygon UV coordinates in-place into stretched affine pixel barcodes & torn texture sheets.',
-  poly_bitcrush: 'Poly Bit-Crush & Spikes: Drops integer screen-coordinate bit-planes & shoots classic PS1 stray razor triangle shards across the viewport.',
-  subtractive_ghost: 'Subtractive Dark-Matter: Forces PS1 GP0 semi-transparency + abr=2 subtractive blending (Back - Front) for inverted dark-matter shadows & X-ray walls.',
-  sky_void_drop: 'Sky Void Drop: Neutralizes untextured sky/backdrop polygons into GP0 NOP so No-Clear burns infinite PS1 out-of-bounds trails into the sky.',
-  wireframe: 'Hardware Wireframe: Rewrites live solid 3D triangles & quads into genuine PS1 GP0 0x48/0x58 vector wireframe polylines right inside PCSX-Redux!',
-  point_cloud: 'Hardware Point Cloud: Converts 3D polygon vertices into real PS1 GP0 0x60/0x68 hardware dots & holographic voxel points inside PCSX-Redux!',
-  z_reverse: 'Inside-Out 3D: Physically reverses the PS1 DMA2 Ordering Table linked list so distant cave rooms draw IN FRONT of Lara & foreground walls!',
-  z_scramble: 'Z-Scramble Cubism: Shuffles real PS1 polygon Z-order pointers into impossible overlapping M.C. Escher depth collages!',
-  no_clear: 'Hall of Mirrors: Patches real PS1 DRAWENV.isbg=0 & drops GP0 0x02 clears inside PCSX-Redux so 3D scenes paint real hardware trails!',
-  xray_glass: 'X-Ray Glass: Forces the PlayStation hardware semi-transparency bit on every 3D polygon for glowing translucent worlds.',
-  mirror_world: 'Screen Mirror Tex: Redirects every 3D polygon Texture Page straight onto the live PS1 framebuffer — recursive mirrors!',
-  lowpoly_flat: 'Flat Low-Poly: Collapses per-polygon UVs to a single texel for crisp, bold untextured brutalist low-poly shading.',
-  vortex: 'Vortex Swirl: Twists live screen-space polygons around viewport center like a spinning whirlpool.',
-  hsync_poly: 'H-Sync Wave: Horizontally wave-shears real PS1 polygon vertices directly in the GPU display list inside PCSX-Redux!',
-  gravity_melt: 'Gravity Melt: Drips 3D vertices downward in organic flowing sine curtains like wet wax.',
-  shatter: 'Polygon Shatter: Detaches and explodes triangles & quads outward into floating crystalline shards!',
-  cubist_snap: 'Cubist Snap: Quantizes every polygon vertex onto a coarse spatial grid for chunky Picasso-style 3D.',
-  kaleidoscope: 'Kaleidoscope: Mirrors & folds all 3D polygon geometry symmetrically across center axes.',
-  liquid_uv: 'Liquid UVs: Flows texture coordinates continuously across 3D walls & characters like liquid oil.',
-  gouraud_acid: 'Gouraud Acid: Rewrites PS1 per-vertex RGB lighting into flowing psychedelic rainbow plasma.',
-  spike_extrude: 'Geo Spikes: Stretches polygon shards into dramatic geometric starburst spikes across the screen.',
-  tpage_roulette: 'TPage Roulette: Scrambles polygon Texture Page & CLUT palette pointers across all 1 MB of VRAM.',
-  void_sky: 'Acid Void Sky: Cycles the real PS1 DRAWENV GP0 0x02 hardware background clear color directly inside PCSX-Redux!',
-  tex_window: 'Tex Window Tile: Modulates the real PS1 GP0 0xE2 Hardware Texture Window register to tile & scroll every 3D texture in hardware!',
-};
-
 const SPU_FX_DESCS = {
   reverb_cavern: 'Infinite Reverb: Writes real PS1 SPU Reverb Enable (EON) & DSP depth/feedback registers inside PCSX-Redux for cavernous metallic echoes!',
   pitch_melt: '24-Voice Pitch Melt: Continuously bends all 24 real PlayStation SPU voice pitch registers (0x1F801C04) via our MIPS SPU Commander!',
@@ -2165,7 +2132,7 @@ function renderCircuitRack() {
       }));
     }
 
-    if (m.kind === 'gpu' && GT2Signal.effects.includes(m.fx)) {
+    if (m.kind === 'gpu' && GpuEffects.lookup(m.fx)?.family === 'video') {
       const coverage = mkRackSlider({
         label: 'Coverage from bottom', min: 5, max: 100, value: m.spread ?? 100, suffix: '%',
         dataAttrs: { id: m.id, param: 'spread', valKey: m.id + ':spread' },
@@ -3533,7 +3500,7 @@ function init() {
       document.querySelectorAll('#gpuBendPads .bend-pad').forEach((p) => p.classList.remove('active'));
       pad.classList.add('active');
       app.circuitGpuFx = pad.dataset.fx;
-      $('circuitGpuDesc').textContent = GPU_FX_DESCS[app.circuitGpuFx] || '';
+      $('circuitGpuDesc').textContent = GpuEffects.lookup(app.circuitGpuFx)?.description || '';
     });
     pad.addEventListener('dblclick', () => {
       app.circuitGpuFx = pad.dataset.fx;
