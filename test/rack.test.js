@@ -174,6 +174,22 @@ test('Invalid or incompatible state fails before clearing the current rack', asy
   assert.equal(controller.depth, 1);
 });
 
+test('Stack and Replace reject malformed GPU effect IDs without changing the rack or undo history', async () => {
+  const { controller, calls } = fakeStudio();
+  const before = await add(controller, gpu('wireframe'));
+  calls.length = 0;
+  for (const fx of [{ toString: null }, [{ toString: null }]]) {
+    const rack = { modules: [gpu('clut_rot'), gpu(fx)] };
+    for (const replace of [false, true]) {
+      await assert.rejects(controller.apply({ rack, replace }),
+        { status: 400, message: 'Unsupported gpu setting: invalid effect ID' });
+    }
+  }
+  assert.equal(calls.length, 0);
+  assert.equal(controller.depth, 1);
+  assert.deepEqual((await controller.capture()).rack, before.rack);
+});
+
 test('A rejected Lua result rolls back partially installed modules without adding an undo step', async () => {
   const { controller, rejectOnce } = fakeStudio();
   await add(controller, gpu('clut_rot'));

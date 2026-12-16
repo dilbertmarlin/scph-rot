@@ -37,6 +37,12 @@ If a picker fails, paste the full folder path and click **Rescan**. Clear **Sear
 
 For **BIOS not found**, enter the full path to your BIOS file or choose **OpenBIOS**. If OpenBIOS fails to start, check for `openbios.bin` in `emulator/`.
 
+## A saved recipe won't load
+
+If **Stack** or **Replace** reports **Unsupported gpu setting**, the recipe contains a GPU effect ID the studio can't read or recognize. Your current rack and undo history stay intact. Try a working recipe, or rebuild the affected recipe in **Circuit Lab** and save it under a new name.
+
+If the message says **Load Gran Turismo 2 to use this effect**, the effect is valid but requires that game. Start Gran Turismo 2 and try the recipe again.
+
 ## A session stopped working
 
 If the studio says **Disconnected · Undo or Reset to restore**, try [recovery](Recovery-and-shortcuts.md) before starting another session. For read-only controls after loading an older synth save, see [Updating and backups](Updating-and-backups.md).

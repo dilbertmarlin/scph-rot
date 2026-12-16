@@ -118,9 +118,15 @@ function numeric(value, min, max, fractional = false) {
   return Math.max(min, Math.min(max, fractional ? value : Math.round(value)));
 }
 
+function describeGpuEffectId(fx) {
+  // A saved JSON object can shadow toString, even inside an array.
+  try { return String(fx); }
+  catch { return 'invalid effect ID'; }
+}
+
 function validateGpuEffect(fx, profileId) {
   const effect = GpuEffects.lookup(fx);
-  check(effect, 'Unsupported gpu setting: ' + fx);
+  check(effect, 'Unsupported gpu setting: ' + describeGpuEffectId(fx));
   check(!effect.profile || effect.profile === profileId, 'Load Gran Turismo 2 to use this effect.', 409);
   return fx;
 }

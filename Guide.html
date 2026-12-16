@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SCPH-ROT 3.3.4 · Illustrated guide</title>
+<title>SCPH-ROT 3.3.5 · Illustrated guide</title>
 <link rel="stylesheet" href="docs/guide.css">
 </head>
 <body>
 <nav id="contents" aria-label="Chapters">
-<div class="brand">SCPH-ROT <small>3.3.4</small></div>
+<div class="brand">SCPH-ROT <small>3.3.5</small></div>
 <p><a href="#Home">SCPH-ROT guide</a></p>
 <h2 id="contents-start-here">Start here</h2>
 <ul>
@@ -1564,7 +1564,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Troubleshooting" data-source-sha256="0a0d6c72c81556ebacd4458b410dcaab7d85b82afb4d8ae070216eef70d55c5c">
+<section id="Troubleshooting" data-source-sha256="7046d95bcf206e4fa0ecf58ddc2f864e241917187ee6bcebf12667b37e87d9cd">
 <h1 id="Troubleshooting-troubleshooting">Troubleshooting</h1>
 <p>Save your progress before closing PCSX-Redux or switching sessions. To test the setup without a disc, choose <strong>3D Test Scene</strong>. If the cabin appears and <strong>Wave</strong> bends it, the studio and emulator can communicate. If only one game fails, skip to the disc checks below.</p>
 <h2 id="Troubleshooting-the-studio-wont-open">The studio won't open</h2>
@@ -1610,6 +1610,9 @@ the draft for review. Do not post it.
 <p>If a picker fails, paste the full folder path and click <strong>Rescan</strong>. Clear <strong>Search games</strong>. The scanner looks four folders deep. For a multi-track disc, keep the tracks beside the cue sheet and select the <strong>CUE</strong> entry.</p>
 <p><strong>Missing game controls?</strong> Check <strong>Advanced → Laboratory → Hardware → Disc serial</strong> against the <a href="#Game-profiles">profile list</a>. The studio now follows the disc directory to find <code>SYSTEM.CNF</code> even when it lies beyond the first 2 MB, as it does on the <strong>Dead or Alive</strong> research disc. If you upgraded with a game open, relaunch the disc from the new studio.</p>
 <p>For <strong>BIOS not found</strong>, enter the full path to your BIOS file or choose <strong>OpenBIOS</strong>. If OpenBIOS fails to start, check for <code>openbios.bin</code> in <code>emulator/</code>.</p>
+<h2 id="Troubleshooting-a-saved-recipe-wont-load">A saved recipe won't load</h2>
+<p>If <strong>Stack</strong> or <strong>Replace</strong> reports <strong>Unsupported gpu setting</strong>, the recipe contains a GPU effect ID the studio can't read or recognize. Your current rack and undo history stay intact. Try a working recipe, or rebuild the affected recipe in <strong>Circuit Lab</strong> and save it under a new name.</p>
+<p>If the message says <strong>Load Gran Turismo 2 to use this effect</strong>, the effect is valid but requires that game. Start Gran Turismo 2 and try the recipe again.</p>
 <h2 id="Troubleshooting-a-session-stopped-working">A session stopped working</h2>
 <p>If the studio says <strong>Disconnected · Undo or Reset to restore</strong>, try <a href="#Recovery-and-shortcuts">recovery</a> before starting another session. For read-only controls after loading an older synth save, see <a href="#Updating-and-backups">Updating and backups</a>.</p>
 <h2 id="Troubleshooting-report-a-problem">Report a problem</h2>
@@ -1766,7 +1769,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Development" data-source-sha256="1217a293c51a298827938d3ac91b229e145b45c812de0a9e6b0a4b1fccd084c1">
+<section id="Development" data-source-sha256="154eea482d36d562242f9672c8dfa853b3bd4280efe0d08d078abae482938bf6">
 <h1 id="Development-architecture-and-development">Architecture and development</h1>
 <ul>
 <li><strong>PS1 graphics.</strong> Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.</li>
@@ -1824,6 +1827,10 @@ Node.js Host Server (server.js)
 <tr>
 <td><code>profiles.js</code></td>
 <td>Disc serials, research status, memory targets and presets for each game</td>
+</tr>
+<tr>
+<td><code>public/gpu-effects.js</code></td>
+<td>GPU effect IDs, game restrictions, pad descriptions, editable controls and GT2 preset groups shared by the server and browser</td>
 </tr>
 <tr>
 <td><code>public/gt2-signal.js</code></td>
