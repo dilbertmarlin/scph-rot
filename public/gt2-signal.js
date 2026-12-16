@@ -3,9 +3,9 @@
 // The five live passes process the RGB555 copy on its way to the studio
 // and recorder. The preset thumbnails use this same signal path.
 const GT2Signal = (() => {
-  const effects = ['gt2_fault', 'gt2_fold', 'gt2_slip', 'gt2_mosh', 'gt2_chrome'];
-  // These share rack controls with the video passes and run entirely in Lua.
-  const nativeEffects = ['gt2_car', 'gt2_wheels', 'gt2_road', 'gt2_scenery', 'gt2_camera', 'gt2_lens'];
+  const gpu = typeof module !== 'undefined' ? require('./gpu-effects') : GpuEffects;
+  const effects = gpu.all.filter(e => e.family === 'video').map(e => e.id);
+  const nativeEffects = gpu.all.filter(e => e.family === 'geometry').map(e => e.id);
   const { sin, cos, floor, abs, min, max } = Math;
   const mirror = (x, size) => {
     x = floor(x) % (2 * size);
@@ -133,7 +133,7 @@ const GT2Signal = (() => {
       for (const layer of layers) layer.prev = undefined;
     }
     function sync(modules) {
-      const active = modules.filter(m => m.kind === 'gpu' && m.enabled !== false && effects.includes(m.fx));
+      const active = modules.filter(m => m.kind === 'gpu' && m.enabled !== false && gpu.lookup(m.fx)?.family === 'video');
       layers = active.map(m => {
         const old = layers.find(l => l.id === m.id && l.fx === m.fx);
         return { ...m, phase: old?.phase ?? 0, prev: old?.prev };
