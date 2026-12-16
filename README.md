@@ -1,4 +1,4 @@
-# SCPH-ROT 3.3.4
+# SCPH-ROT 3.3.5
 
 Bend a PlayStation game's geometry, swap the textures on a wall, or make a room pulse to the bass. SCPH-ROT is a live glitch studio for the original PlayStation. PCSX-Redux runs the game on your computer while you control the effects from a browser.
 
