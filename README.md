@@ -1,4 +1,4 @@
-# SCPH-ROT 3.3.3
+# SCPH-ROT 3.3.4
 
 Bend a PlayStation game's geometry, swap the textures on a wall, or make a room pulse to the bass. SCPH-ROT is a live glitch studio for the original PlayStation. PCSX-Redux runs the game on your computer while you control the effects from a browser.
 
@@ -45,7 +45,7 @@ See [which games and discs we've researched](https://github.com/dilbertmarlin/sc
 
 Follow the [illustrated walkthrough](https://github.com/dilbertmarlin/scph-rot/wiki/Walkthrough) from a clean checkpoint to a recorded performance. The [Wiki](https://github.com/dilbertmarlin/scph-rot/wiki) covers effects, audio routing, memory tools and shortcuts. Choose **Help → Illustrated guide** in the studio or open `Guide.html` offline. Keep the `docs` and `public` folders beside it for the pictures.
 
-In **Settings**, check for updates or save a backup before upgrading. Coming from 3.1.1 or earlier? [Copy your existing saves and settings](docs/Updating-and-backups.md) into the new folder.
+In **Settings**, check for updates or save a backup before upgrading. Follow the [upgrade guide](docs/Updating-and-backups.md) to check saved macros for duplicate effects or copy saves from 3.1.1 and earlier.
 
 Built by [dilbertmarlin](https://github.com/dilbertmarlin) with [contributors](https://github.com/dilbertmarlin/scph-rot/graphs/contributors). Thanks to [plmn95](https://github.com/plmn95) for Apple Silicon support.
 
