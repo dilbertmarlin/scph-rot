@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SCPH-ROT 3.3.3 · Illustrated guide</title>
+<title>SCPH-ROT 3.3.4 · Illustrated guide</title>
 <link rel="stylesheet" href="docs/guide.css">
 </head>
 <body>
 <nav id="contents" aria-label="Chapters">
-<div class="brand">SCPH-ROT <small>3.3.3</small></div>
+<div class="brand">SCPH-ROT <small>3.3.4</small></div>
 <p><a href="#Home">SCPH-ROT guide</a></p>
 <h2 id="contents-start-here">Start here</h2>
 <ul>
@@ -1394,7 +1394,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Workspaces" data-source-sha256="3f01750a21fa0dbd9aea1388322b5ebf91d655b7ca2cf5a43130dbe37f368b25">
+<section id="Workspaces" data-source-sha256="88b2def0ec99f7789caf9c7872785a78ad5b2502f16ac1d9a128328fd0b1ee6d">
 <h1 id="Workspaces-workspaces">Workspaces</h1>
 <p>Select <strong>Advanced</strong> below the monitor to see all three workspaces. Each workspace remembers the last tab you used while the studio stays open. The monitor, capture tools and recovery buttons stay in place when you switch.</p>
 <div class="table"><table>
@@ -1422,7 +1422,8 @@ the draft for review. Do not post it.
 <p>On a narrow window the workspaces move below the monitor. Scroll down to reach the tools. On a wide window, drag the divider to resize the monitor or double-click it to reset.</p>
 <h2 id="Workspaces-live-performance-and-midi">Live performance and MIDI</h2>
 <p><strong>Live.</strong> Star presets in <strong>Studio → Effects</strong> to choose your pads. The same mix fader appears in <strong>Performance → Live</strong> once both A/B slots are filled.</p>
-<p><strong>Macros.</strong> Each of the eight sliders controls one setting. <strong>↻</strong> follows the current controls, so adding or bypassing a layer can change what a slider does. Choose a named control from the menu to keep that assignment fixed. If the control is unavailable, the slider shows <strong>Offline</strong> until the control returns or you choose another one. <a href="#Effects-gran-turismo-2">See how Total Wreck uses all eight sliders</a>.</p>
+<p><strong>Macros.</strong> Each of the eight sliders controls one setting. <strong>↻</strong> follows the active controls, so adding or bypassing a layer can change what a slider does. Choose a control by name to keep the slider assigned to it during bypass. <a href="#Effects-gran-turismo-2">See how Total Wreck uses all eight sliders</a>.</p>
+<p><strong>Two copies of the same effect.</strong> In Gran Turismo 2, stack <strong>Accordion Body</strong> twice. Assign one slider to <strong>speed</strong> and another to <strong>speed (2)</strong>. Bypass the first copy in the Active Signal Rack. Its slider shows <strong>Offline</strong> and ignores MIDI input. The second slider still controls the second copy. Click <strong>BYP</strong> to bring the first copy and its slider back. If you delete or reorder copies, check the assignments again.</p>
 <p><strong>MIDI.</strong> Go to <strong>Performance → MIDI → Connect MIDI</strong>, choose a macro, pad or the A/B fader, click <strong>Learn</strong>, then move a CC knob or play a note. Leaving the tab cancels Learn. Existing mappings keep working. Web MIDI requires a compatible browser and permission.</p>
 <h2 id="Workspaces-restore-a-recent-edit-or-audition-variations">Restore a recent edit or audition variations</h2>
 <p><strong>Studio → Scenes → Corruption history</strong> keeps up to 12 temporary PS1 snapshots with thumbnails. Use <strong>Keep frame</strong> or leave <strong>Auto-capture after edits</strong> on. Restoring a frame replaces the current undo stack. Save a scene before switching programs or reloading the browser if you want to keep it.</p>
@@ -1617,7 +1618,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Updating-and-backups" data-source-sha256="9fc2fecf5b4d94a2d2a0e88e1aed9f13a0ccb237a49c30e9a0f8c17a46551ead">
+<section id="Updating-and-backups" data-source-sha256="e78cbc35451bd396bf6f9ae05d7ad0eace08c62c2e72fb67f7f6f5f41ae7338f">
 <h1 id="Updating-and-backups-updating-and-backups">Updating and backups</h1>
 <h2 id="Updating-and-backups-check-for-updates">Check for updates</h2>
 <p>Open <strong>Settings → Updates</strong> and choose <strong>Check now</strong>. The studio also checks GitHub for a stable release when you open it, at most once every 24 hours per browser profile and studio address. Turn off the checkbox to check manually. Offline sessions still work.</p>
@@ -1636,6 +1637,7 @@ the draft for review. Do not post it.
 <li>Follow <a href="#Setup">Setup</a> and open the new studio. Before starting a game or built-in session, choose <strong>Settings → Restore backup...</strong> if you have a backup file. Only use your own trusted files. Confirm the restore and let the studio reload.</li>
 <li>Verify the games folder and BIOS paths, open a bookmark and check your recipes. Keep the old installation until everything you need is working.</li>
 </ol>
+<p><strong>Saved macros from 3.3.3 or earlier.</strong> Did you assign a <a href="#Workspaces-live-performance-and-midi">Live macro</a> while an earlier copy of the same effect was bypassed? Enable all copies and select the intended control again in that slider before using MIDI. Older versions counted only active copies, so the saved number can point to a different layer or show <strong>Offline</strong>.</p>
 <p><strong>Gran Turismo 2 users upgrading from 3.3.2.</strong> Check your <a href="#Workspaces-live-performance-and-midi">Live macros</a> before using a MIDI controller. Automatic slots now skip <strong>Spread</strong> on PS1 geometry layers. If a fixed assignment to one of those controls shows <strong>Offline</strong>, choose <strong>Strength</strong> or <strong>Speed</strong> in that slot. Your saved scenes and recipes still work.</p>
 <p>A restore replaces each included catalog as a whole. Save a fresh backup first if the destination already has work you want to keep. Replaced files are copied into a new <code>studio-data/recovery-…/</code> folder, including any replaced emulator states under <code>pcsx-redux/</code>. Browser settings are separate, so keep that fresh backup too.</p>
 <h2 id="Updating-and-backups-older-synth-sessions">Older synth sessions</h2>

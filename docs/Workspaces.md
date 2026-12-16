@@ -14,7 +14,9 @@ On a narrow window the workspaces move below the monitor. Scroll down to reach t
 
 **Live.** Star presets in **Studio → Effects** to choose your pads. The same mix fader appears in **Performance → Live** once both A/B slots are filled.
 
-**Macros.** Each of the eight sliders controls one setting. **↻** follows the current controls, so adding or bypassing a layer can change what a slider does. Choose a named control from the menu to keep that assignment fixed. If the control is unavailable, the slider shows **Offline** until the control returns or you choose another one. [See how Total Wreck uses all eight sliders](Effects.md#gran-turismo-2).
+**Macros.** Each of the eight sliders controls one setting. **↻** follows the active controls, so adding or bypassing a layer can change what a slider does. Choose a control by name to keep the slider assigned to it during bypass. [See how Total Wreck uses all eight sliders](Effects.md#gran-turismo-2).
+
+**Two copies of the same effect.** In Gran Turismo 2, stack **Accordion Body** twice. Assign one slider to **speed** and another to **speed (2)**. Bypass the first copy in the Active Signal Rack. Its slider shows **Offline** and ignores MIDI input. The second slider still controls the second copy. Click **BYP** to bring the first copy and its slider back. If you delete or reorder copies, check the assignments again.
 
 **MIDI.** Go to **Performance → MIDI → Connect MIDI**, choose a macro, pad or the A/B fader, click **Learn**, then move a CC knob or play a note. Leaving the tab cancels Learn. Existing mappings keep working. Web MIDI requires a compatible browser and permission.
 
