@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SCPH-ROT 3.4.1 · Illustrated guide</title>
+<title>SCPH-ROT 3.4.2 · Illustrated guide</title>
 <link rel="stylesheet" href="docs/guide.css">
 </head>
 <body>
 <nav id="contents" aria-label="Chapters">
-<div class="brand">SCPH-ROT <small>3.4.1</small></div>
+<div class="brand">SCPH-ROT <small>3.4.2</small></div>
 <p><a href="#Home">SCPH-ROT guide</a></p>
 <h2 id="contents-start-here">Start here</h2>
 <ul>
@@ -483,7 +483,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-corruption" data-source-sha256="f2b547372a7c031c3f984061153d0f3de98a0ce403ee6eba7fb85801e60b04a9">
+<section id="Game-corruption" data-source-sha256="8431ebfa211212df15b1fecb6788aa55d8637b25750817fcb14143ba7f44bfe9">
 <h1 id="Game-corruption-corrupting-games">Corrupting games</h1>
 <p>Start with the part of the game you want to change. The <strong>Apply to</strong> row, the <strong>Memory Target</strong> buttons and the rack address different parts of the PS1.</p>
 <div class="table"><table>
@@ -509,6 +509,11 @@ the draft for review. Do not post it.
 <td>How a texture wraps around a model</td>
 <td><strong>Instant Effects → UV Barcode Tear</strong></td>
 <td>Stretches or repeats strips by changing texture coordinates.</td>
+</tr>
+<tr>
+<td>Streaks that move with a surface</td>
+<td><strong>Surfaces → Pixel Sort</strong></td>
+<td>Rearranges the original pixels in the texture the game draws.</td>
 </tr>
 <tr>
 <td>Pixels in one texture or screen region</td>
@@ -537,6 +542,14 @@ the draft for review. Do not post it.
 <li><strong>Textures</strong> lists the pages and palettes found in the current polygon lists. Indexed textures use a color lookup table (CLUT). <strong>Cycle palette</strong> changes every surface sharing that palette. <strong>Target VRAM</strong> selects the source words for inspection.</li>
 </ol>
 <p>Pre-rendered movies, sprites and games that reuse packet memory can leave few matches. Try another frame, or choose <strong>Textures → Decode a Video Memory selection</strong>. Drag over the raw data in Video Memory, choose 4, 8 or 15 bits per pixel and enter the CLUT origin for indexed textures. Check the decoded preview before writing.</p>
+<h2 id="Game-corruption-sort-a-texture">Sort a texture</h2>
+<ol>
+<li>In the <strong>3D Test Scene</strong>, save a checkpoint. Open <strong>Advanced → Studio → Effects → Surfaces → Textures</strong>. Choose the thumbnail with the cabin door and windows. The preview should show a 128 × 128 texture at VRAM 448, 0. In a game, use <strong>Pick</strong> to select a textured wall or model.</li>
+<li>Choose <strong>Pixel Sort</strong>. Set <strong>Bright end</strong> to <strong>Down</strong> and <strong>Amount</strong> to 88. Click <strong>Sort texture</strong>. Resume the game if paused and turn the camera. The streaks stay on the wall in PCSX-Redux. Other objects using the same texture change too.</li>
+<li>Press <strong>U</strong> to restore the texture. Try <strong>Right</strong> for horizontal streaks, or switch to <strong>Brush</strong> and drag over part of a surface. Directions follow the texture, so a rotated wall can show streaks at a different angle.</li>
+</ol>
+<p>Raise <strong>Amount</strong> to include darker pixels. At 100, the sort reaches every brightness level. Transparent pixels, changes in the PS1 transparency bit and gaps in a brush stroke split the streaks. If nothing moves, try the opposite direction or another area.</p>
+<p>Each click writes once to video memory. A game can reload the texture and replace your edit. Pixel Sort needs a checkpoint and a current GPU scan. If the selection overlaps a detected screen buffer or its own palette, choose a smaller area or another texture.</p>
 <h2 id="Game-corruption-game-profiles-and-3d-controls">Game profiles and 3D controls</h2>
 <p>Check the badge beside <strong>Instant Effects</strong>. The studio reads the boot serial from the disc's <code>SYSTEM.CNF</code> file when available and falls back to serial detection in emulated RAM. A filename alone cannot activate special controls. See <a href="#Game-profiles">Game profiles and research</a> for recognized serials and the editions used to map each game.</p>
 <p>A recognized game adds controls below the monitor and named memory targets. Other titles use <strong>GPU Auto-Detect</strong>. Start with the generic GPU presets, then scan for targets in <a href="#Memory">Laboratory</a>. You can <a href="#Adding-a-game-with-an-LLM">use an LLM to develop a new profile</a> from your findings.</p>
@@ -639,7 +652,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Effects" data-source-sha256="50bae8aee9407cd4c3ab24d939f16db95a335a2a5b4a7f229ff621072484ef95">
+<section id="Effects" data-source-sha256="c018d6e7ad4c2ff25bd93bb918920d65dcaec92016fd8516dcc1f3ed7becbbaf">
 <h1 id="Effects-effects">Effects</h1>
 <p>Try <strong>3D Test Scene → Wave</strong> at 55% and watch the edges of the cabin. Click <strong>Clear</strong>. To keep those edges straight while the paint moves, add <strong>Liquid UVs</strong> in Circuit Lab. The first effect moves the corners of polygons. The second moves the texture on them.</p>
 <p>In a game, start in a textured 3D area. Menus and movies may barely respond. <strong>Save Checkpoint</strong> before editing memory. <strong>Undo</strong> reverses the last change and <strong>Reset to Clean</strong> returns to your checkpoint. <strong>Stop All</strong> ends active effects and clears rack history. Some changes to memory can remain.</p>
@@ -1060,6 +1073,7 @@ the draft for review. Do not post it.
 </table></div>
 <h2 id="Effects-edit-a-texture-or-video-memory">Edit a texture or video memory</h2>
 <p><strong>Surfaces → Pick</strong> finds a texture under the pointer. Choose <strong>Bit rotate</strong> to alter colors or palette indices, <strong>Row slip</strong> to slide rows sideways, or <strong>Mosaic</strong> to group pixels into blocks. Click <strong>Corrupt</strong> for the texture or use <strong>Brush</strong> on a smaller area. <strong>Cycle palette</strong> changes colors everywhere that palette is shared.</p>
+<p><strong><a href="#Game-corruption-sort-a-texture">Pixel Sort</a></strong> orders consecutive texture pixels by brightness along a row or column. <strong>Bright end</strong> chooses which way the lighter colors move. For 4-bit and 8-bit textures, the studio looks up colors in the palette and moves the individual indices in VRAM. The palette stays intact. For 15-bit textures, it moves the colors directly. The game draws the changed texture even with every Studio video layer off.</p>
 <p><strong>Bend live</strong> limits <strong>Spikes</strong>, <strong>Gravity melt</strong>, <strong>Liquid UV</strong> or <strong>Cubist snap</strong> to polygons using the selected texture area. <strong>Stop bend</strong> ends the live effect.</p>
 <h3 id="Effects-glitch-warp">Glitch &amp; Warp</h3>
 <p>Choose an <strong>Apply to</strong> region. Under <strong>Live Texture &amp; Video FX</strong>, start with <strong>Apply Effect Once</strong>. Try <strong>Live</strong> if the game keeps repainting the area.</p>
@@ -1089,7 +1103,7 @@ the draft for review. Do not post it.
 </tr>
 <tr>
 <td>Pixel Melt</td>
-<td>Sorts bright runs of pixels by brightness along each row. Higher intensity includes darker pixels.</td>
+<td>Sorts raw 16-bit VRAM words along each row as if they were direct colors. On indexed textures each word holds several pixels. Use <strong>Surfaces → Pixel Sort</strong> to sort those pixels individually.</td>
 </tr>
 </tbody>
 </table></div>

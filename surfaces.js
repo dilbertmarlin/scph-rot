@@ -4,7 +4,7 @@
 // selection, write and undo APIs count 16-bit words.
 const W = 1024, H = 512;
 const bends = ['gravity_melt', 'spike_extrude', 'liquid_uv', 'cubist_snap'];
-const modes = ['rot', 'slip', 'pixel', 'palette'];
+const modes = ['rot', 'slip', 'pixel', 'palette', 'sort'];
 function check(ok, error, status = 400) {
   if (!ok) throw Object.assign(new Error(error), {status});
 }
@@ -34,9 +34,11 @@ function valueAt(vram, m, u, v) {
   if (!m.palette) return word;
   return (word >>> ((u % m.pack) * m.depth)) & (m.palette.width - 1);
 }
-function colorAt(vram, m, u, v) {
-  const value = valueAt(vram, m, u, v);
+function resolveColor(vram, m, value) {
   return !m.palette ? value : vram.readUInt16LE((m.palette.y * W + m.palette.x + value) * 2);
+}
+function colorAt(vram, m, u, v) {
+  return resolveColor(vram, m, valueAt(vram, m, u, v));
 }
 
 function decode(vram, m, limit = 256) {
@@ -224,14 +226,71 @@ function readRect(vram, r) {
   }
   return out;
 }
-function edit(vram, m, mode, strength, painted) {
+function overlaps(a, b) {
+  return a.x < b.x+b.width && b.x < a.x+a.width && a.y < b.y+b.height && b.y < a.y+a.height;
+}
+
+// Sort the original texture values (indices on a paletted page) by their
+// resolved PS1 colors. A run never crosses a brush gap or changes transparency.
+function sortTexture(vram, m, strength, painted, direction, write) {
+  check(['right','left','down','up'].includes(direction), 'Invalid pixel sort direction.');
+  check(!m.palette || !overlaps(m.rect, m.palette), 'The selection overlaps its palette. Pick a smaller area.', 409);
+  const vertical = direction === 'down' || direction === 'up';
+  const order = direction === 'up' || direction === 'left' ? -1 : 1;
+  const cutoff = (100 - strength) * 31; // RGB555 luma scaled to 0..3100
+  const length = vertical ? m.height : m.width;
+  const lines = vertical ? m.width : m.height;
+  const run = [];
+  for (let line = 0; line < lines; line++) {
+    function flush(end) {
+      if (run.length > 1) {
+        run.sort((a,b) => order * (a.light - b.light));
+        for (let k = 0; k < run.length; k++) {
+          const pos = end - run.length + k;
+          write(m.u + (vertical ? line : pos), m.v + (vertical ? pos : line), run[k].value);
+        }
+      }
+      run.length = 0;
+    }
+    let highBit;
+    for (let pos = 0; pos < length; pos++) {
+      const u = m.u + (vertical ? line : pos), v = m.v + (vertical ? pos : line);
+      if (painted && !painted.has((v << 8) | u)) { flush(pos); continue; }
+      const value = valueAt(vram, m, u, v);
+      const color = resolveColor(vram, m, value);
+      const light = 3 * (color & 31) + 6 * ((color >> 5) & 31) + ((color >> 10) & 31);
+      // Zero is transparent. 0x8000 is visible black. Leave the PS1
+      // semi-transparency bit at its original position in both formats.
+      if (color === 0 || light * 10 < cutoff) { flush(pos); continue; }
+      if (run.length && highBit !== (color & 0x8000)) flush(pos);
+      highBit = color & 0x8000;
+      run.push({value, light});
+    }
+    flush(length);
+  }
+}
+
+function edit(vram, m, mode, strength, painted, direction = 'right') {
   check(modes.includes(mode) && integer(strength,100) && strength > 0, 'Invalid corruption controls.');
   const palette = mode === 'palette';
   check(!palette || (m.palette && !painted), 'Palette rotation requires an indexed texture.');
   const rect = palette ? m.palette : m.rect;
   const before = readRect(vram, rect), data = Buffer.from(before);
   let changed = 0;
-  if (palette) {
+  const mask = (1 << m.depth)-1;
+  function write(u, v, next) {
+    const at = ((v-m.v)*rect.width + m.x + Math.floor(u / m.pack) - rect.x)*2;
+    const shift = (u % m.pack)*m.depth;
+    const word = data.readUInt16LE(at);
+    const updated = (word & ~(mask << shift)) | ((next & mask) << shift);
+    if (word === updated) return;
+    data.writeUInt16LE(updated, at);
+    changed++;
+  }
+  if (mode === 'sort') {
+    sortTexture(vram, m, strength, painted, direction, write);
+    check(changed, 'No pixels moved. Raise Amount, change direction or pick another texture.', 409);
+  } else if (palette) {
     // Leave transparent entries in place. Palette aliases on other pages
     // deliberately see the same edit.
     const slots = [];
@@ -243,28 +302,23 @@ function edit(vram, m, mode, strength, painted) {
       data.writeUInt16LE(next,slot*2);
     });
   } else {
-    const delta = Math.ceil(strength * (m.depth-1) / 100), mask = (1 << m.depth)-1;
+    const delta = Math.ceil(strength * (m.depth-1) / 100);
     const size = 1 + Math.ceil(strength / 6);
     for (let row=0;row<m.height;row++) {
       const slip = Math.round(Math.sin(row * 0.33) * strength * m.width / 300);
       for (let col=0;col<m.width;col++) {
         const u = col+m.u, v=row+m.v;
         if (painted && !painted.has((v<<8)|u)) continue;
-        const orig = valueAt(vram,m,u,v);
         let next;
         if (mode === 'rot') {
-          const bits = orig & mask;
+          const bits = valueAt(vram,m,u,v) & mask;
           next = ((bits << delta) | (bits >>> (m.depth-delta))) & mask;
         } else if (mode === 'slip') {
           next = valueAt(vram,m,m.u+(col+slip+m.width)%m.width,v);
         } else {
           next = valueAt(vram,m,m.u+col-col%size,m.v+row-row%size);
         }
-        if ((orig & mask) === (next & mask)) continue;
-        const at = (row*rect.width + m.x + Math.floor(u / m.pack) - rect.x)*2;
-        const shift = (u % m.pack)*m.depth;
-        data.writeUInt16LE((data.readUInt16LE(at) & ~(mask << shift)) | ((next & mask) << shift), at);
-        changed++;
+        write(u, v, next);
       }
     }
   }
@@ -272,7 +326,7 @@ function edit(vram, m, mode, strength, painted) {
   return {rect, before, data, changed};
 }
 
-function createSurfaces({ engine, getRawRam, getRawVram, postVramRect, getCurrentGameIdentity,
+function createSurfaces({ engine, getRawRam, getRawVram, postVramRect, getCurrentGameIdentity, getFramebuffers,
   ensureCheckpoint, pcsxLua, rackController, readJson, sendJson }) {
   async function bend(selection) {
     const params = selection == null ? {fx:'off'} : {
@@ -305,7 +359,7 @@ function createSurfaces({ engine, getRawRam, getRawVram, postVramRect, getCurren
       if (input.x != null || input.y != null) {
         const x=Number(input.x), y=Number(input.y);
         check(integer(x,frame.width-1) && integer(y,frame.height-1), 'Pick a point inside the picture.');
-        const color = frame.bpp === 0 ? frame.pixels.readUInt16LE((y*frame.width+x)*2) : null;
+        const color = frame.bpp === 0 && !frame.studioProcessed ? frame.pixels.readUInt16LE((y*frame.width+x)*2) : null;
         pick = {x,y,color};
       }
       const [ram,vram] = await Promise.all([getRawRam(),getRawVram()]);
@@ -345,15 +399,35 @@ function createSurfaces({ engine, getRawRam, getRawVram, postVramRect, getCurren
         mask = projectStroke(packets,m,input.stroke,input.radius,frame.width,frame.height);
       }
       verify();
-      if (!engine.hasCheckpoint) await ensureCheckpoint();
+      const sorting = input.mode === 'sort';
+      async function checkTextureTarget() {
+        const buffers = await getFramebuffers();
+        verify();
+        check(engine.latestFrame?.bpp === 0 && buffers?.length,
+          'Wait for a game scene with a live GPU scan before sorting.', 409);
+        check(!buffers.some(r => overlaps(r, m.rect)),
+          'Pixel Sort needs a texture outside the screen buffers. Pick another surface.', 409);
+      }
+      if (sorting) {
+        await checkTextureTarget();
+        if (!engine.hasCheckpoint && !engine.hasDiskCheckpoint) {
+          await ensureCheckpoint();
+          verify();
+          check(engine.hasCheckpoint || engine.hasDiskCheckpoint, 'Save a checkpoint before sorting this texture.', 409);
+        }
+      } else if (!engine.hasCheckpoint) {
+        await ensureCheckpoint();
+        verify();
+      }
       const vram = await getRawVram();
       verify();
-      const result = edit(vram,m,input.mode,input.strength,mask);
+      const result = edit(vram,m,input.mode,input.strength,mask,input.direction);
       const {x,y,width,height} = result.rect;
       await postVramRect(x,y,width,height,result.data);
       const undo = result.before;
       rackController.record({...before, restorePixels:async () => {
         verify();
+        if (sorting) await checkTextureTarget();
         await postVramRect(x,y,width,height,undo);
       }});
       return sendJson(res,{ok:true,changed:result.changed});
