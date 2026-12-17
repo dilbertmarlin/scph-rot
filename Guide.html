@@ -1796,7 +1796,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Development" data-source-sha256="154eea482d36d562242f9672c8dfa853b3bd4280efe0d08d078abae482938bf6">
+<section id="Development" data-source-sha256="ecbf2243d514dfa8c377a904db4eb3a8a95fcaee90526a4af977ed8cdc6ae691">
 <h1 id="Development-architecture-and-development">Architecture and development</h1>
 <ul>
 <li><strong>PS1 graphics.</strong> Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.</li>
@@ -1857,11 +1857,15 @@ Node.js Host Server (server.js)
 </tr>
 <tr>
 <td><code>public/gpu-effects.js</code></td>
-<td>GPU effect IDs, game restrictions, pad descriptions, editable controls and GT2 preset groups shared by the server and browser</td>
+<td>GPU effect IDs, game restrictions, pad descriptions, editable controls and preset groups shared by the server and browser</td>
 </tr>
 <tr>
 <td><code>public/gt2-signal.js</code></td>
-<td>Gran Turismo 2 <strong>Studio video</strong> effects on the 15-bit picture sent to the studio and recorder</td>
+<td><strong>Studio video</strong> processing for 15-bit frames from games and the 3D Test Scene, plus the separate GT2 texture helpers</td>
+</tr>
+<tr>
+<td><code>public/chaos-effects.js</code> and <code>public/chaos.js</code></td>
+<td>Seeded layer selection and locks, panel controls, timer and beat sync for <strong>Chaos</strong></td>
 </tr>
 <tr>
 <td><code>lua/glitch_bridge.lua</code></td>
