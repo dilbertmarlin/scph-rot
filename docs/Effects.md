@@ -42,7 +42,7 @@ Watch **PS1 Screen** in the studio. These layers process the incoming 15-bit pic
 ### Chaos mode
 
 1. Choose **Save Checkpoint** in a game or the **3D Test Scene**. Open **Advanced → Studio → Chaos**. Leave **Layers** on **Studio video** and try **Roll once** at 45%. Each roll picks a mix and varies strength, speed and coverage.
-2. Choose **Lock** beside a layer you like. Its button changes to **Held**. Roll again to vary the others. Click **Held** to release it.
+2. Choose **Lock** beside a layer you like. Its button changes to **Held**. Roll again to vary the others. Held video layers and active video layers you added by hand keep their animation and trails. For example, watch **Slipstream** carry the trail of a moving object across a roll. Each new layer starts fresh, even if it uses the same effect. Click **Held** to release the lock.
 3. For a heavier mix, choose **Video + PS1 polygons** and set **Intensity** to 90%. At this level a roll can combine all five video layers with two PS1 effects such as **Twist** and **Shatter**. Watch a moving 3D scene to see the polygon changes. Locked PS1 layers carry over if you switch back to video.
 4. Set **Change every** to **2 seconds** and choose **Start auto**. Try **2 beats** with **Demo Beat**, a song or a mic. The meter responds to bass hits. Choose **Start auto** again if you changed the source. **Pause auto** holds the current mix while the effects keep moving.
 5. Name the mix and choose **Save recipe**. This pauses automatic changes and saves the entire rack, including your manual layers. To recall it, choose **Studio → Effects → Circuit Lab → Glitch Recipes → Replace**. A recipe restores the layer settings. The live picture, frame history, music, locks and automatic changes depend on the session.
