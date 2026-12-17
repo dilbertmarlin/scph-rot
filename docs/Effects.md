@@ -171,6 +171,8 @@ Open **Circuit Lab → GPU**. Choose a pad, set **Bend Strength**, **Motion Spee
 
 **Surfaces → Pick** finds a texture under the pointer. Choose **Bit rotate** to alter colors or palette indices, **Row slip** to slide rows sideways, or **Mosaic** to group pixels into blocks. Click **Corrupt** for the texture or use **Brush** on a smaller area. **Cycle palette** changes colors everywhere that palette is shared.
 
+**[Pixel Sort](Game-corruption.md#sort-a-texture)** orders consecutive texture pixels by brightness along a row or column. **Bright end** chooses which way the lighter colors move. For 4-bit and 8-bit textures, the studio looks up colors in the palette and moves the individual indices in VRAM. The palette stays intact. For 15-bit textures, it moves the colors directly. The game draws the changed texture even with every Studio video layer off.
+
 **Bend live** limits **Spikes**, **Gravity melt**, **Liquid UV** or **Cubist snap** to polygons using the selected texture area. **Stop bend** ends the live effect.
 
 ### Glitch & Warp
@@ -183,7 +185,7 @@ Choose an **Apply to** region. Under **Live Texture & Video FX**, start with **A
 | VHS Tear | Shifts rows sideways with a mix of waves and jitter. |
 | Neon Shift | Rotates bits in the selected pixels. Adjust **Color Warp** to change the rotation. |
 | Scramble | Swaps values at random locations. On a palette, this redistributes colors across every texture that uses it. |
-| Pixel Melt | Sorts bright runs of pixels by brightness along each row. Higher intensity includes darker pixels. |
+| Pixel Melt | Sorts raw 16-bit VRAM words along each row as if they were direct colors. On indexed textures each word holds several pixels. Use **Surfaces → Pixel Sort** to sort those pixels individually. |
 
 **Images** lets you import a picture or generate **Neon Plasma**, **Retro Grid** or **Glitch Bars**. Choose your target first because loading a picture can apply it immediately. **PS1 Retro Crunch** reduces color detail, **Color Glitch** shifts bits and **VHS Tear** offsets rows.
 

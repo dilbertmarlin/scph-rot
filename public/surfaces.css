@@ -38,6 +38,10 @@
 #surfaceBody, #surfaceDetail { display: grid; min-width: 0; gap: 6px; }
 #surfaceBody { padding: 6px; }
 #surfaceGuide, #surfaceCount { color: var(--muted); }
+#surfaceSort { background: var(--well); padding: 6px; }
+#surfaceSort label { white-space: nowrap; }
+#surfaceDirection { width: auto; min-width: 0; }
+#surfaceSort p { margin: 4px 0 0; color: var(--muted); }
 #surfaceManual { background: var(--card); padding: 4px; }
 #surfaceManual summary { cursor: pointer; }
 #surfaceManual p { color: var(--muted); padding: 4px 0; }

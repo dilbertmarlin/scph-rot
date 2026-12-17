@@ -13,6 +13,10 @@ Use a pull request for our own updates to `main`, including documentation, CI an
 
 Reserve direct pushes to `main` and administrator overrides for emergencies or minor administrative fixes. Use either only with explicit approval for that exception. Never force-push.
 
+## Game corruption effects
+
+New game corruption effects must change data the emulated game uses, such as texture data in VRAM, game state in RAM or PS1 drawing commands. Do not simulate corruption by filtering the finished frame or drawing a browser overlay.
+
 ## Game profile contributions
 
 When helping a contributor research or add a PS1 game profile, prepare the submission for them. Read `.github/ISSUE_TEMPLATE/game_profile.md` and fill in its Markdown body from the actual diff, test output and observations the contributor supplied. Follow the instructions in the template. Return a suggested title and a complete pull request description for working code, or an issue draft for partial findings. A separate issue is optional. Leave unknowns explicit and let the contributor review the draft before posting anything. See `docs/Adding-a-game-with-an-LLM.md` for the research workflow.

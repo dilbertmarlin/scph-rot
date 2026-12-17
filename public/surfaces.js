@@ -27,8 +27,22 @@ window.SurfaceTools = window.Surfaces = (() => {
           <option value="rot">Bit rotate</option>
           <option value="slip">Row slip</option>
           <option value="pixel">Mosaic</option>
+          <option value="sort">Pixel Sort</option>
         </select>
         <label>Amount <input type="range" min="1" max="100" value="45" id="surfaceAmount"><output for="surfaceAmount">45</output></label>
+      </div>
+      <div id="surfaceSort" hidden>
+        <div class="surface-row">
+          <label>Bright end
+            <select id="surfaceDirection">
+              <option value="right">Right →</option>
+              <option value="left">Left ←</option>
+              <option value="down">Down ↓</option>
+              <option value="up">Up ↑</option>
+            </select>
+          </label>
+        </div>
+        <p>Sort the texture in PS1 VRAM. Raise Amount to include darker pixels and make longer streaks.</p>
       </div>
       <label id="surfaceAutoRow"><input type="checkbox" id="surfaceAuto"> Corrupt immediately on pick</label>
       <div class="surface-row" id="surfaceBrushRow" hidden>
@@ -229,6 +243,7 @@ window.SurfaceTools = window.Surfaces = (() => {
   async function corrupt(mode, stroke) {
     const m = selected;
     const params = {...fields(m),mode,strength:strength()};
+    if (mode === 'sort') params.direction = $('surfaceDirection').value;
     if (stroke) Object.assign(params,{...size(),stroke,radius:radius()});
     const result = await request('edit',params,true);
     await choose(m);
@@ -260,6 +275,20 @@ window.SurfaceTools = window.Surfaces = (() => {
   for (const slider of panel.querySelectorAll('input[type=range]')) {
     slider.oninput = () => { slider.nextElementSibling.value = slider.value; };
   }
+  // A useful brightness cutoff on a dark texture needs a higher starting
+  // amount than a bit rotation. Remember the two settings independently.
+  let alternateAmount = 85;
+  $('surfaceMode').onchange = () => {
+    const sorting = $('surfaceMode').value === 'sort';
+    if ($('surfaceSort').hidden === sorting) {
+      const amount = $('surfaceAmount');
+      [amount.value, alternateAmount] = [alternateAmount, amount.value];
+      amount.oninput();
+    }
+    $('surfaceSort').hidden = !sorting;
+    $('surfaceEdit').textContent = sorting ? 'Sort texture' : 'Corrupt';
+    say('');
+  };
   $('surfaceRescan').onclick = () => run(() => scan());
   $('surfaceManual').ontoggle = () => {
     if ($('surfaceManual').open && tool === 'textures') $('viewMemory').click();

@@ -2781,6 +2781,11 @@ const rackController = createRackController({
 });
 const surfaceRoute = require('./surfaces')({
   engine, getRawRam, getRawVram, postVramRect, getCurrentGameIdentity,
+  async getFramebuffers() {
+    const { freshScan, gpuInfo } = await refreshGameProfileAndVram(true);
+    if (!freshScan || !gpuInfo?.framebuffers?.length) return null;
+    return [...getScreenFbRects(), ...gpuInfo.framebuffers];
+  },
   ensureCheckpoint, pcsxLua, rackController, readJson, sendJson,
 });
 const analyze = require('./analyze')({
