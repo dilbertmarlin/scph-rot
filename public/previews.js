@@ -260,36 +260,63 @@ window.Previews = (() => {
     return new Uint8Array(words.buffer);
   }
 
-  let roadFrames;
-  const roadPreviews = new Map();
-  // Native mesh and camera presets run in the emulator. Illustrate them
-  // separately from the studio layers that process the live video signal.
-  function racingPreset(p) {
-    const canvas = make(128,80), ctx = canvas.getContext('2d');
-    let image = roadPreviews.get(p.id);
-    if (!image) {
-      let pixels;
-      if (GpuEffects.presetGroup(p.action) !== 'video') {
-        pixels = twilightRun(5, p.id);
-      } else {
-        roadFrames ??= Array.from({length:8}, (_,i) => twilightRun(i));
-        const bends = p.action.type === 'circuit_gpu_combo' ? p.action.bends : [p.action];
-        const signal = GT2Signal.create();
-        signal.sync(bends.map((bend,i) => ({ ...bend, id:i+1, kind:'gpu', enabled:true })));
-        pixels = new Uint8Array(128*80*2);
-        roadFrames.forEach((frame,i) => {
-          pixels.set(frame);
-          signal.process({width:128, height:80, bpp:0, frameNum:i+1, pixels});
-        });
+  // Pan into the same crop as the other pads. Moving footage gives the
+  // temporal effects a history to sample. Read the artwork only once.
+  function alpinePan() {
+    const ctx = make(156,80).getContext('2d');
+    ctx.drawImage(art,57,49,263,135,0,0,156,80);
+    const { data } = ctx.getImageData(0,0,156,80);
+    return Array.from({length:8}, (_,t) => {
+      const words = new Uint16Array(128*80);
+      for (let y=0; y<80; y++) {
+        for (let x=0; x<128; x++) {
+          const i = (y*156 + x + 4*t)*4;
+          words[y*128+x] = (data[i] >> 3) | ((data[i+1] >> 3) << 5) | ((data[i+2] >> 3) << 10);
+        }
       }
-      image = ctx.createImageData(128,80);
-      VramMap.unpack15(new Uint16Array(pixels.buffer), image.data);
-      roadPreviews.set(p.id,image);
+      return new Uint8Array(words.buffer);
+    });
+  }
+
+  let roadFrames, alpineFrames;
+  function videoPreview(p) {
+    const frames = p.preview === 'alpine' ? (alpineFrames ??= alpinePan())
+      : (roadFrames ??= Array.from({length:8}, (_,i) => twilightRun(i)));
+    const bends = p.action.bends || [p.action];
+    const signal = GT2Signal.create();
+    signal.sync(bends.map((bend,i) => ({ ...bend, id:i+1, kind:'gpu', enabled:true })));
+    const pixels = new Uint8Array(128*80*2);
+    frames.forEach((frame,i) => {
+      pixels.set(frame);
+      signal.process({width:128, height:80, bpp:0, frameNum:i+1, pixels});
+    });
+    return pixels;
+  }
+
+  const previews = new Map();
+  function preset(p) {
+    const group = p.action && GpuEffects.presetGroup(p.action);
+    if (!group || group === 'ordinary') {
+      return study((p.id+' '+p.name).toLowerCase(),
+        [...p.id].reduce((hash,c)=>Math.imul(hash,31)+c.charCodeAt(0),185));
     }
-    ctx.putImageData(image,0,0);
+    const canvas = make(128,80), ctx = canvas.getContext('2d');
+    const key = (p.preview || 'road') + ':' + p.id;
+    function draw() {
+      let image = previews.get(key);
+      if (!image) {
+        // Geometry and VRAM pads illustrate changes made in the emulator.
+        const pixels = group === 'video' ? videoPreview(p) : twilightRun(5, p.id);
+        image = ctx.createImageData(128,80);
+        VramMap.unpack15(new Uint16Array(pixels.buffer), image.data);
+        previews.set(key,image);
+      }
+      ctx.putImageData(image,0,0);
+    }
+    if (p.preview === 'alpine' && !art.complete) art.addEventListener('load',draw,{once:true});
+    else if (p.preview !== 'alpine' || art.naturalWidth) draw();
     return canvas;
   }
 
-  return {study,preset:p=>p.id.startsWith('gt2_') ? racingPreset(p) : study((p.id+' '+p.name).toLowerCase(),
-    [...p.id].reduce((hash,c)=>Math.imul(hash,31)+c.charCodeAt(0),185))};
+  return {study, preset};
 })();

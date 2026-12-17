@@ -21,6 +21,36 @@ In **Simple**, click a picture and drag **Strength**. Each choice replaces the p
 
 Open **Advanced → Studio → Effects**. The badge identifies the active game profile. Each preset chooses its own targets. Turn **Stack** off to try presets separately. Leave it on to combine them. In **Circuit Lab → Active Signal Rack**, click **ON** to bypass a module and **BYP** to hear or see it again.
 
+### Studio video
+
+Choose **Instant Effects → Studio video** in the cabin or any game, including games without a custom profile. Turn **Stack** off and try **Pileup**. Pan the camera to see old frames break into moving blocks. **Strong effects can flash or change color rapidly.** Start with a single layer and press **K** to stop.
+
+![Pileup folds a synthetic test signal into a tunnel. The seven Studio video pads are on the right.](screenshots/studio-video.jpg)
+
+Watch **PS1 Screen** in the studio. These layers process the incoming 15-bit picture, including the HUD, for the monitor and recordings. The separate emulator window, game memory and 24-bit movies stay unchanged. In **Circuit Lab → Active Signal Rack**, adjust **Strength** and **Speed**. Raise **Coverage from bottom** to extend the effect higher up the picture.
+
+| Preset | What to watch |
+| --- | --- |
+| Frame Rift | The bottom half of the picture tears into curling strips. In Gran Turismo 2 this pad is called **Asphalt Rift**. |
+| Tunnel Vision | A rotating kaleidoscope folds the picture around its center. |
+| Slipstream | Earlier frames feed back into the picture as separate red, green and blue trails. |
+| Time Crash | Frozen blocks of earlier frames drift across the scene. |
+| Liquid Chrome | Colors solarize and bright neon lines trace the edges. |
+| Overdrive | Frame Rift, Slipstream and Liquid Chrome leave glowing trails along the torn edges. |
+| Pileup | Tunnel Vision, Time Crash and Slipstream spin earlier moments into a tunnel of color. |
+
+### Chaos mode
+
+1. Choose **Save Checkpoint** in a game or the **3D Test Scene**. Open **Advanced → Studio → Chaos**. Leave **Layers** on **Studio video** and try **Roll once** at 45%. Each roll picks a mix and varies strength, speed and coverage.
+2. Choose **Lock** beside a layer you like. Its button changes to **Held**. Roll again to vary the others. Click **Held** to release it.
+3. For a heavier mix, choose **Video + PS1 polygons** and set **Intensity** to 90%. At this level a roll can combine all five video layers with two PS1 effects such as **Twist** and **Shatter**. Watch a moving 3D scene to see the polygon changes. Locked PS1 layers carry over if you switch back to video.
+4. Set **Change every** to **2 seconds** and choose **Start auto**. Try **2 beats** with **Demo Beat**, a song or a mic. The meter responds to bass hits. Choose **Start auto** again if you changed the source. **Pause auto** holds the current mix while the effects keep moving.
+5. Name the mix and choose **Save recipe**. This pauses automatic changes and saves the entire rack, including your manual layers. To recall it, choose **Studio → Effects → Circuit Lab → Glitch Recipes → Replace**. A recipe restores the layer settings. The live picture, frame history, music, locks and automatic changes depend on the session.
+
+![Chaos at 90% on a synthetic test signal. Tunnel Vision is held while other video and polygon settings can change.](screenshots/chaos.jpg)
+
+**Clear Chaos** removes every Chaos layer, even the locked ones. Other rack effects stay in place. **Undo** steps back one edit. Leaving Chaos pauses automatic changes. Press **K** for **Stop All** or **R** for **Reset to Clean**. Video Synth has [separate controls](Video-Synth.md).
+
 ### Games
 
 | Preset | Result |
@@ -85,19 +115,9 @@ For a chaotic mix, turn on **Stack** and add **Studio video → Overdrive**. Eac
 
 Use **Undo** for the last edit or **Stop All** to restore the geometry. Checkpoints and bookmarks save the original geometry while the effects keep running. If anything remains distorted, choose **Reset to Clean**. The two camera controls need a supported 320 × 240 replay shot. [See what we tested](Game-profiles.md#gran-turismo-2).
 
-**Studio video** processes the 15-bit picture and HUD sent to the studio and recorder. The separate PCSX-Redux window and game memory stay unchanged. Watch **PS1 Screen** and raise **Coverage from bottom** in the rack to extend an effect higher up the picture.
+The [seven Studio video presets](Effects.md#studio-video) also work in this replay. Try **Asphalt Rift** to curl the road into strips without changing the car models.
 
 ![Illustrations of seven Studio video presets followed by Body Static and Zebra Road, the two VRAM edits.](screenshots/gt2-presets.png)
-
-| Preset | What to watch |
-| --- | --- |
-| Asphalt Rift | The road below the horizon curls into strips. |
-| Tunnel Vision | A rotating kaleidoscope folds the track around the center of the picture. |
-| Slipstream | Earlier frames feed back into the picture as separate red, green and blue trails. |
-| Time Crash | Frozen blocks of earlier frames drift across the race. |
-| Liquid Chrome | Colors solarize and bright neon lines trace the edges. |
-| Overdrive | Asphalt Rift, Slipstream and Liquid Chrome leave glowing trails along the torn road. |
-| Pileup | Tunnel Vision, Time Crash and Slipstream spin earlier moments into a tunnel of color. |
 
 **VRAM** writes directly to the game’s textures once, outside the rack. In a 320 × 240 race or replay in 15-bit color, choose **Stop All**, then **Save Checkpoint**. Select **VRAM** and try **Body Static** on the green Shelby or **Zebra Road** on the track. Use **Undo** immediately after a write or **Reset to Clean** to reload the checkpoint. **Stop All** clears the undo history and leaves texture edits in place.
 
@@ -185,7 +205,7 @@ Use **Harvest** to collect textures and palettes. **Replace** copies the sample,
 
 ## Game RAM and living waves
 
-In **Glitch & Warp**, choose a **Memory Target** and keep **Auto-Loop** off for a first pass. On ordinary RAM ranges, **Bend Shapes** adds or subtracts small amounts, **Bit Glitch** flips bits and **Chaos** writes random values. **Freeze Warp** holds changed values in place until **Unfreeze**. Named game targets can translate the same buttons into specific changes to rooms, characters or lighting.
+In **Glitch & Warp**, choose a **Memory Target** and keep **Auto-Loop** off for a first pass. On ordinary RAM ranges, **Bend Shapes** adds or subtracts small amounts, **Bit Glitch** flips bits and **Random RAM** writes random values. **Freeze Warp** holds changed values in place until **Unfreeze**. Named game targets can translate the same buttons into specific changes to rooms, characters or lighting.
 
 In **Circuit Lab → Radar**, click **Scan Radar** while moving. Choose a target group, keep **Wave Depth** low and click **+ Stack Living Wave**. The scan estimates which addresses control motion. A wrong guess can freeze the game. **Bake Permanent** writes the changes into live RAM.
 

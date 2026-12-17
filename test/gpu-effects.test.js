@@ -29,10 +29,17 @@ test('bridge GPU IDs match pads, profile restrictions and ordered signal familie
     assert.equal(effect.family, ordinary.includes(fx) ? 'ordinary' : nativeEffects.includes(fx) ? 'geometry' : 'video');
     assert.equal(effect.editableSpread, !nativeEffects.includes(fx));
     if (ordinary.includes(fx)) assert.ok(effect.description.trim(), fx);
-    assert.equal(validateGpuEffect(fx, 'gt2'), fx);
-    if (ordinary.includes(fx)) assert.equal(validateGpuEffect(fx, 'generic'), fx);
-    else assert.throws(() => validateGpuEffect(fx, 'generic'),
-      { status: 409, message: 'Load Gran Turismo 2 to use this effect.' });
+    assert.equal(effect.profile, nativeEffects.includes(fx) ? 'gt2' : null);
+    for (const profile of Object.keys(PROFILES)) {
+      if (nativeEffects.includes(fx) && profile !== 'gt2') {
+        assert.throws(() => validateGpuEffect(fx, profile),
+          { status: 409, message: 'Load Gran Turismo 2 to use this effect.' });
+      } else if (effects.includes(fx) && profile === 'synth') {
+        assert.throws(() => validateGpuEffect(fx, profile), { status: 409, message: /3D Test Scene/ });
+      } else {
+        assert.equal(validateGpuEffect(fx, profile), fx);
+      }
+    }
   }
 });
 
@@ -62,13 +69,15 @@ test('bypassed geometry retains spread and partial GPU layers still expose it', 
   assert.deepEqual(params.map(p => p.path.slice(2)), [[0, 'strength'], [0, 'speed'], [1, 'spread']]);
 });
 
-test('GT2 preset groups follow textures, single effects and the first bend', () => {
+test('preset groups distinguish Studio video from ordinary presets, geometry and texture stamps', () => {
   assert.deepEqual(PROFILES.gt2.presets.map(p => gpu.presetGroup(p.action)), [
     ...Array(7).fill('geometry'), ...Array(7).fill('video'), 'vram', 'vram',
   ]);
   const bends = [{ fx: 'gt2_chrome' }, { fx: 'gt2_car' }];
   assert.equal(gpu.presetGroup({ type: 'circuit_gpu_combo', bends }), 'video');
   assert.equal(gpu.presetGroup({ type: 'circuit_gpu_combo', bends: bends.reverse() }), 'geometry');
+  assert.equal(gpu.presetGroup({ type: 'circuit_gpu_combo', bends: [{ fx: 'vortex' }] }), 'ordinary');
+  assert.equal(gpu.presetGroup({ type: 'ram_loop' }), 'ordinary');
 });
 
 test('the launcher fingerprints the registry and the browser loads it before consumers', () => {

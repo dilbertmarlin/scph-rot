@@ -21,6 +21,8 @@ The backup includes launcher paths, recipes, custom profiles, scenes, timelines,
 3. Follow [Setup](Setup.md) and open the new studio. Before starting a game or built-in session, choose **Settings → Restore backup...** if you have a backup file. Only use your own trusted files. Confirm the restore and let the studio reload.
 4. Verify the games folder and BIOS paths, open a bookmark and check your recipes. Keep the old installation until everything you need is working.
 
+**Moving to 3.4.0.** Your Gran Turismo 2 video presets keep their saved settings. Try a video-only recipe in another game. **Asphalt Rift** appears as **Frame Rift** in the other games’ preset lists. Recipes with GT2 geometry still require that game. In **Glitch & Warp**, the old **Chaos** button is now **Random RAM**. The new [Chaos tab](Effects.md#chaos-mode) has its own video and polygon controls.
+
 **Saved macros from 3.3.3 or earlier.** Did you assign a [Live macro](Workspaces.md#live-performance-and-midi) while an earlier copy of the same effect was bypassed? Enable all copies and select the intended control again in that slider before using MIDI. Older versions counted only active copies, so the saved number can point to a different layer or show **Offline**.
 
 **Gran Turismo 2 users upgrading from 3.3.2.** Check your [Live macros](Workspaces.md#live-performance-and-midi) before using a MIDI controller. Automatic slots now skip **Spread** on PS1 geometry layers. If a fixed assignment to one of those controls shows **Offline**, choose **Strength** or **Speed** in that slot. Your saved scenes and recipes still work.

@@ -39,7 +39,7 @@ window.Studio = (() => {
   }
   const click=(id,fn)=>$(id).addEventListener('click',run(fn));
   const rangeIds=[...document.querySelectorAll('.studio input[type=range][id]')].map(n=>n.id)
-    .filter(id=>!['quickStrength','audioSeek','bandWidth','bandThresh','bandFreq','hwSpuSpeed','hwCdScratch','rectX','rectY','rectW','rectH'].includes(id));
+    .filter(id=>!['chaosIntensity','quickStrength','audioSeek','bandWidth','bandThresh','bandFreq','hwSpuSpeed','hwCdScratch','rectX','rectY','rectW','rectH'].includes(id));
   const synthIds=rangeIds.filter(id=>$(id).closest('#vsSliders,#vsFxSliders,#tab-circuit,#extAudioBox'));
   const gameIds=rangeIds.filter(id=>!$(id).closest('#vsSliders,#vsFxSliders'));
   const flags=['chkAutoOrbit','chkTr1LightPulse','chkDoaNeonLights','chkDoaArenaWave','chkGermsAcidFog','chkGermsGiantProps'];
@@ -102,6 +102,7 @@ window.Studio = (() => {
     const name=studio && studioTab!=='main'?studioTab:work;
     for(const n of document.querySelectorAll('.side-workspace > section')) n.hidden=n.id!==name+'Workspace';
     VideoSynth.show();
+    window.ChaosStudio?.sync();
     window.QuickStudio?.sync();
     for(const b of document.querySelectorAll('button[data-workspace]')) b.setAttribute('aria-pressed',b.dataset.workspace===work);
     for(const b of $('studioTools').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===studioTab);
@@ -207,6 +208,7 @@ window.Studio = (() => {
     if(parent && !!parent.synthMode!==VideoSynth.active()) clearEvolution();
     const next=data.connected?[game(),app.profileId,data.sessionId].join('|'):'offline';
     if(next!==session || data.recovering || data.rescueCount>app.lastRescueCount) {
+      window.ChaosStudio?.reset();
       GlitchHistory.reset();
       session=next;gestures.clear();++epoch;++sessionGeneration;
       Automation.stop();PerformanceDeck.clear();clearEvolution();
@@ -217,6 +219,7 @@ window.Studio = (() => {
       else PerformanceDeck.render();
     }
     if(Number.isFinite(data.seed)) seed=data.seed;
+    window.ChaosStudio?.sync(data.recovering);
     if(document.activeElement!==$('seedInput')) $('seedInput').value=seed;
     if(!Automation.playing()) lastLive=data.lua?.live || null;
     if(!$('chkAutoRescue').disabled) $('chkAutoRescue').checked=data.autoRescue;
@@ -225,6 +228,7 @@ window.Studio = (() => {
     if (!rack) return;
     lastRack=clone(rack);
     app.circuitModules=rack.modules||[];
+    window.ChaosStudio?.sync();
     window.QuickStudio?.sync();
     app.circuitTr1Modes=rack.tr1Modes||[];
     app.circuitDoaModes=rack.doaModes||[];
@@ -585,6 +589,7 @@ window.Studio = (() => {
       if(recording) {sample();stop();}
       if(!take) throw Error('Record or load a timeline first.');
       match(take);
+      window.ChaosStudio?.pause();
       const token=++generation;
       playing=true;position=0;draw();
       const valid=()=>token===generation && playing;
@@ -660,6 +665,7 @@ window.Studio = (() => {
   })();
 
   function stopAutomation() {
+    window.ChaosStudio?.pause();
     ++sessionGeneration;
     PerformanceDeck.cancelInput();
     Automation.stop();
@@ -863,6 +869,7 @@ window.Studio = (() => {
     });
     window.CaptureStudio.init();window.LabStudio.init();window.PerformanceDeck.init();
     QuickStudio.init();
+    ChaosStudio.init(Automation.playing);
     $('chooseSimple').onclick=()=>{
       if(workspace==='quick') return;
       show('quick');

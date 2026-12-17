@@ -6,6 +6,7 @@ const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const fs = require('node:fs');
 const http = require('node:http');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { hostModules } = require('../studio-build');
@@ -15,14 +16,14 @@ const root = path.join(__dirname, '..');
 const guide = fs.readFileSync(path.join(root, 'Guide.html'), 'utf8');
 const images = new Set([...guide.matchAll(/<img src="([^"]+)"/g)].map(match => match[1]));
 
-async function studio(t) {
+async function studio(t, bridge) {
   // Never test maintenance operations against an installed studio or emulator.
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'scph-maintenance-'));
   let child, done;
-  const pcsx = http.createServer((req, res) => {
+  const pcsx = http.createServer(bridge || ((req, res) => {
     res.writeHead(pcsx.online && req.url === '/api/v1/execution-flow' ? 200 : 503);
     res.end('{}');
-  });
+  }));
   t.after(async () => {
     if (child && child.exitCode === null && child.signalCode === null) child.kill();
     await done;
@@ -40,15 +41,15 @@ async function studio(t) {
   await once(pcsx, 'listening');
   child = spawn(process.execPath, ['-e', [
     "process.once('disconnect', () => process.exit(0))",
-    "const {server} = require('./server')",
-    "server.once('listening', () => process.send(server.address().port))",
+    "const {server, tcpServer} = require('./server')",
+    "server.once('listening', () => process.send([server.address().port, tcpServer.address().port]))",
   ].join(';')], {
     cwd, windowsHide: true, stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
     env: { ...process.env, PORT: '0', STREAM_PORT: '0', PCSX_HOST: '127.0.0.1', PCSX_PORT: String(pcsx.address().port),
       APPDATA: cwd, HOME: cwd, USERPROFILE: cwd, PCSX_REDUX_STATES: path.join(cwd, 'pcsx-redux'), PSX_BIOS: '' },
   });
   done = once(child, 'close');
-  const [port] = await Promise.race([once(child, 'message'), done.then(() => assert.fail('Studio exited during startup'))]);
+  const [[port, streamPort]] = await Promise.race([once(child, 'message'), done.then(() => assert.fail('Studio exited during startup'))]);
   const origin = 'http://127.0.0.1:' + port;
   const headers = { origin, 'x-scph-rot': 'backup' };
   function request(url, body, extra = {}) {
@@ -70,8 +71,78 @@ async function studio(t) {
       req.end(data);
     });
   }
-  return { cwd, pcsx, request, port, headers };
+  return { cwd, pcsx, request, port, streamPort, headers };
 }
+
+test('Chaos refuses a first roll without a checkpoint and preserves a prior anchor on save failure',
+  { timeout: 15000 }, async t => {
+    let anchor = false, gpuEdits = 0;
+    const { request } = await studio(t, (req, res) => {
+      if (req.url.startsWith('/api/v1/state/save')) res.writeHead(503);
+      if (req.url.startsWith('/api/v1/lua/anchor_save')) return res.end(JSON.stringify({ ok: anchor }));
+      if (req.url.startsWith('/api/v1/lua/circuit_gpu_add')) gpuEdits++;
+      res.end('{"ok":true,"modules":[]}');
+    });
+    const { sessionId, gameIdentity } = (await request('/api/status')).json();
+    const roll = await request('/api/rack/chaos', { mode: 'video', seed: 42, intensity: 40,
+      sessionId, gameKey: gameIdentity.gameKey });
+    assert.equal(roll.status, 409);
+    assert.match(roll.json().error, /checkpoint/);
+    assert.equal(gpuEdits, 0);
+    assert.equal((await request('/api/status')).json().hasCheckpoint, false);
+    anchor = true;
+    assert.equal((await request('/api/checkpoint/save', {})).json().ok, true);
+    anchor = false;
+    assert.equal((await request('/api/checkpoint/save', {})).json().ok, false);
+    assert.equal((await request('/api/status')).json().hasCheckpoint, true);
+  });
+
+test('reconnected video restores held layers, ignoring stale rack replies and old feedback',
+  { timeout: 15000, skip: typeof WebSocket === 'undefined' }, async t => {
+    let status, stream, frameNum = 0;
+    const { request, port, streamPort } = await studio(t, (req, res) => {
+      if (req.url === '/api/v1/lua/circuit_status' && status) return status(res);
+      res.end('{"ok":true}');
+    });
+    const ws = new WebSocket('ws://127.0.0.1:' + port + '/ws/video');
+    ws.binaryType = 'arraybuffer';
+    await once(ws, 'open');
+    async function connect() {
+      const response = new Promise(resolve => { status = resolve; });
+      stream = net.connect(streamPort, '127.0.0.1');
+      await once(stream, 'connect');
+      return response;
+    }
+    async function frame(fill, processed) {
+      const packet = Buffer.alloc(16 + 8 * 4 * 2, fill);
+      packet.write('PSXF');
+      [8, 4, 0, ++frameNum].forEach((n, i) => packet.writeUInt16LE(n, 4 + 2*i));
+      packet.writeUInt32LE(packet.length - 16, 12);
+      const reply = once(ws, 'message');
+      stream.write(packet);
+      assert.equal(Buffer.from((await reply)[0].data).equals(packet), !processed);
+    }
+    const layer = { id: 1, fx: 'gt2_slip', kind: 'gpu', strength: 95, speed: 20, spread: 100 };
+    const resume = async response => {
+      response.end(JSON.stringify({ ok: true, modules: [layer] }));
+      // Wait behind the reconnect in the serial queue without reading the rack.
+      assert.equal((await request('/api/seed', { seed: 12 })).json().ok, true);
+    };
+    await resume(await connect());
+    await frame(0x11, false);
+    await frame(0x33, true);
+    const stale = await connect();
+    const current = connect();
+    await frame(0x22, false);
+    stale.end(JSON.stringify({ ok: true, modules: [{ ...layer, fx: 'gt2_chrome' }] }));
+    const response = await current;
+    await frame(0x23, false);
+    await resume(response);
+    await frame(0x44, false);
+    await frame(0x55, true);
+    stream.destroy();
+    ws.close();
+  });
 
 test('maintenance and Help APIs in an isolated studio', { timeout: 20000 }, async t => {
   const { cwd, pcsx, request, port, headers } = await studio(t);

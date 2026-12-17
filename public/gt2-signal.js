@@ -147,10 +147,11 @@ const GT2Signal = (() => {
       if (speed >= 0) layer.speed = min(100, speed);
       if (spread >= 5) layer.spread = min(100, spread);
     }
+    // Report processed frames so the host never feeds Studio pixels into VRAM.
     function process({width:w, height:h, bpp, frameNum, pixels}) {
-      if (!layers.length) return;
+      if (!layers.length) return false;
       if (w !== width || h !== height || bpp !== 0) release();
-      if (bpp !== 0 || !w || !h || pixels.byteLength < w*h*2) return;
+      if (bpp !== 0 || !w || !h || pixels.byteLength < w*h*2) return false;
       width = w;
       height = h;
       scratch ??= new Uint16Array(w*h);
@@ -170,6 +171,7 @@ const GT2Signal = (() => {
         }
         if (temporal) layer.prev.set(source);
       }
+      return true;
     }
     return { sync, mod, process };
   }

@@ -30,7 +30,7 @@
         <p>Choose 3D Test Scene to explore the cabin, Video Synth to play with patterns, or Load Game / BIOS to select a disc.</p>
         <p><b>Simple</b> lets you try one effect at a time. Click a picture, adjust Strength and use Clear to remove the effect. Try a different pattern or play a song in Video Synth.</p>
         <p>Choose <b>Advanced</b> below the monitor for the full set of tools. Switch views at any time without restarting the PS1. This browser remembers your choice.</p>
-        <p><b>Studio</b> builds a look. Use Effects and Synth, save Scenes, try variations in Evolution or record moves on the Timeline.</p>
+        <p><b>Studio</b> builds a look. Try Studio video in Effects or let Chaos remix a game on the beat. Use Synth for patterns, save Scenes, try variations in Evolution or record moves on the Timeline.</p>
         <p><b>Performance</b> puts pads and macros on Live. Store two looks in A/B Mix and connect a controller in MIDI.</p>
         <p><b>Laboratory</b> scans for targets in Discover. Inspect RAM or VRAM and keep useful targets in Profile.</p>
         <p><b>Video Synth</b></p>
@@ -564,6 +564,7 @@
       </nav>
       <nav class="tool-switch" id="studioTools" aria-label="Studio tools">
         <button data-tool="main" aria-pressed="true" aria-controls="studioWorkspace synthFxWorkspace" id="mainTool">Effects</button>
+        <button data-tool="chaos" aria-pressed="false" aria-controls="chaosWorkspace">Chaos</button>
         <button data-tool="synth" aria-pressed="false" aria-controls="synthWorkspace" title="PS1 Video Synth">Synth</button>
         <button data-tool="scenes" aria-pressed="false" aria-controls="scenesWorkspace">Scenes</button>
         <button data-tool="evolve" aria-pressed="false" aria-controls="evolveWorkspace">Evolution</button>
@@ -639,7 +640,7 @@
             <div class="chip-grid four" id="shapeStyleChips">
               <button class="chip active" data-mode="add">Bend Shapes</button>
               <button class="chip" data-mode="bitflip">Bit Glitch</button>
-              <button class="chip" data-mode="random">Chaos</button>
+              <button class="chip" data-mode="random">Random RAM</button>
               <button class="chip" data-mode="freeze_blast">Freeze Warp</button>
             </div>
 
@@ -1244,6 +1245,60 @@
         </div>
       </div>
     </section>
+      <section id="chaosWorkspace" class="studio-panel" aria-label="Chaos mode" hidden>
+        <div class="panel-heading">
+          <h2>Chaos mode</h2>
+          <span id="chaosState" role="status"></span>
+        </div>
+        <p class="studio-note" id="chaosHint">Roll a stack of video effects. Lock your favorites and roll again.</p>
+        <div class="chaos-settings">
+          <label>Layers
+            <select id="chaosMode">
+              <option value="video">Studio video</option>
+              <option value="hybrid">Video + PS1 polygons</option>
+            </select>
+          </label>
+          <label>Change every
+            <select id="chaosRate">
+              <optgroup label="Timer">
+                <option value="500">0.5 seconds</option>
+                <option value="1000">1 second</option>
+                <option value="2000" selected>2 seconds</option>
+                <option value="4000">4 seconds</option>
+                <option value="8000">8 seconds</option>
+                <option value="16000">16 seconds</option>
+              </optgroup>
+              <optgroup label="Audio input">
+                <option value="b1">1 beat</option>
+                <option value="b2">2 beats</option>
+                <option value="b4">4 beats</option>
+                <option value="b8">8 beats</option>
+              </optgroup>
+            </select>
+          </label>
+        </div>
+        <div class="studio-row chaos-intensity">
+          <label for="chaosIntensity">Intensity</label>
+          <input type="range" id="chaosIntensity" min="1" max="100" value="45" />
+          <output id="chaosValue" for="chaosIntensity">45%</output>
+        </div>
+        <div id="chaosAudio" hidden></div>
+        <div class="studio-row chaos-actions">
+          <button id="chaosRoll" class="btn btn-teal">Roll once</button>
+          <button id="chaosRun" class="btn" aria-pressed="false">Start auto</button>
+          <button id="chaosClear" class="btn">Clear Chaos</button>
+        </div>
+        <div id="chaosRack">
+          <div class="chaos-row chaos-head"><span>Chaos layers</span><span>Strength</span><span>Speed</span><span>Lock</span></div>
+          <div id="chaosLayers"></div>
+          <p id="chaosEmpty">Your other rack effects stay in place.</p>
+        </div>
+        <div class="studio-row">
+          <input type="text" id="chaosName" placeholder="Recipe name" maxlength="60" aria-label="Chaos recipe name" />
+          <button class="btn" id="chaosSave">Save recipe</button>
+        </div>
+        <p class="studio-note">Saving or leaving Chaos pauses auto. Find saved racks in Circuit Lab → Glitch Recipes.</p>
+      </section>
       <section id="synthFxWorkspace" class="studio-panel" hidden>
         <div class="panel-heading">
           <h2>Synth corruption</h2>
@@ -1376,6 +1431,8 @@
   <script src="synth.js"></script>
   <script src="history.js"></script>
   <script src="quick-effects.js"></script>
+  <script src="chaos-effects.js"></script>
+  <script src="chaos.js"></script>
   <script src="quick.js"></script>
   <script src="studio.js"></script>
   <script src="surfaces.js"></script>

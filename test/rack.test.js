@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createRackController, readJsonStore, writeJsonStore, normalizeRack, randomSource, countRack } = require('../rack');
 const { PROFILES } = require('../profiles');
+const { effects } = require('../public/gt2-signal');
 
 function fakeStudio(profile = 'generic') {
   const engine = { activeProfile: { id: profile }, circuitVram: {}, vramFxLoop: {}, ramFeedLoop: {} };
@@ -55,6 +56,23 @@ function fakeStudio(profile = 'generic') {
 
 const gpu = fx => ({ kind: 'gpu', fx, strength: 42, speed: 0, spread: 70 });
 const add = (controller, ...modules) => controller.apply({ rack: { modules }, replace: false });
+
+test('clearing interleaved Chaos layers preserves feedback IDs and the moving RAM read head', async () => {
+  const { controller, engine, calls } = fakeStudio();
+  const { change } = require('../public/chaos-effects');
+  const mix = change([], { seed: 71, intensity: 15, mode: 'video' });
+  const before = await controller.apply({ rack: {
+    modules: [mix[0], gpu('gt2_slip'), mix[1], gpu('gt2_mosh')],
+    ramFeedLoop: { enabled: true, source: 'live', offset: 60 },
+  } });
+  const modules = change(before.rack.modules, { mode: 'clear' });
+  engine.ramFeedLoop.offset = 94;
+  calls.length = 0;
+  const result = await controller.apply({ rack: { ...before.rack, modules } }, before, true);
+  assert.deepEqual(result.rack.modules, modules);
+  assert.deepEqual(calls.map(c => c.name), ['circuit_mod_remove', 'circuit_mod_remove', 'circuit_status']);
+  assert.equal(engine.ramFeedLoop.offset, 94);
+});
 
 test('Undo removes one whole combined preset without clearing earlier modules or rewinding gameplay', async () => {
   const { controller, calls } = fakeStudio();
@@ -197,6 +215,31 @@ test('A rejected Lua result rolls back partially installed modules without addin
   await assert.rejects(controller.apply({ rack: { modules: [gpu('wireframe'), { kind: 'spu', fx: 'fm_synth' }] } }), /Radar target/);
   assert.equal(controller.depth, 1);
   assert.deepEqual((await controller.capture()).rack.modules.map(m => m.fx), ['clut_rot']);
+});
+
+test('saved GT2 video layers keep their settings, bypass and automation in other games and the test scene', async () => {
+  const modules = effects.map((fx, i) => ({ ...gpu(fx), spread: 51 + i, enabled: i !== 2 }));
+  const original = normalizeRack({ modules }, 'gt2');
+  for (const { id } of Object.values(PROFILES)) {
+    if (id === 'synth') continue;
+    const { controller, calls } = fakeStudio(id);
+    const result = await controller.apply({ rack: original });
+    assert.deepEqual(result.rack.modules.map(({ id, ...settings }) => settings), original.modules);
+    await controller.controls(result.rack);
+    const automation = calls.find(c => c.name === 'circuit_controls').params.mods;
+    for (const m of modules) assert.ok(automation.includes('gpu:' + m.fx + ':'), m.fx);
+    assert.deepEqual((await controller.undo()).rack.modules, []);
+  }
+});
+
+test('Video Synth rejects Studio video recipes and automation before calling the bridge', async () => {
+  const { controller, calls } = fakeStudio('synth');
+  for (const fx of effects) {
+    const rack = { modules: [gpu('vortex'), { ...gpu(fx), enabled: false }] };
+    await assert.rejects(controller.apply({ rack }), { status: 409 });
+    await assert.rejects(controller.controls(rack), { status: 409 });
+  }
+  assert.deepEqual(calls, []);
 });
 
 test('GT2 recall and rollback install bypassed geometry without activating it on the title screen', async () => {

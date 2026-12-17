@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SCPH-ROT 3.3.5 · Illustrated guide</title>
+<title>SCPH-ROT 3.4.0 · Illustrated guide</title>
 <link rel="stylesheet" href="docs/guide.css">
 </head>
 <body>
 <nav id="contents" aria-label="Chapters">
-<div class="brand">SCPH-ROT <small>3.3.5</small></div>
+<div class="brand">SCPH-ROT <small>3.4.0</small></div>
 <p><a href="#Home">SCPH-ROT guide</a></p>
 <h2 id="contents-start-here">Start here</h2>
 <ul>
@@ -45,7 +45,7 @@
 
 </nav>
 <main>
-<section id="Home" data-source-sha256="1209359b96b0532c27cb24b3777b5c33c0f32df94680d915a158438ac56973f2">
+<section id="Home" data-source-sha256="bb27e2d2c74c826e854e2ae29978b174b36f78c8092aced19dd8ed7d18a2039b">
 <h1 id="Home-scph-rot-illustrated-guide">SCPH-ROT illustrated guide</h1>
 <p>New to the studio? Choose <strong>3D Test Scene</strong>, point the camera at the cabin and try <strong>Wave</strong>. Press <strong>U</strong> to undo it. You can explore most of the studio before loading a disc.</p>
 <h2 id="Home-start-here">Start here</h2>
@@ -63,7 +63,7 @@
 <h2 id="Home-create-a-look">Create a look</h2>
 <ul>
 <li><a href="#Game-corruption">Corrupting games</a> — Pick a wall, change its texture or make the room move to a beat.</li>
-<li><a href="#Effects">Effects</a> — Compare presets, including Gran Turismo 2 geometry, replay camera, video and texture controls.</li>
+<li><a href="#Effects">Effects</a> — Try Studio video and Chaos mode, compare game presets and tune the rack.</li>
 <li><a href="#Memory">RAM and video memory</a> — Find a moving target and edit a small region.</li>
 <li><a href="#Video-Synth">PS1 Video Synth</a> — Layer patterns, route audio and feed video into the PS1.</li>
 </ul>
@@ -150,7 +150,7 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="First-session" data-source-sha256="c6d19ceef4de1ef73b6ff166f096b6772c82340504a035394651ad0814d45cd4">
+<section id="First-session" data-source-sha256="f088879681dda7f33bed5d69f42ca33348cd392fb25b1f35ccd7e94d140a3055">
 <h1 id="First-session-your-first-session">Your first session</h1>
 <p>SCPH-ROT opens in <strong>Simple</strong> on first use. Try <strong>3D Test Scene</strong> for the quickest start. Once the cabin appears, choose a picture under <strong>Quick effects</strong>. Try <strong>Wave</strong> at 55%, then <strong>Melt</strong>. Each click replaces the previous quick effect. <strong>Surprise me</strong> (<strong>B</strong>) picks another one.</p>
 <p><a href="docs/screenshots/simple.jpg"><img src="docs/screenshots/simple.jpg" alt="Simple mode with Wave bending the cabin at 55% strength, six effect previews and Undo below" /></a></p>
@@ -175,6 +175,7 @@
 </tr>
 </tbody>
 </table></div>
+<p>For an effect that follows the camera, choose <a href="#Effects-studio-video">Studio video</a> and try <strong>Slipstream</strong>. Pan across the cabin to pull the lit windows into colored trails. Open <a href="#Effects-chaos-mode">Chaos</a> to combine several effects at once.</p>
 <p>Ready to try a disc? Follow the <a href="#Walkthrough">illustrated walkthrough</a>. To make visuals without a game, try <a href="#Video-Synth">Video Synth</a>.</p>
 
 <a class="back" href="#contents">↑ Contents</a>
@@ -638,7 +639,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Effects" data-source-sha256="6a03fd48a055f8a02bda508772cc23684f4cb47b0d4063ed8bf9a2f4b69bdd61">
+<section id="Effects" data-source-sha256="2316c2f60af42591c8c28dc79e0e1108bdab9505f03badb197bbcd6b221c0fc0">
 <h1 id="Effects-effects">Effects</h1>
 <p>Try <strong>3D Test Scene → Wave</strong> at 55% and watch the edges of the cabin. Click <strong>Clear</strong>. To keep those edges straight while the paint moves, add <strong>Liquid UVs</strong> in Circuit Lab. The first effect moves the corners of polygons. The second moves the texture on them.</p>
 <p>In a game, start in a textured 3D area. Menus and movies may barely respond. <strong>Save Checkpoint</strong> before editing memory. <strong>Undo</strong> reverses the last change and <strong>Reset to Clean</strong> returns to your checkpoint. <strong>Stop All</strong> ends active effects and clears rack history. Some changes to memory can remain.</p>
@@ -687,6 +688,58 @@ the draft for review. Do not post it.
 </table></div>
 <h2 id="Effects-instant-effects">Instant Effects</h2>
 <p>Open <strong>Advanced → Studio → Effects</strong>. The badge identifies the active game profile. Each preset chooses its own targets. Turn <strong>Stack</strong> off to try presets separately. Leave it on to combine them. In <strong>Circuit Lab → Active Signal Rack</strong>, click <strong>ON</strong> to bypass a module and <strong>BYP</strong> to hear or see it again.</p>
+<h3 id="Effects-studio-video">Studio video</h3>
+<p>Choose <strong>Instant Effects → Studio video</strong> in the cabin or any game, including games without a custom profile. Turn <strong>Stack</strong> off and try <strong>Pileup</strong>. Pan the camera to see old frames break into moving blocks. <strong>Strong effects can flash or change color rapidly.</strong> Start with a single layer and press <strong>K</strong> to stop.</p>
+<p><img src="docs/screenshots/studio-video.jpg" alt="Pileup folds a synthetic test signal into a tunnel. The seven Studio video pads are on the right." /></p>
+<p>Watch <strong>PS1 Screen</strong> in the studio. These layers process the incoming 15-bit picture, including the HUD, for the monitor and recordings. The separate emulator window, game memory and 24-bit movies stay unchanged. In <strong>Circuit Lab → Active Signal Rack</strong>, adjust <strong>Strength</strong> and <strong>Speed</strong>. Raise <strong>Coverage from bottom</strong> to extend the effect higher up the picture.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>What to watch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Frame Rift</td>
+<td>The bottom half of the picture tears into curling strips. In Gran Turismo 2 this pad is called <strong>Asphalt Rift</strong>.</td>
+</tr>
+<tr>
+<td>Tunnel Vision</td>
+<td>A rotating kaleidoscope folds the picture around its center.</td>
+</tr>
+<tr>
+<td>Slipstream</td>
+<td>Earlier frames feed back into the picture as separate red, green and blue trails.</td>
+</tr>
+<tr>
+<td>Time Crash</td>
+<td>Frozen blocks of earlier frames drift across the scene.</td>
+</tr>
+<tr>
+<td>Liquid Chrome</td>
+<td>Colors solarize and bright neon lines trace the edges.</td>
+</tr>
+<tr>
+<td>Overdrive</td>
+<td>Frame Rift, Slipstream and Liquid Chrome leave glowing trails along the torn edges.</td>
+</tr>
+<tr>
+<td>Pileup</td>
+<td>Tunnel Vision, Time Crash and Slipstream spin earlier moments into a tunnel of color.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="Effects-chaos-mode">Chaos mode</h3>
+<ol>
+<li>Choose <strong>Save Checkpoint</strong> in a game or the <strong>3D Test Scene</strong>. Open <strong>Advanced → Studio → Chaos</strong>. Leave <strong>Layers</strong> on <strong>Studio video</strong> and try <strong>Roll once</strong> at 45%. Each roll picks a mix and varies strength, speed and coverage.</li>
+<li>Choose <strong>Lock</strong> beside a layer you like. Its button changes to <strong>Held</strong>. Roll again to vary the others. Click <strong>Held</strong> to release it.</li>
+<li>For a heavier mix, choose <strong>Video + PS1 polygons</strong> and set <strong>Intensity</strong> to 90%. At this level a roll can combine all five video layers with two PS1 effects such as <strong>Twist</strong> and <strong>Shatter</strong>. Watch a moving 3D scene to see the polygon changes. Locked PS1 layers carry over if you switch back to video.</li>
+<li>Set <strong>Change every</strong> to <strong>2 seconds</strong> and choose <strong>Start auto</strong>. Try <strong>2 beats</strong> with <strong>Demo Beat</strong>, a song or a mic. The meter responds to bass hits. Choose <strong>Start auto</strong> again if you changed the source. <strong>Pause auto</strong> holds the current mix while the effects keep moving.</li>
+<li>Name the mix and choose <strong>Save recipe</strong>. This pauses automatic changes and saves the entire rack, including your manual layers. To recall it, choose <strong>Studio → Effects → Circuit Lab → Glitch Recipes → Replace</strong>. A recipe restores the layer settings. The live picture, frame history, music, locks and automatic changes depend on the session.</li>
+</ol>
+<p><img src="docs/screenshots/chaos.jpg" alt="Chaos at 90% on a synthetic test signal. Tunnel Vision is held while other video and polygon settings can change." /></p>
+<p><strong>Clear Chaos</strong> removes every Chaos layer, even the locked ones. Other rack effects stay in place. <strong>Undo</strong> steps back one edit. Leaving Chaos pauses automatic changes. Press <strong>K</strong> for <strong>Stop All</strong> or <strong>R</strong> for <strong>Reset to Clean</strong>. Video Synth has <a href="#Video-Synth">separate controls</a>.</p>
 <h3 id="Effects-games">Games</h3>
 <div class="table"><table>
 <thead>
@@ -866,46 +919,8 @@ the draft for review. Do not post it.
 <p>Try raising <strong>3</strong> to enlarge the wheels, then move <strong>4</strong> to change how quickly they pulse. If the road hides the cars, lower <strong>5</strong>. In <strong>Studio → Evolution</strong>, choose <strong>Capture parent</strong> and open <strong>Lock parameters</strong>. The same eight rack controls appear there. Lock both <strong>Wheel Bloom</strong> controls to keep the wheels consistent while you vary the other layers.</p>
 <p>For a chaotic mix, turn on <strong>Stack</strong> and add <strong>Studio video → Overdrive</strong>. Each PS1 geometry layer uses <strong>Strength</strong> and <strong>Speed</strong>. Studio video layers also use <strong>Spread</strong>, called <strong>Coverage from bottom</strong> in <strong>Circuit Lab → Active Signal Rack</strong>.</p>
 <p>Use <strong>Undo</strong> for the last edit or <strong>Stop All</strong> to restore the geometry. Checkpoints and bookmarks save the original geometry while the effects keep running. If anything remains distorted, choose <strong>Reset to Clean</strong>. The two camera controls need a supported 320 × 240 replay shot. <a href="#Game-profiles-gran-turismo-2">See what we tested</a>.</p>
-<p><strong>Studio video</strong> processes the 15-bit picture and HUD sent to the studio and recorder. The separate PCSX-Redux window and game memory stay unchanged. Watch <strong>PS1 Screen</strong> and raise <strong>Coverage from bottom</strong> in the rack to extend an effect higher up the picture.</p>
+<p>The <a href="#Effects-studio-video">seven Studio video presets</a> also work in this replay. Try <strong>Asphalt Rift</strong> to curl the road into strips without changing the car models.</p>
 <p><img src="docs/screenshots/gt2-presets.png" alt="Illustrations of seven Studio video presets followed by Body Static and Zebra Road, the two VRAM edits." /></p>
-<div class="table"><table>
-<thead>
-<tr>
-<th>Preset</th>
-<th>What to watch</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Asphalt Rift</td>
-<td>The road below the horizon curls into strips.</td>
-</tr>
-<tr>
-<td>Tunnel Vision</td>
-<td>A rotating kaleidoscope folds the track around the center of the picture.</td>
-</tr>
-<tr>
-<td>Slipstream</td>
-<td>Earlier frames feed back into the picture as separate red, green and blue trails.</td>
-</tr>
-<tr>
-<td>Time Crash</td>
-<td>Frozen blocks of earlier frames drift across the race.</td>
-</tr>
-<tr>
-<td>Liquid Chrome</td>
-<td>Colors solarize and bright neon lines trace the edges.</td>
-</tr>
-<tr>
-<td>Overdrive</td>
-<td>Asphalt Rift, Slipstream and Liquid Chrome leave glowing trails along the torn road.</td>
-</tr>
-<tr>
-<td>Pileup</td>
-<td>Tunnel Vision, Time Crash and Slipstream spin earlier moments into a tunnel of color.</td>
-</tr>
-</tbody>
-</table></div>
 <p><strong>VRAM</strong> writes directly to the game’s textures once, outside the rack. In a 320 × 240 race or replay in 15-bit color, choose <strong>Stop All</strong>, then <strong>Save Checkpoint</strong>. Select <strong>VRAM</strong> and try <strong>Body Static</strong> on the green Shelby or <strong>Zebra Road</strong> on the track. Use <strong>Undo</strong> immediately after a write or <strong>Reset to Clean</strong> to reload the checkpoint. <strong>Stop All</strong> clears the undo history and leaves texture edits in place.</p>
 <p><strong>Combine geometry and video.</strong> From a clean checkpoint, enable <strong>Stack</strong>. Choose <strong>PS1 geometry → Total Wreck</strong>, then <strong>Studio video → Overdrive</strong>. Compare the buckling road in PCSX-Redux with the neon trails in the studio. Bypass individual layers to see what each contributes.</p>
 <h3 id="Effects-d-test-scene">3D Test Scene</h3>
@@ -1114,7 +1129,7 @@ the draft for review. Do not post it.
 </table></div>
 <p><strong>PS1 Dither</strong> changes the grain in gradients. <strong>B&amp;W FMV</strong> turns decoded movies monochrome. <strong>CD-ROM Disc Scratch</strong> simulates disc read errors and may interrupt loading. Set it to 0% to stop the simulation.</p>
 <h2 id="Effects-game-ram-and-living-waves">Game RAM and living waves</h2>
-<p>In <strong>Glitch &amp; Warp</strong>, choose a <strong>Memory Target</strong> and keep <strong>Auto-Loop</strong> off for a first pass. On ordinary RAM ranges, <strong>Bend Shapes</strong> adds or subtracts small amounts, <strong>Bit Glitch</strong> flips bits and <strong>Chaos</strong> writes random values. <strong>Freeze Warp</strong> holds changed values in place until <strong>Unfreeze</strong>. Named game targets can translate the same buttons into specific changes to rooms, characters or lighting.</p>
+<p>In <strong>Glitch &amp; Warp</strong>, choose a <strong>Memory Target</strong> and keep <strong>Auto-Loop</strong> off for a first pass. On ordinary RAM ranges, <strong>Bend Shapes</strong> adds or subtracts small amounts, <strong>Bit Glitch</strong> flips bits and <strong>Random RAM</strong> writes random values. <strong>Freeze Warp</strong> holds changed values in place until <strong>Unfreeze</strong>. Named game targets can translate the same buttons into specific changes to rooms, characters or lighting.</p>
 <p>In <strong>Circuit Lab → Radar</strong>, click <strong>Scan Radar</strong> while moving. Choose a target group, keep <strong>Wave Depth</strong> low and click <strong>+ Stack Living Wave</strong>. The scan estimates which addresses control motion. A wrong guess can freeze the game. <strong>Bake Permanent</strong> writes the changes into live RAM.</p>
 <div class="table"><table>
 <thead>
@@ -1394,7 +1409,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Workspaces" data-source-sha256="88b2def0ec99f7789caf9c7872785a78ad5b2502f16ac1d9a128328fd0b1ee6d">
+<section id="Workspaces" data-source-sha256="0c13949b60192f8c1a38300b24a0484e0403d5643f53b79db978fbf7002c0652">
 <h1 id="Workspaces-workspaces">Workspaces</h1>
 <p>Select <strong>Advanced</strong> below the monitor to see all three workspaces. Each workspace remembers the last tab you used while the studio stays open. The monitor, capture tools and recovery buttons stay in place when you switch.</p>
 <div class="table"><table>
@@ -1407,7 +1422,7 @@ the draft for review. Do not post it.
 <tbody>
 <tr>
 <td><strong>Studio</strong></td>
-<td>Shape the picture in <strong>Effects</strong> and <strong>Synth</strong>. Save looks in <strong>Scenes</strong>, create variations in <strong>Evolution</strong> and record controls in <strong>Timeline</strong>.</td>
+<td>Shape the picture in <strong>Effects</strong> and <strong>Synth</strong>. Use <a href="#Effects-chaos-mode">Chaos</a> to remix a game on a timer or beat. Save looks in <strong>Scenes</strong>, create variations in <strong>Evolution</strong> and record controls in <strong>Timeline</strong>.</td>
 </tr>
 <tr>
 <td><strong>Performance</strong></td>
@@ -1486,7 +1501,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Recovery-and-shortcuts" data-source-sha256="b9e46620bde678b567bd80dd5e0a2dcd08f2152549bb03b0a6d535cdc252500c">
+<section id="Recovery-and-shortcuts" data-source-sha256="00b440e9861b38d970b288a4457199388ec4d841895c9ec218aaa192e3ba5b43">
 <h1 id="Recovery-and-shortcuts-recovery-and-shortcuts">Recovery and shortcuts</h1>
 <h2 id="Recovery-and-shortcuts-get-back-to-a-playable-state">Get back to a playable state</h2>
 <div class="table"><table>
@@ -1497,6 +1512,10 @@ the draft for review. Do not post it.
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>Chaos keeps changing the picture</td>
+<td>Choose <strong>Pause auto</strong> to hold this mix or <strong>Clear Chaos</strong> to remove just its layers, including locked ones. <strong>Undo</strong> brings back the previous rack.</td>
+</tr>
 <tr>
 <td>The last effect went too far</td>
 <td><strong>Undo (U)</strong> reverses a rack edit, grouped preset or one-shot texture effect. In the VRAM editor use <strong>Undo write</strong> for the last direct write.</td>
@@ -1564,7 +1583,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Troubleshooting" data-source-sha256="7046d95bcf206e4fa0ecf58ddc2f864e241917187ee6bcebf12667b37e87d9cd">
+<section id="Troubleshooting" data-source-sha256="e4857f014b63a59742050aba8e073eb811e7e3838732dfc465ad5a72870958ae">
 <h1 id="Troubleshooting-troubleshooting">Troubleshooting</h1>
 <p>Save your progress before closing PCSX-Redux or switching sessions. To test the setup without a disc, choose <strong>3D Test Scene</strong>. If the cabin appears and <strong>Wave</strong> bends it, the studio and emulator can communicate. If only one game fails, skip to the disc checks below.</p>
 <h2 id="Troubleshooting-the-studio-wont-open">The studio won't open</h2>
@@ -1610,6 +1629,13 @@ the draft for review. Do not post it.
 <p>If a picker fails, paste the full folder path and click <strong>Rescan</strong>. Clear <strong>Search games</strong>. The scanner looks four folders deep. For a multi-track disc, keep the tracks beside the cue sheet and select the <strong>CUE</strong> entry.</p>
 <p><strong>Missing game controls?</strong> Check <strong>Advanced → Laboratory → Hardware → Disc serial</strong> against the <a href="#Game-profiles">profile list</a>. The studio now follows the disc directory to find <code>SYSTEM.CNF</code> even when it lies beyond the first 2 MB, as it does on the <strong>Dead or Alive</strong> research disc. If you upgraded with a game open, relaunch the disc from the new studio.</p>
 <p>For <strong>BIOS not found</strong>, enter the full path to your BIOS file or choose <strong>OpenBIOS</strong>. If OpenBIOS fails to start, check for <code>openbios.bin</code> in <code>emulator/</code>.</p>
+<h2 id="Troubleshooting-studio-video-or-chaos-appears-idle">Studio video or Chaos appears idle</h2>
+<ul>
+<li>Look at <strong>PS1 Screen</strong> in the studio. Video layers process 15-bit frames, including the HUD. They pass 24-bit movies through unchanged. Resume the game and try <strong>Tunnel Vision</strong> during gameplay. Video Synth has <a href="#Video-Synth">its own effects</a>.</li>
+<li>For a beat interval, play <strong>Demo Beat</strong> and check the <strong>BEAT</strong> meter. Click <strong>Start auto</strong> after choosing the source. Quiet passages can leave the current mix in place. Select <strong>2 seconds</strong> for a steady pace.</li>
+<li><strong>Pause auto</strong> holds a mix. Leaving the tab, pausing the PS1 or saving a recipe also pauses automatic changes. Unlock any layers you want to vary. If the rack is full, remove a GPU module in <strong>Circuit Lab</strong>.</li>
+<li>If Chaos asks for a checkpoint, choose <strong>Save Checkpoint</strong> during gameplay. If that fails, check the connection to PCSX-Redux and the free space in the studio folder before trying again.</li>
+</ul>
 <h2 id="Troubleshooting-a-saved-recipe-wont-load">A saved recipe won't load</h2>
 <p>If <strong>Stack</strong> or <strong>Replace</strong> reports <strong>Unsupported gpu setting</strong>, the recipe contains a GPU effect ID the studio can't read or recognize. Your current rack and undo history stay intact. Try a working recipe, or rebuild the affected recipe in <strong>Circuit Lab</strong> and save it under a new name.</p>
 <p>If the message says <strong>Load Gran Turismo 2 to use this effect</strong>, the effect is valid but requires that game. Start Gran Turismo 2 and try the recipe again.</p>
@@ -1621,7 +1647,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Updating-and-backups" data-source-sha256="e78cbc35451bd396bf6f9ae05d7ad0eace08c62c2e72fb67f7f6f5f41ae7338f">
+<section id="Updating-and-backups" data-source-sha256="ce08e89bb75008f8a07297ac9adbf1a57d9185abbbdf5f7cb70789c85c393756">
 <h1 id="Updating-and-backups-updating-and-backups">Updating and backups</h1>
 <h2 id="Updating-and-backups-check-for-updates">Check for updates</h2>
 <p>Open <strong>Settings → Updates</strong> and choose <strong>Check now</strong>. The studio also checks GitHub for a stable release when you open it, at most once every 24 hours per browser profile and studio address. Turn off the checkbox to check manually. Offline sessions still work.</p>
@@ -1640,6 +1666,7 @@ the draft for review. Do not post it.
 <li>Follow <a href="#Setup">Setup</a> and open the new studio. Before starting a game or built-in session, choose <strong>Settings → Restore backup...</strong> if you have a backup file. Only use your own trusted files. Confirm the restore and let the studio reload.</li>
 <li>Verify the games folder and BIOS paths, open a bookmark and check your recipes. Keep the old installation until everything you need is working.</li>
 </ol>
+<p><strong>Moving to 3.4.0.</strong> Your Gran Turismo 2 video presets keep their saved settings. Try a video-only recipe in another game. <strong>Asphalt Rift</strong> appears as <strong>Frame Rift</strong> in the other games’ preset lists. Recipes with GT2 geometry still require that game. In <strong>Glitch &amp; Warp</strong>, the old <strong>Chaos</strong> button is now <strong>Random RAM</strong>. The new <a href="#Effects-chaos-mode">Chaos tab</a> has its own video and polygon controls.</p>
 <p><strong>Saved macros from 3.3.3 or earlier.</strong> Did you assign a <a href="#Workspaces-live-performance-and-midi">Live macro</a> while an earlier copy of the same effect was bypassed? Enable all copies and select the intended control again in that slider before using MIDI. Older versions counted only active copies, so the saved number can point to a different layer or show <strong>Offline</strong>.</p>
 <p><strong>Gran Turismo 2 users upgrading from 3.3.2.</strong> Check your <a href="#Workspaces-live-performance-and-midi">Live macros</a> before using a MIDI controller. Automatic slots now skip <strong>Spread</strong> on PS1 geometry layers. If a fixed assignment to one of those controls shows <strong>Offline</strong>, choose <strong>Strength</strong> or <strong>Speed</strong> in that slot. Your saved scenes and recipes still work.</p>
 <p>A restore replaces each included catalog as a whole. Save a fresh backup first if the destination already has work you want to keep. Replaced files are copied into a new <code>studio-data/recovery-…/</code> folder, including any replaced emulator states under <code>pcsx-redux/</code>. Browser settings are separate, so keep that fresh backup too.</p>

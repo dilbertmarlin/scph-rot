@@ -53,6 +53,7 @@ window.VideoSynth = (() => {
     if (active() && document.body.dataset?.workspace==='quick') $('quickAudio').append(audio);
     else if (effects) $('vsFxAudio').append(audio);
     else if (!$('synthWorkspace').hidden) $('vsAudio').append(audio);
+    else if ($('chaosWorkspace')?.hidden === false && !active()) $('chaosAudio').append(audio);
     else if (audio.parentNode !== audioHome) audioHome.insertBefore(audio, audioNext);
     upgradeNotice();
     readouts();

@@ -33,7 +33,7 @@ function render(instance, frame) {
   return frame.pixels;
 }
 
-test('the five GT2 passes produce distinct repeatable pictures and preserve each destination mask', () => {
+test('the five Studio passes produce distinct repeatable pictures and preserve each destination mask', () => {
   const outputs = new Set();
   for (const fx of effects) {
     const a = signal(layer(fx)), b = signal(layer(fx));
@@ -53,7 +53,7 @@ test('the five GT2 passes produce distinct repeatable pictures and preserve each
   assert.equal(outputs.size, 5);
 });
 
-test('GT2 respects rack order and ignores native, disabled, unknown and non-GPU modules', () => {
+test('Studio video respects rack order and ignores native, disabled, unknown and non-GPU modules', () => {
   const a = layer('gt2_fold'), b = layer('gt2_chrome', 2);
   const ignored = [layer('vortex'), layer('gt2_unknown'), { ...a, enabled: false }, { ...b, kind: 'vram' }];
   assert.deepEqual(render(signal(...ignored), picture(1)), picture(1).pixels);
@@ -152,7 +152,7 @@ test('stream processing changes only the RGB555 body inside each shared WebSocke
   const decode = createVideoDecoder(frame => {
     const offset = [2, 4, 10, 4][next], original = packets[next++];
     const prefix = Buffer.from(frame.frame.subarray(0, offset));
-    active.process(frame);
+    assert.equal(active.process(frame), frame.bpp === 0);
     assert.deepEqual(frame.frame.subarray(0, offset), prefix);
     assert.deepEqual(frame.frame.subarray(offset, offset + 16), original.subarray(0, 16));
     assert.deepEqual(frame.frame.subarray(offset + 16), frame.pixels);
@@ -161,6 +161,19 @@ test('stream processing changes only the RGB555 body inside each shared WebSocke
   for (let i = 0; i < incoming.length; i += 773) decode(incoming.subarray(i, i + 773));
   assert.equal(next, packets.length);
   assert.deepEqual(incoming, Buffer.concat(packets));
+});
+
+test('disconnecting clears feedback even when a new session reuses the same layer ID', () => {
+  const feedback = layer('gt2_slip');
+  const active = signal(feedback);
+  const red = picture(1, 96, 48, 0x001f);
+  const blue = () => picture(2, 96, 48, 0x7c00);
+  assert.equal(active.process(red), true);
+  assert.notDeepEqual(render(active, blue()), blue().pixels);
+  active.sync([]);
+  assert.equal(active.process(blue()), false);
+  active.sync([feedback]);
+  assert.deepEqual(render(active, blue()), blue().pixels);
 });
 
 test('invalid frames are ignored and the decoder resumes on the next valid picture', () => {
