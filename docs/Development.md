@@ -65,4 +65,10 @@ Keep the quick start in `README.md`. Edit the detailed instructions in `docs/` a
 2. Run `npm run docs:check` to compare those files with the sources, then `npm test` to check the links, chapter text and illustrations. Look through the rendered guide before committing.
 3. For a release, review changes in the separate Wiki repository before copying in the generated pages and sidebar. Run `npm run docs:check -- -WikiPath dist/wiki-git` with the path to the Wiki checkout to verify it. These commands leave publication to the maintainer.
 
+## Check the Windows ZIP
+
+After committing your changes, run `npm run release:check -- --wiki dist/wiki-git` to compare the packaged guide with your staged Wiki. The command builds a ZIP from the current Git commit, checks its contents and runs the documentation checks and tests in a fresh extraction. Windows CI runs the same check with a temporary Wiki generated from the commit.
+
+On success, the command writes `dist/scph-rot-windows.zip` and prints the commit and SHA-256 checksum. If the check fails, an older ZIP may still be there. Verify the guide and studio from the successful build before publishing.
+
 See [Contributing](https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md) and the [roadmap](https://github.com/dilbertmarlin/scph-rot/blob/main/ROADMAP.md). When reporting a bug, include your operating system, launcher, any known Node.js and PCSX-Redux versions, and the shortest steps that reproduce it. [Open an issue](https://github.com/dilbertmarlin/scph-rot/issues) or send a pull request with a focused change and the results of `npm test`. Do not attach games, BIOS files or personal saves.

@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SCPH-ROT 3.4.0 · Illustrated guide</title>
+<title>SCPH-ROT 3.4.1 · Illustrated guide</title>
 <link rel="stylesheet" href="docs/guide.css">
 </head>
 <body>
 <nav id="contents" aria-label="Chapters">
-<div class="brand">SCPH-ROT <small>3.4.0</small></div>
+<div class="brand">SCPH-ROT <small>3.4.1</small></div>
 <p><a href="#Home">SCPH-ROT guide</a></p>
 <h2 id="contents-start-here">Start here</h2>
 <ul>
@@ -639,7 +639,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Effects" data-source-sha256="2316c2f60af42591c8c28dc79e0e1108bdab9505f03badb197bbcd6b221c0fc0">
+<section id="Effects" data-source-sha256="50bae8aee9407cd4c3ab24d939f16db95a335a2a5b4a7f229ff621072484ef95">
 <h1 id="Effects-effects">Effects</h1>
 <p>Try <strong>3D Test Scene → Wave</strong> at 55% and watch the edges of the cabin. Click <strong>Clear</strong>. To keep those edges straight while the paint moves, add <strong>Liquid UVs</strong> in Circuit Lab. The first effect moves the corners of polygons. The second moves the texture on them.</p>
 <p>In a game, start in a textured 3D area. Menus and movies may barely respond. <strong>Save Checkpoint</strong> before editing memory. <strong>Undo</strong> reverses the last change and <strong>Reset to Clean</strong> returns to your checkpoint. <strong>Stop All</strong> ends active effects and clears rack history. Some changes to memory can remain.</p>
@@ -733,7 +733,7 @@ the draft for review. Do not post it.
 <h3 id="Effects-chaos-mode">Chaos mode</h3>
 <ol>
 <li>Choose <strong>Save Checkpoint</strong> in a game or the <strong>3D Test Scene</strong>. Open <strong>Advanced → Studio → Chaos</strong>. Leave <strong>Layers</strong> on <strong>Studio video</strong> and try <strong>Roll once</strong> at 45%. Each roll picks a mix and varies strength, speed and coverage.</li>
-<li>Choose <strong>Lock</strong> beside a layer you like. Its button changes to <strong>Held</strong>. Roll again to vary the others. Click <strong>Held</strong> to release it.</li>
+<li>Choose <strong>Lock</strong> beside a layer you like. Its button changes to <strong>Held</strong>. Roll again to vary the others. Held video layers and active video layers you added by hand keep their animation and trails. For example, watch <strong>Slipstream</strong> carry the trail of a moving object across a roll. Each new layer starts fresh, even if it uses the same effect. Click <strong>Held</strong> to release the lock.</li>
 <li>For a heavier mix, choose <strong>Video + PS1 polygons</strong> and set <strong>Intensity</strong> to 90%. At this level a roll can combine all five video layers with two PS1 effects such as <strong>Twist</strong> and <strong>Shatter</strong>. Watch a moving 3D scene to see the polygon changes. Locked PS1 layers carry over if you switch back to video.</li>
 <li>Set <strong>Change every</strong> to <strong>2 seconds</strong> and choose <strong>Start auto</strong>. Try <strong>2 beats</strong> with <strong>Demo Beat</strong>, a song or a mic. The meter responds to bass hits. Choose <strong>Start auto</strong> again if you changed the source. <strong>Pause auto</strong> holds the current mix while the effects keep moving.</li>
 <li>Name the mix and choose <strong>Save recipe</strong>. This pauses automatic changes and saves the entire rack, including your manual layers. To recall it, choose <strong>Studio → Effects → Circuit Lab → Glitch Recipes → Replace</strong>. A recipe restores the layer settings. The live picture, frame history, music, locks and automatic changes depend on the session.</li>
@@ -1647,7 +1647,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Updating-and-backups" data-source-sha256="ce08e89bb75008f8a07297ac9adbf1a57d9185abbbdf5f7cb70789c85c393756">
+<section id="Updating-and-backups" data-source-sha256="3b384cb3f11aed76475a4f9957f6d1db7bd07dd67009930c14a59f9c2c12d07c">
 <h1 id="Updating-and-backups-updating-and-backups">Updating and backups</h1>
 <h2 id="Updating-and-backups-check-for-updates">Check for updates</h2>
 <p>Open <strong>Settings → Updates</strong> and choose <strong>Check now</strong>. The studio also checks GitHub for a stable release when you open it, at most once every 24 hours per browser profile and studio address. Turn off the checkbox to check manually. Offline sessions still work.</p>
@@ -1666,7 +1666,8 @@ the draft for review. Do not post it.
 <li>Follow <a href="#Setup">Setup</a> and open the new studio. Before starting a game or built-in session, choose <strong>Settings → Restore backup...</strong> if you have a backup file. Only use your own trusted files. Confirm the restore and let the studio reload.</li>
 <li>Verify the games folder and BIOS paths, open a bookmark and check your recipes. Keep the old installation until everything you need is working.</li>
 </ol>
-<p><strong>Moving to 3.4.0.</strong> Your Gran Turismo 2 video presets keep their saved settings. Try a video-only recipe in another game. <strong>Asphalt Rift</strong> appears as <strong>Frame Rift</strong> in the other games’ preset lists. Recipes with GT2 geometry still require that game. In <strong>Glitch &amp; Warp</strong>, the old <strong>Chaos</strong> button is now <strong>Random RAM</strong>. The new <a href="#Effects-chaos-mode">Chaos tab</a> has its own video and polygon controls.</p>
+<p><strong>Upgrading from 3.4.0.</strong> Keep your existing recipes. Version 3.4.1 fixes a jump in the picture when you reroll <a href="#Effects-chaos-mode">Chaos</a>. Held video layers and those you added by hand now keep their trails during a roll. Recipes still save the settings. The frames that make up a trail stay in the live session.</p>
+<p><strong>Upgrading from before 3.4.0.</strong> Your Gran Turismo 2 video presets keep their saved settings. Try a video-only recipe in another game. <strong>Asphalt Rift</strong> appears as <strong>Frame Rift</strong> in the other games’ preset lists. Recipes with GT2 geometry still require that game. In <strong>Glitch &amp; Warp</strong>, the old <strong>Chaos</strong> button is now <strong>Random RAM</strong>. The new <a href="#Effects-chaos-mode">Chaos tab</a> has its own video and polygon controls.</p>
 <p><strong>Saved macros from 3.3.3 or earlier.</strong> Did you assign a <a href="#Workspaces-live-performance-and-midi">Live macro</a> while an earlier copy of the same effect was bypassed? Enable all copies and select the intended control again in that slider before using MIDI. Older versions counted only active copies, so the saved number can point to a different layer or show <strong>Offline</strong>.</p>
 <p><strong>Gran Turismo 2 users upgrading from 3.3.2.</strong> Check your <a href="#Workspaces-live-performance-and-midi">Live macros</a> before using a MIDI controller. Automatic slots now skip <strong>Spread</strong> on PS1 geometry layers. If a fixed assignment to one of those controls shows <strong>Offline</strong>, choose <strong>Strength</strong> or <strong>Speed</strong> in that slot. Your saved scenes and recipes still work.</p>
 <p>A restore replaces each included catalog as a whole. Save a fresh backup first if the destination already has work you want to keep. Replaced files are copied into a new <code>studio-data/recovery-…/</code> folder, including any replaced emulator states under <code>pcsx-redux/</code>. Browser settings are separate, so keep that fresh backup too.</p>
@@ -1796,7 +1797,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Development" data-source-sha256="ecbf2243d514dfa8c377a904db4eb3a8a95fcaee90526a4af977ed8cdc6ae691">
+<section id="Development" data-source-sha256="52cd59b605fcd82a85c98949a923c2aefaddc9dbacf227def0e0ef8476394291">
 <h1 id="Development-architecture-and-development">Architecture and development</h1>
 <ul>
 <li><strong>PS1 graphics.</strong> Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.</li>
@@ -1921,6 +1922,9 @@ Node.js Host Server (server.js)
 <li>Run <code>npm run docs:check</code> to compare those files with the sources, then <code>npm test</code> to check the links, chapter text and illustrations. Look through the rendered guide before committing.</li>
 <li>For a release, review changes in the separate Wiki repository before copying in the generated pages and sidebar. Run <code>npm run docs:check -- -WikiPath dist/wiki-git</code> with the path to the Wiki checkout to verify it. These commands leave publication to the maintainer.</li>
 </ol>
+<h2 id="Development-check-the-windows-zip">Check the Windows ZIP</h2>
+<p>After committing your changes, run <code>npm run release:check -- --wiki dist/wiki-git</code> to compare the packaged guide with your staged Wiki. The command builds a ZIP from the current Git commit, checks its contents and runs the documentation checks and tests in a fresh extraction. Windows CI runs the same check with a temporary Wiki generated from the commit.</p>
+<p>On success, the command writes <code>dist/scph-rot-windows.zip</code> and prints the commit and SHA-256 checksum. If the check fails, an older ZIP may still be there. Verify the guide and studio from the successful build before publishing.</p>
 <p>See <a href="https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md">Contributing</a> and the <a href="https://github.com/dilbertmarlin/scph-rot/blob/main/ROADMAP.md">roadmap</a>. When reporting a bug, include your operating system, launcher, any known Node.js and PCSX-Redux versions, and the shortest steps that reproduce it. <a href="https://github.com/dilbertmarlin/scph-rot/issues">Open an issue</a> or send a pull request with a focused change and the results of <code>npm test</code>. Do not attach games, BIOS files or personal saves.</p>
 
 <a class="back" href="#contents">↑ Contents</a>
