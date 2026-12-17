@@ -46,6 +46,14 @@ npm test
 
 Open `Guide.html` in a browser with the studio stopped. Follow the changed links and check the pictures. Include the edited sources, illustrations and rebuilt `Guide.html` in your pull request. The maintainer publishes the generated Wiki pages from `dist/wiki/` alongside the release.
 
+## Check the Windows release ZIP
+
+Run `npm run release:check` from the project folder with Git, PowerShell 7 (`pwsh`) and either `tar.exe` on Windows or `unzip` on macOS and Linux. The command packages **committed HEAD only**. Staged, unstaged and untracked changes stay out of the ZIP.
+
+The check validates the archive paths and required files, then runs `docs:check` and `npm test` in a fresh extraction. By default it generates a comparison Wiki in a separate temporary copy. To check a staged Wiki checkout instead, run `npm run release:check -- --wiki dist/wiki-git`. Both checks leave the extracted guide and staged Wiki unchanged.
+
+On success the command writes `dist/scph-rot-windows.zip` and prints the commit and ZIP SHA-256. A previous ZIP may remain after a failed check. Manual guide and studio checks, release approval and publishing remain separate steps in the [release checklist](AGENTS.md).
+
 ## Open a pull request
 
 Keep one change per pull request. Link a related issue if one exists and explain what changes for the user. Include a regression test for a fix when practical. Report which tests passed, which platforms you tried and what remains unverified. For a visual change, a cropped before-and-after example from the cabin or synth helps reviewers compare the results.
