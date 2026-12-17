@@ -8,6 +8,7 @@
     "start": "node server.js",
     "docs:build": "pwsh -NoProfile -File scripts/build-guide.ps1",
     "docs:check": "pwsh -NoProfile -File scripts/build-guide.ps1 -Check",
+    "release:check": "node scripts/check-release.js",
     "test": "node --test"
   },
   "repository": {
