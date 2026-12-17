@@ -16,4 +16,6 @@ Choose **3D Test Scene**. Drag the monitor to look around. Choose **Advanced →
 | :---: | :---: |
 | ![Dusk scene with a lit cabin, pine trees and mountains](../public/alpine-dusk.png) | ![The same cabin with displaced geometry, shifted colors and torn textures](../public/alpine-rot.png) |
 
+For an effect that follows the camera, choose [Studio video](Effects.md#studio-video) and try **Slipstream**. Pan across the cabin to pull the lit windows into colored trails. Open [Chaos](Effects.md#chaos-mode) to combine several effects at once.
+
 Ready to try a disc? Follow the [illustrated walkthrough](Walkthrough.md). To make visuals without a game, try [Video Synth](Video-Synth.md).

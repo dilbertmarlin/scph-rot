@@ -4,7 +4,7 @@ Select **Advanced** below the monitor to see all three workspaces. Each workspac
 
 | Workspace | Tools |
 | --- | --- |
-| **Studio** | Shape the picture in **Effects** and **Synth**. Save looks in **Scenes**, create variations in **Evolution** and record controls in **Timeline**. |
+| **Studio** | Shape the picture in **Effects** and **Synth**. Use [Chaos](Effects.md#chaos-mode) to remix a game on a timer or beat. Save looks in **Scenes**, create variations in **Evolution** and record controls in **Timeline**. |
 | **Performance** | Play effect pads and eight macros in **Live**. Store and blend looks in **A/B Mix**. Map a controller in **MIDI**. |
 | **Laboratory** | Scan the current game or synth in **Discover**. Inspect **RAM** and **VRAM** and manage saved targets in **Profile**. The synth keeps its own targets separate from the cabin. |
 

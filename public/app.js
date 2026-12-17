@@ -153,6 +153,7 @@ function notify(msg, level = 'ok') {
 async function api(url, body = null, method = null) {
   const session = app.sessionId;
   const opts = { method: method || (body !== null ? 'POST' : 'GET'), headers: {} };
+  if (opts.method !== 'GET') window.ChaosStudio?.beforeWrite(url, body);
   if (body !== null) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
@@ -565,8 +566,6 @@ function applyProfileToUI(profile) {
   if (sig === app.profileSig) return;
   app.profileSig = sig;
   app.profileId = profile.id;
-  if (profileChanged) app.gt2View = 'geometry';
-  $('presetHint').textContent = presetHint();
 
   syncVideoMemory(profileChanged);
 
@@ -600,17 +599,20 @@ function applyProfileToUI(profile) {
   // Render dynamic self-explaining Presets Grid
   const presetsEl = $('instantPresets');
   presetsEl.innerHTML = '';
-  if (profile.id === 'gt2') {
+  const groups = new Set((profile.presets || []).map(p => GpuEffects.presetGroup(p.action)));
+  const tabs = [['ordinary','Game effects'], ['geometry','PS1 geometry'], ['video','Studio video'], ['vram','VRAM']]
+    .filter(([id]) => groups.has(id));
+  if (tabs.length > 1) {
     const views = document.createElement('div');
-    views.className = 'gt2-views';
+    views.className = 'preset-views';
     views.setAttribute('role', 'group');
-    views.setAttribute('aria-label', 'GT2 effect type');
-    for (const [id, label] of [['geometry','PS1 geometry'], ['video','Studio video'], ['vram','VRAM']]) {
+    views.setAttribute('aria-label', 'Instant effect type');
+    for (const [id, label] of tabs) {
       const choice = document.createElement('button');
       choice.className = 'mini-pill';
       choice.dataset.view = id;
       choice.textContent = label;
-      choice.addEventListener('click', () => showGt2Effects(id));
+      choice.addEventListener('click', () => showPresetGroup(id));
       views.appendChild(choice);
     }
     presetsEl.appendChild(views);
@@ -631,10 +633,10 @@ function applyProfileToUI(profile) {
     btn.appendChild(ds);
     btn.addEventListener('click', () => runInstantPreset(p.id));
     const tile = Studio.decoratePreset(btn, p);
-    if (profile.id === 'gt2') tile.dataset.group = GpuEffects.presetGroup(p.action);
+    tile.dataset.group = GpuEffects.presetGroup(p.action);
     presetsEl.appendChild(tile);
   }
-  if (profile.id === 'gt2') showGt2Effects(app.gt2View || 'geometry');
+  showPresetGroup(!profileChanged && groups.has(app.presetView) ? app.presetView : tabs[0]?.[0]);
 
   if (profileChanged && !VideoSynth.active()) {
     if (profile.id === 'gt2') {
@@ -647,8 +649,8 @@ function applyProfileToUI(profile) {
   }
 }
 
-function showGt2Effects(view) {
-  app.gt2View = view;
+function showPresetGroup(view) {
+  app.presetView = view;
   const grid = $('instantPresets');
   for (const button of grid.querySelectorAll('[data-view]')) {
     const selected = button.dataset.view === view;
@@ -660,10 +662,10 @@ function showGt2Effects(view) {
 }
 
 function presetHint() {
-  if (app.profileId !== 'gt2') return 'Hover for details. Star to pin in Performance.';
-  if (app.gt2View === 'video') return 'Intense motion and color in the studio and recordings. Stop All clears live effects.';
-  if (app.gt2View === 'vram') return 'One-time texture edits. Use Undo right away or reload a clean checkpoint.';
-  return 'Changes 3D models in the PS1. Save a clean checkpoint first. Tune Strength and Speed in Circuit Lab.';
+  if (app.presetView === 'video') return 'Intense motion and color in the studio and recordings. Stop All clears live effects.';
+  if (app.presetView === 'vram') return 'One-time texture edits. Use Undo right away or reload a clean checkpoint.';
+  if (app.presetView === 'geometry') return 'Changes 3D models in the PS1. Save a clean checkpoint first. Tune Strength and Speed in Circuit Lab.';
+  return 'Hover for details. Star to pin in Performance.';
 }
 
 let synthMemoryActive = false;
@@ -1469,6 +1471,7 @@ function formatAudioTime(sec) {
 
 function updateExtAudioButtons() {
   const ea = app.extAudio;
+  window.ChaosStudio?.sync();
   const m = ea.mode;
   if ($('btnAudioFile')) $('btnAudioFile').classList.toggle('on', m === 'file');
   if ($('btnAudioMic')) $('btnAudioMic').classList.toggle('on', m === 'mic');
@@ -1540,7 +1543,7 @@ function tickExtAudio() {
 
   // Keep feeding the emulator when the analyser panel is closed, but don't
   // repaint a hidden spectrum or update its transport every animation frame.
-  const visible = !$('synthWorkspace').hidden || !$('synthFxWorkspace').hidden ||
+  const visible = !$('synthWorkspace').hidden || !$('synthFxWorkspace').hidden || !$('chaosWorkspace').hidden ||
     (app.circuitTabOpen && app.circuitSubtab === 'patch');
   if (visible && ea.mode === 'file' && ea.audioEl && !ea.seeking) {
     const dur = ea.audioEl.duration;
@@ -1586,6 +1589,7 @@ function tickExtAudio() {
   if (bRes.raw > beatGate && bRes.gated > 0.12 && (now - ea.lastBeatAt) > 165) {
     ea.beatEnv = 1.0;
     ea.lastBeatAt = now;
+    window.ChaosStudio?.beat(now);
   } else {
     ea.beatEnv = Math.max(0, ea.beatEnv * 0.86 - 0.01);
   }

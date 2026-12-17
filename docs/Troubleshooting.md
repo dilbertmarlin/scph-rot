@@ -37,6 +37,13 @@ If a picker fails, paste the full folder path and click **Rescan**. Clear **Sear
 
 For **BIOS not found**, enter the full path to your BIOS file or choose **OpenBIOS**. If OpenBIOS fails to start, check for `openbios.bin` in `emulator/`.
 
+## Studio video or Chaos appears idle
+
+- Look at **PS1 Screen** in the studio. Video layers process 15-bit frames, including the HUD. They pass 24-bit movies through unchanged. Resume the game and try **Tunnel Vision** during gameplay. Video Synth has [its own effects](Video-Synth.md).
+- For a beat interval, play **Demo Beat** and check the **BEAT** meter. Click **Start auto** after choosing the source. Quiet passages can leave the current mix in place. Select **2 seconds** for a steady pace.
+- **Pause auto** holds a mix. Leaving the tab, pausing the PS1 or saving a recipe also pauses automatic changes. Unlock any layers you want to vary. If the rack is full, remove a GPU module in **Circuit Lab**.
+- If Chaos asks for a checkpoint, choose **Save Checkpoint** during gameplay. If that fails, check the connection to PCSX-Redux and the free space in the studio folder before trying again.
+
 ## A saved recipe won't load
 
 If **Stack** or **Replace** reports **Unsupported gpu setting**, the recipe contains a GPU effect ID the studio can't read or recognize. Your current rack and undo history stay intact. Try a working recipe, or rebuild the affected recipe in **Circuit Lab** and save it under a new name.

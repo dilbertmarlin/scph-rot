@@ -40,8 +40,9 @@ Both PS1 executables are included. To rebuild them, place **PSn00bSDK 0.24 (win3
 | `analyze.js` | Memory analysis worker, custom targets and VRAM edits |
 | `studio-store.js` | Scene and timeline libraries |
 | `profiles.js` | Disc serials, research status, memory targets and presets for each game |
-| `public/gpu-effects.js` | GPU effect IDs, game restrictions, pad descriptions, editable controls and GT2 preset groups shared by the server and browser |
-| `public/gt2-signal.js` | Gran Turismo 2 **Studio video** effects on the 15-bit picture sent to the studio and recorder |
+| `public/gpu-effects.js` | GPU effect IDs, game restrictions, pad descriptions, editable controls and preset groups shared by the server and browser |
+| `public/gt2-signal.js` | **Studio video** processing for 15-bit frames from games and the 3D Test Scene, plus the separate GT2 texture helpers |
+| `public/chaos-effects.js` and `public/chaos.js` | Seeded layer selection and locks, panel controls, timer and beat sync for **Chaos** |
 | `lua/glitch_bridge.lua` | PCSX-Redux Lua engine, including GPU hooks, memory and audio effects, GT2 geometry and replay camera controls, undo and rewind |
 | `public/` | Studio, Performance, Laboratory, automation and capture UI plus the replay worker |
 | `homebrew/` | Native PS1 programs for the cabin (`src/main.c`) and Video Synth (`src/synth.c`), shared GPU setup, build script and prebuilt executables |

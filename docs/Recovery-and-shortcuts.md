@@ -4,6 +4,7 @@
 
 | What happened | First thing to try |
 | --- | --- |
+| Chaos keeps changing the picture | Choose **Pause auto** to hold this mix or **Clear Chaos** to remove just its layers, including locked ones. **Undo** brings back the previous rack. |
 | The last effect went too far | **Undo (U)** reverses a rack edit, grouped preset or one-shot texture effect. In the VRAM editor use **Undo write** for the last direct write. |
 | A loop is still corrupting the game | **Stop All (K)** ends active effects, timeline playback and external audio. It clears rack undo history and can leave previously written bytes in memory. Video Synth keeps drawing the current pattern. A recording using the stopped audio source finishes automatically. |
 | The game just went wrong | **Rewind 3s** tries a recent game state. Use **Reset to Clean (R)** for the checkpoint or load a named save for a specific location. |

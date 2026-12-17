@@ -424,6 +424,47 @@ body[data-workspace=performance] .monitor-col :is(.scene3d-bar, .target-bar, .ad
 .studio-panel summary { color: var(--teal); }
 .studio-panel h3 { color: #daebff; }
 
+/* Chaos shares the normal rack, audio transport and recovery controls. */
+#studioTools button { padding-inline: 3px; }
+#chaosState { margin-left: auto; padding-right: 5px; color: var(--teal); font: bold 11px var(--mono); }
+.chaos-settings { display: grid; grid-template-columns: 1.25fr 1fr; gap: 8px; }
+.chaos-settings label { min-width: 0; color: var(--muted); }
+.chaos-settings select { display: block; width: 100%; margin-top: 4px; }
+.chaos-intensity output { min-width: 4ch; text-align: right; }
+.chaos-actions .btn { flex: 1; font-weight: bold; min-height: 30px; padding-inline: 4px; }
+#chaosRun[aria-pressed=true], .chaos-row button[aria-pressed=true] {
+  color: var(--amber);
+  background: var(--pressed);
+  box-shadow: var(--inset);
+}
+#chaosRack { background: var(--well); box-shadow: var(--inset); padding: 2px; }
+.chaos-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 57px 44px 48px;
+  align-items: center;
+  padding: 3px 4px;
+  gap: 4px;
+  font: 11px var(--mono);
+  text-align: center;
+}
+.chaos-row > :first-child { font: 12px var(--sans); text-align: left; }
+.chaos-head { color: var(--muted); background: #233658; padding-block: 5px; }
+#chaosEmpty { padding: 14px 8px; color: var(--muted); text-align: center; }
+#chaosLayers .chaos-row + .chaos-row { border-top: 1px solid #273550; }
+.chaos-row small { display: inline-block; font: bold 10px var(--mono); padding: 2px 4px; margin-right: 6px; }
+.chaos-row .video { background: var(--teal-dim); color: var(--teal); }
+.chaos-row .gpu { background: #332950; color: #d2baff; }
+#chaosLayers .chaos-row > :nth-child(2) {
+  padding-block: 4px;
+  background: linear-gradient(to right, var(--teal) var(--power), #32455e var(--power)) bottom / 100% 2px no-repeat;
+}
+#chaosAudio :is(.fft-spec-wrap, .fft-tune-bar, .fft-band:not(:last-child)) { display: none; }
+#chaosAudio .fft-bars { display: block; }
+#chaosAudio :is(.row-between, .row-gap, .audio-track-bar) { flex-wrap: wrap; }
+#chaosAudio .ext-audio-title { flex-basis: 100%; max-width: 100%; }
+#chaosAudio .row-gap { flex: 1; gap: 3px; }
+#chaosAudio .rack-mini-btn { flex: auto; min-height: 25px; }
+
 /* Status bar fields span both panes. */
 .status-strip {
   display: flex;

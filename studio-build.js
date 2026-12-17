@@ -8,7 +8,8 @@ const path = require('node:path');
 // The browser fetches its own UI on navigation. User settings are not code.
 const hostModules = ['package.json', 'studio-build.js', 'server.js', 'synth-bridge.js', 'profiles.js', 'emulator-process.js',
   'video-stream.js', 'rack.js', 'analyze.js', 'studio-store.js', 'surfaces.js', 'disc-identity.js', 'platform.js',
-  'backup.js', 'public/preferences.js', 'public/gpu-effects.js', 'public/gt2-signal.js'];
+  'backup.js', 'public/preferences.js', 'public/gpu-effects.js', 'public/gt2-signal.js',
+  'public/studio-core.js', 'public/chaos-effects.js'];
 
 function studioBuild() {
   const hash = crypto.createHash('sha256');

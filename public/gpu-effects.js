@@ -31,19 +31,20 @@ const GpuEffects = (() => {
   };
 
   const geometry = ['gt2_car', 'gt2_wheels', 'gt2_road', 'gt2_scenery', 'gt2_camera', 'gt2_lens'];
+  // Keep the original IDs for saved racks, automation and the Lua bridge.
   const video = ['gt2_fault', 'gt2_fold', 'gt2_slip', 'gt2_mosh', 'gt2_chrome'];
   const all = Object.freeze([
     ...Object.entries(GPU_FX_DESCS).map(([id, description]) =>
       ({ id, description, family: 'ordinary', profile: null, editableSpread: true })),
     ...geometry.map(id => ({ id, family: 'geometry', profile: 'gt2', editableSpread: false })),
-    ...video.map(id => ({ id, family: 'video', profile: 'gt2', editableSpread: true })),
+    ...video.map(id => ({ id, family: 'video', profile: null, editableSpread: true })),
   ].map(Object.freeze));
   const byId = new Map(all.map(effect => [effect.id, effect]));
   const lookup = fx => byId.get(fx);
 
   function presetGroup(action) {
     if (action.type === 'gt2_texture') return 'vram';
-    return lookup(action.fx || action.bends?.[0]?.fx)?.family === 'geometry' ? 'geometry' : 'video';
+    return lookup(action.fx || action.bends?.[0]?.fx)?.family || 'ordinary';
   }
 
   return { all, lookup, presetGroup };

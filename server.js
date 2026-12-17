@@ -23,8 +23,9 @@ const { PROFILES, resolveProfile, profileResearch, buildDynamicVramTargets } = r
 const { readJsonStore, writeJsonStore, createRackController, countRack, validateGpuEffect } = require('./rack');
 const { createSynthBridge } = require('./synth-bridge');
 const QuickEffects = require('./public/quick-effects');
+const ChaosEffects = require('./public/chaos-effects');
 const GT2Signal = require('./public/gt2-signal');
-const gt2Signal = GT2Signal.create();
+const studioSignal = GT2Signal.create();
 const buildAtStartup = require('./studio-build').studioBuild();
 
 const PORT = Number(process.env.PORT || 3333);
@@ -449,7 +450,7 @@ function attachWsClient(socket) {
               const id = Number(p[1]);
               const strV = Number(p[2]);
               const spdV = Number(p[3]);
-              if (engine.activeProfile.id === 'gt2') gt2Signal.mod(id, strV, spdV, Number(p[4]));
+              studioSignal.mod(id, strV, spdV, Number(p[4]));
               for (const vf of engine.circuitVram.vramFx) {
                 if (vf.id === id) {
                   if (strV >= 0) vf.strength = clamp(Math.floor(strV), 5, 100);
@@ -476,7 +477,7 @@ function attachWsClient(socket) {
 // 60 FPS TCP RECEIVER SERVER (:3334) FROM PCSX-REDUX LUA
 // =========================================================================
 const tcpServer = net.createServer((sock) => {
-  gt2Signal.sync([]);
+  studioSignal.sync([]);
   sock.setNoDelay(true);
   if (engine.luaSocket && !engine.luaSocket.destroyed) {
     engine.luaSocket.destroy();
@@ -484,6 +485,16 @@ const tcpServer = net.createServer((sock) => {
   engine.luaSocket = sock;
 
   engine.latestFrame = null;
+  // A stream reconnect drops the feedback buffers, but the Lua rack can
+  // still hold the user's layers. Read it in order with edits and resets.
+  const session = engine.sessionId;
+  const current = () => engine.luaSocket === sock && !sock.destroyed &&
+    engine.sessionId === session && engine.activeProfile.id !== 'synth';
+  rackController.serial(async () => {
+    if (!current()) return;
+    const r = await pcsxLua('circuit_status', {}, 'GET');
+    if (current() && r.ok && r.data?.ok && Array.isArray(r.data.modules)) studioSignal.sync(r.data.modules);
+  }).catch(() => {}); // The bridge may still be starting. A normal rack read also resyncs it.
   sock.on('data', createVideoDecoder(frame => {
     if (engine.luaSocket !== sock) return;
     engine.latestFrame = frame;
@@ -491,13 +502,13 @@ const tcpServer = net.createServer((sock) => {
     updateVideoFreezeMetrics(frame.pixels, frame.bpp);
     // Keep the watchdog on the original GPU feed. The studio and recording
     // both receive the same processed frame, including skipped-frame timing.
-    if (engine.activeProfile.id === 'gt2') gt2Signal.process(frame);
+    frame.studioProcessed = studioSignal.process(frame);
     broadcastVideoPacket(frame.frame);
   }));
   function disconnect() {
     if (engine.luaSocket !== sock) return;
     engine.luaSocket = null;
-    gt2Signal.sync([]);
+    studioSignal.sync([]);
     engine.latestFrame = null;
   }
   sock.on('close', disconnect);
@@ -682,20 +693,33 @@ async function withCleanGt2Geometry(save) {
   }
 }
 
+async function saveMemoryAnchor(slot) {
+  const result = await pcsxLua('anchor_save', { slot }).catch(() => null);
+  if (!result?.ok || !result.data?.ok) {
+    return { ok: false, error: result?.data?.error || 'Could not save the in-memory checkpoint.' };
+  }
+  if (slot === 0) engine.hasCheckpoint = true;
+  return result.data;
+}
+
 async function saveFullCheckpoint(slot = 0) {
-  const { luaRes, diskSaved } = await withCleanGt2Geometry(async () => {
-    const luaRes = await pcsxLua('anchor_save', { slot });
+  const { anchor, diskSaved } = await withCleanGt2Geometry(async () => {
+    const anchor = await saveMemoryAnchor(slot);
     const diskSaved = await saveDiskState(slot);
-    return { luaRes, diskSaved };
+    return { anchor, diskSaved };
   });
+  // A failed attempt must not replace a previously usable recovery point.
+  if (!anchor.ok && !diskSaved) return { ...anchor, diskSaved };
   try { engine.lastVramSnapshot = await getRawVram(); } catch {}
-  engine.hasCheckpoint = true;
-  return { ...(luaRes.data || {}), diskSaved };
+  return { ...anchor, diskSaved };
 }
 
 async function ensureCheckpoint() {
   if (engine.hasCheckpoint && engine.hasDiskCheckpoint) return false;
-  try { await saveFullCheckpoint(0); return true; } catch { return false; }
+  try {
+    const result = await saveFullCheckpoint(0);
+    return result.ok || result.diskSaved;
+  } catch { return false; }
 }
 
 async function maybeSaveDiskUndo() {
@@ -706,7 +730,7 @@ async function maybeSaveDiskUndo() {
 }
 
 async function stopAllEffects() {
-  gt2Signal.sync([]);
+  studioSignal.sync([]);
   engine.vramFxLoop.enabled = false;
   engine.ramFeedLoop.enabled = false;
   engine.pinnedLayers = [];
@@ -803,8 +827,7 @@ async function rebirthEmulator(preferredSlot = 1, reason = 'PCSX-Redux crashed')
     await pcsxHttp('/api/v1/execution-flow?function=resume', 'POST', null, 1500).catch(() => {});
     // Re-seed in-memory Lua anchor 0 immediately so instant in-memory undo/reset work again!
     await new Promise((res) => setTimeout(res, 150));
-    await pcsxLua('anchor_save', { slot: 0 }).catch(() => {});
-    engine.hasCheckpoint = true;
+    await saveMemoryAnchor(0);
     engine.hasDiskCheckpoint = hadDisk0 || restoredDiskSlot === 0;
     engine.hasDiskUndo = hadDisk1 || restoredDiskSlot === 1;
     engine.lastVramSnapshot = savedVram;
@@ -1835,6 +1858,7 @@ async function refreshGameProfileAndVram(force = false) {
   if (engine.synth || engine.scene3d.legacySynth || engine.legacySynth ||
       (!engine.scene3d.active && engine.lastLaunchConfig.exe === SYNTH_EXE)) {
     if (engine.activeProfile.id !== 'synth') {
+      studioSignal.sync([]);
       engine.activeProfile = PROFILES.synth;
       engine.vramTargets = buildDynamicVramTargets(PROFILES.synth, null);
     }
@@ -1967,9 +1991,9 @@ async function runVramGlitchOnce(opts) {
 
   let dst;
   let fullVram = null;
+  // A paused feed may still hold a processed frame after bypass or Stop All.
   const canUseLiveFrame =
-    engine.activeProfile.id !== 'gt2' && // GT2 monitor pixels can include studio-only feedback.
-    engine.latestFrame &&
+    engine.latestFrame && !engine.latestFrame.studioProcessed &&
     engine.latestFrame.bpp === 0 &&
     engine.latestFrame.pixels.length === width * height * 2 &&
     x === 0 && y === 0 &&
@@ -2149,7 +2173,7 @@ async function restoreCircuitVramBackups() {
 
 function syncCircuitVramMirror(luaCircuit) {
   if (!luaCircuit || !Array.isArray(luaCircuit.modules)) return;
-  gt2Signal.sync(engine.activeProfile.id === 'gt2' ? luaCircuit.modules : []);
+  studioSignal.sync(engine.activeProfile.id === 'synth' ? [] : luaCircuit.modules);
   const cv = engine.circuitVram;
   const hadAny = cv.vramFx.length > 0 || cv.vramCables.length > 0;
   const oldPhases = new Map(cv.vramFx.map((x) => [x.id, x.phase || 0]));
@@ -2685,7 +2709,7 @@ async function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
   engine.latestFrame = null;
   engine._fpsCounter = engine.streamFps = 0;
   engine.sessionId++;
-  gt2Signal.sync([]);
+  studioSignal.sync([]);
   cachedLiveRam = null;
   engine.circuitVram.telemetry = { spuEnergy: 0, padEnergy: 0, motionEnergy: 0 };
   engine.circuitVram.tick = 0;
@@ -2700,9 +2724,10 @@ async function launchPCSX({ bios, iso, exe } = {}, opts = {}) {
   engine.circuitVram.vramFx = [];
   engine.circuitVram.vramCables = [];
   engine.circuitVram.origBackups.clear();
+  // In-memory anchors always belong to the previous emulator process.
+  engine.hasCheckpoint = false;
   if (!opts.preserveDiskState) {
     engine.lastVramSnapshot = null;
-    engine.hasCheckpoint = false;
     engine.hasDiskCheckpoint = false;
     engine.hasDiskUndo = false;
     engine.lastDiskUndoAt = 0;
@@ -2766,7 +2791,7 @@ const analyze = require('./analyze')({
 
 // Serialize rack operations so quick taps and automation cannot interleave a
 // capture, replacement and undo. Keep status, video and unrelated reads live.
-const rackRoutes = /^\/api\/(?:history|rack(?:\/(?:controls|quick))?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|lab\/vram|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|rebirth|warp\/jump|checkpoint\/save|savestates\/(?:load|save)|emulator\/launch(?:-3d|-synth)?)$/;
+const rackRoutes = /^\/api\/(?:history|rack(?:\/(?:controls|quick|chaos))?|seed|circuit\/.+|preset\/run|(?:tr1|doa|germs)\/(?:glitch|loop|restore)|ram\/(?:blast|live)|vram\/(?:glitch|ram-feed)|lab\/vram|dumps\/graft-ram|undo|rewind|stop-all|reset-clean|rebirth|warp\/jump|checkpoint\/save|savestates\/(?:load|save)|emulator\/launch(?:-3d|-synth)?)$/;
 const trackEdits = /^\/api\/(?:circuit\/(?:(?:gpu|wave|spu|vram|cable)\/add|hw|mod\/(?:update|remove)|clear)|(?:tr1|doa|germs)\/loop|vram\/(?:glitch|ram-feed))$/;
 
 function beforeFaderGesture(before, body) {
@@ -2798,22 +2823,29 @@ async function handleRackRequest(req, res, pathname, query) {
       || (body.gameKey !== undefined && body.gameKey !== getCurrentGameIdentity().gameKey))) {
     return sendJson(res, { ok:false, error:'The PS1 session changed.' }, 409);
   }
-  if (pathname === '/api/rack/quick') {
+  if (pathname === '/api/rack/quick' || pathname === '/api/rack/chaos') {
+    const chaos = pathname === '/api/rack/chaos';
     const { sessionId, gameKey, fx, strength } = body;
     const valid = () => sessionId === engine.sessionId && gameKey === getCurrentGameIdentity().gameKey &&
       !engine.recovering && engine.activeProfile.id !== 'synth' &&
       !engine.synth && !engine.legacySynth && !engine.scene3d.legacySynth;
     if (!valid()) return sendJson(res, {ok:false, error:'Start a game or the 3D Test Scene to use these effects.'}, 409);
-    if (fx !== '' && !QuickEffects.games.some(effect => effect.fx === fx)) {
+    if (!chaos && fx !== '' && !QuickEffects.games.some(effect => effect.fx === fx)) {
       return sendJson(res, {ok:false, error:'Choose a quick effect.'}, 400);
     }
-    if ((fx || strength !== undefined) && (!Number.isInteger(strength) || strength < 1 || strength > 100)) {
+    if (!chaos && (fx || strength !== undefined) && (!Number.isInteger(strength) || strength < 1 || strength > 100)) {
       return sendJson(res, {ok:false, error:'Choose a strength from 1 to 100.'}, 400);
     }
     const before = await rackController.capture();
-    const modules = QuickEffects.change(before.rack.modules, fx, strength);
+    const modules = chaos ? ChaosEffects.change(before.rack.modules, body) : QuickEffects.change(before.rack.modules, fx, strength);
     if (modules === before.rack.modules) return sendJson(res, {ok:true, ...before});
-    if (fx) await ensureCheckpoint();
+    if (chaos && body.mode !== 'clear') {
+      // Do not keep replacing a user's clean anchor during an automatic run.
+      if (!engine.hasCheckpoint && !engine.hasDiskCheckpoint) await ensureCheckpoint();
+      if (!engine.hasCheckpoint && !engine.hasDiskCheckpoint) {
+        return sendJson(res, {ok:false, error:'Save a clean checkpoint before running Chaos.'}, 409);
+      }
+    } else if (!chaos && fx) await ensureCheckpoint();
     if (!valid()) return sendJson(res, {ok:false, error:'The PS1 session changed.'}, 409);
     const rack = { ...before.rack, modules };
     return sendJson(res, await rackController.apply({rack}, before, true));
@@ -3559,7 +3591,7 @@ async function handleRequest(req, res, pathname, query, sendJson) {
     if (pathname === '/api/circuit/clear' && req.method === 'POST') {
       const body = await readJson(req);
       const r = await pcsxLua('circuit_clear', { restore: body.restore !== false ? 1 : 0 });
-      gt2Signal.sync([]);
+      studioSignal.sync([]);
       engine.circuitVram.vramFx = [];
       engine.circuitVram.vramCables = [];
       if (body.restore !== false) await restoreCircuitVramBackups().catch(() => {});
@@ -3608,13 +3640,14 @@ async function handleRequest(req, res, pathname, query, sendJson) {
 
       const act = preset.action;
       if (act.type === 'circuit_gpu' || act.type === 'circuit_gpu_combo') {
-        const modules = (act.bends || [act]).map(b => ({
-          kind: 'gpu', fx: b.fx, strength: b.strength, speed: b.speed, spread: b.spread,
-          skipHud: b.skipHud, skipLowTx: b.skipLowTx,
-          label: !act.bends ? preset.name : profile.id === 'gt2'
-            ? preset.name + ' · ' + profile.presets.find(p => p.id === b.fx).name
-            : preset.name + ': ' + b.fx,
-        }));
+        const modules = (act.bends || [act]).map(b => {
+          const layer = act.bends && profile.presets.find(p => p.id === b.fx);
+          return {
+            kind: 'gpu', fx: b.fx, strength: b.strength, speed: b.speed, spread: b.spread,
+            skipHud: b.skipHud, skipLowTx: b.skipLowTx,
+            label: !act.bends ? preset.name : layer ? preset.name + ' · ' + layer.name : preset.name + ': ' + b.fx,
+          };
+        });
         const result = await rackController.apply({ rack: { modules }, replace: !stack });
         if (!stack) {
           await pcsxLua('ram_live', { enabled: 0 });

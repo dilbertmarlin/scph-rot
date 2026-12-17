@@ -128,6 +128,7 @@ function validateGpuEffect(fx, profileId) {
   const effect = GpuEffects.lookup(fx);
   check(effect, 'Unsupported gpu setting: ' + describeGpuEffectId(fx));
   check(!effect.profile || effect.profile === profileId, 'Load Gran Turismo 2 to use this effect.', 409);
+  check(effect.family !== 'video' || profileId !== 'synth', 'Start a game or the 3D Test Scene to use Studio video effects.', 409);
   return fx;
 }
 
@@ -336,8 +337,10 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
     if (source && source !== 'live') check(hasDump(source), 'Missing RAM dump: ' + source, 409);
   }
 
-  function setLoops(rack, replace) {
+  function setLoops(rack, replace, unchanged) {
     for (const key of ['vramFxLoop', 'ramFeedLoop']) {
+      // The live RAM read head can advance during a series of bridge calls.
+      if (unchanged && JSON.stringify(rack[key]) === JSON.stringify(unchanged[key])) continue;
       if (replace || rack[key].enabled) {
         Object.assign(engine[key], rack[key]);
         if (key === 'ramFeedLoop') feedOffset = rack[key].offset;
@@ -384,8 +387,17 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
       if (preserve) {
         // Undo a stacked bend by removing just that bend. Leave the phases,
         // active texture feedback and selected RAM targets of earlier FX intact.
-        while (keep < prev.length && keep < next.length && routingIdentity(prev[keep]) === routingIdentity(next[keep])) {
-          const from = prev[keep], to = next[keep];
+        const removed = [];
+        for (const from of prev) {
+          const to = next[keep];
+          if (!to || routingIdentity(from) !== routingIdentity(to)) {
+            removed.push(from);
+            // Clearing Chaos can leave manual feedback layers between its
+            // slots. Keep their bridge IDs and accumulated frames in place.
+            if (kind === 'gpu') continue;
+            removed.push(...prev.slice(keep + 1));
+            break;
+          }
           if (from.enabled !== to.enabled) await call('circuit_mod_update', { id: from.id, action: 'toggle' });
           if (from.strength !== to.strength || from.speed !== to.speed || from.spread !== to.spread) {
             await call('circuit_mod_update', { id: from.id, action: 'set', strength: to.strength,
@@ -393,7 +405,7 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
           }
           keep++;
         }
-        for (const m of prev.slice(keep).reverse()) await call('circuit_mod_remove', { id: m.id });
+        for (const m of removed.reverse()) await call('circuit_mod_remove', { id: m.id });
       }
       for (const m of next.slice(keep)) {
         const params = moduleParams(m);
@@ -422,7 +434,7 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
     if (writeHardware) {
       await call('circuit_hw_set', hardwareParams(rack.hwMods));
     }
-    setLoops(rack, replace);
+    setLoops(rack, replace, preserve && current);
     return capture();
   }
 

@@ -20,6 +20,58 @@ function genericRamTargets() {
   ];
 }
 
+// Keep the original effect IDs for pinned pads, recipes and recorded takes.
+// Spread covers the picture from the bottom up.
+function studioVideoPresets(preview) {
+  const racing = preview === 'road';
+  return [
+    {
+      id: 'gt2_fault', name: racing ? 'Asphalt Rift' : 'Frame Rift',
+      desc: racing ? 'Tear the lower half of the picture into curling strips of asphalt.'
+        : 'Twist the lower half of the picture into curling strips.',
+      action: { type: 'circuit_gpu', fx: 'gt2_fault', strength: 82, speed: 48, spread: 55 },
+    },
+    {
+      id: 'gt2_fold', name: 'Tunnel Vision',
+      desc: 'Fold the scene into a rotating kaleidoscope.',
+      action: { type: 'circuit_gpu', fx: 'gt2_fold', strength: 78, speed: 36, spread: 100 },
+    },
+    {
+      id: 'gt2_slip', name: 'Slipstream',
+      desc: 'Stretch the last frames into separate red, green and blue trails.',
+      action: { type: 'circuit_gpu', fx: 'gt2_slip', strength: 80, speed: 58, spread: 100 },
+    },
+    {
+      id: 'gt2_mosh', name: 'Time Crash',
+      desc: 'Let frozen blocks of earlier frames drift across the screen.',
+      action: { type: 'circuit_gpu', fx: 'gt2_mosh', strength: 76, speed: 47, spread: 100 },
+    },
+    {
+      id: 'gt2_chrome', name: 'Liquid Chrome',
+      desc: 'Solarize the picture and trace the edges in neon.',
+      action: { type: 'circuit_gpu', fx: 'gt2_chrome', strength: 74, speed: 32, spread: 100 },
+    },
+    {
+      id: 'gt2_overdrive', name: 'Overdrive',
+      desc: 'Tear the picture, smear the colors and light up the torn edges.',
+      action: { type: 'circuit_gpu_combo', bends: [
+        { fx: 'gt2_fault', strength: 94, speed: 64, spread: 66 },
+        { fx: 'gt2_slip', strength: 77, speed: 68, spread: 88 },
+        { fx: 'gt2_chrome', strength: 68, speed: 40, spread: 100 },
+      ] },
+    },
+    {
+      id: 'gt2_pileup', name: 'Pileup',
+      desc: 'Spin the view into a tunnel of drifting time blocks and color trails.',
+      action: { type: 'circuit_gpu_combo', bends: [
+        { fx: 'gt2_fold', strength: 90, speed: 54, spread: 100 },
+        { fx: 'gt2_mosh', strength: 78, speed: 62, spread: 100 },
+        { fx: 'gt2_slip', strength: 72, speed: 58, spread: 100 },
+      ] },
+    },
+  ].map(p => ({ ...p, preview }));
+}
+
 const PROFILES = {
   tomb_raider_1: {
     id: 'tomb_raider_1',
@@ -610,50 +662,7 @@ const PROFILES = {
           { fx: 'gt2_scenery', strength: 70, speed: 39, spread: 100 },
         ] },
       },
-      // Studio layers use spread as coverage from the bottom of the picture.
-      {
-        id: 'gt2_fault', name: 'Asphalt Rift',
-        desc: 'Tear the lower half of the picture into curling strips of asphalt.',
-        action: { type: 'circuit_gpu', fx: 'gt2_fault', strength: 82, speed: 48, spread: 55 },
-      },
-      {
-        id: 'gt2_fold', name: 'Tunnel Vision',
-        desc: 'Fold the track into a rotating kaleidoscope.',
-        action: { type: 'circuit_gpu', fx: 'gt2_fold', strength: 78, speed: 36, spread: 100 },
-      },
-      {
-        id: 'gt2_slip', name: 'Slipstream',
-        desc: 'Stretch the last frames into separate red, green and blue trails.',
-        action: { type: 'circuit_gpu', fx: 'gt2_slip', strength: 80, speed: 58, spread: 100 },
-      },
-      {
-        id: 'gt2_mosh', name: 'Time Crash',
-        desc: 'Let frozen blocks of earlier frames drift across the race.',
-        action: { type: 'circuit_gpu', fx: 'gt2_mosh', strength: 76, speed: 47, spread: 100 },
-      },
-      {
-        id: 'gt2_chrome', name: 'Liquid Chrome',
-        desc: 'Solarize the picture and trace the edges in neon.',
-        action: { type: 'circuit_gpu', fx: 'gt2_chrome', strength: 74, speed: 32, spread: 100 },
-      },
-      {
-        id: 'gt2_overdrive', name: 'Overdrive',
-        desc: 'Rip open the road, smear the colors and light up the torn edges.',
-        action: { type: 'circuit_gpu_combo', bends: [
-          { fx: 'gt2_fault', strength: 94, speed: 64, spread: 66 },
-          { fx: 'gt2_slip', strength: 77, speed: 68, spread: 88 },
-          { fx: 'gt2_chrome', strength: 68, speed: 40, spread: 100 },
-        ] },
-      },
-      {
-        id: 'gt2_pileup', name: 'Pileup',
-        desc: 'Spin the view into a tunnel of drifting time blocks and color trails.',
-        action: { type: 'circuit_gpu_combo', bends: [
-          { fx: 'gt2_fold', strength: 90, speed: 54, spread: 100 },
-          { fx: 'gt2_mosh', strength: 78, speed: 62, spread: 100 },
-          { fx: 'gt2_slip', strength: 72, speed: 58, spread: 100 },
-        ] },
-      },
+      ...studioVideoPresets('road'),
       // One-shot writes observed in the Shelby GT350 '66 demo on both US discs.
       // The texture occupying a page can change between cars and tracks.
       {
@@ -733,6 +742,13 @@ const PROFILES = {
     ],
   },
 };
+
+// Every game and the test scene get the same video rack after their own pads.
+// GT2 already has its video bank between the geometry and VRAM banks.
+for (const profile of Object.values(PROFILES)) {
+  if (profile === PROFILES.synth || profile === PROFILES.gt2) continue;
+  profile.presets = [...(profile.presets || []), ...studioVideoPresets('alpine')];
+}
 
 function resolveProfile({ synthActive, scene3dActive, discSerial }) {
   if (synthActive) return PROFILES.synth;

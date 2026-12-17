@@ -85,11 +85,11 @@ test('GT2 native geometry never runs on the host video copy, even in a mixed rac
   assert.deepEqual(render([native[0], studio, ...native.slice(1)]), expected);
 });
 
-test('non-GT2 sessions reject GT2 direct edits, recipes and automation before contacting the bridge', async () => {
+test('non-GT2 sessions reject native GT2 edits, recipes and automation before contacting the bridge', async () => {
   const studio = createRackController({ engine: { activeProfile: PROFILES.generic },
     pcsxLua() { assert.fail('A mismatched rack reached the bridge'); } });
   const ordinary = { kind: 'gpu', fx: 'vortex' };
-  for (const fx of [...nativeEffects, ...effects]) {
+  for (const fx of nativeEffects) {
     assert.equal(validateGpuEffect(fx, 'gt2'), fx);
     assert.throws(() => validateGpuEffect(fx, 'generic'), { status: 409 });
     const rack = { modules: [ordinary, { kind: 'gpu', fx, enabled: false }] };
