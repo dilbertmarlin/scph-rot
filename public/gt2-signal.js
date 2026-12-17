@@ -132,10 +132,12 @@ const GT2Signal = (() => {
       scratch = lastFrame = undefined;
       for (const layer of layers) layer.prev = undefined;
     }
-    function sync(modules) {
+    function sync(modules, previousVideoIds) {
       const active = modules.filter(m => m.kind === 'gpu' && m.enabled !== false && gpu.lookup(m.fx)?.family === 'video');
       layers = active.map(m => {
-        const old = layers.find(l => l.id === m.id && l.fx === m.fx);
+        // An unmapped Chaos pass is fresh even if the bridge reused its ID.
+        const id = previousVideoIds ? previousVideoIds.get(m.id) : m.id;
+        const old = layers.find(l => l.id === id && l.fx === m.fx);
         return { ...m, phase: old?.phase ?? 0, prev: old?.prev };
       });
       if (!layers.length) release();

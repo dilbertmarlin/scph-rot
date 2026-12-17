@@ -7,10 +7,11 @@ const os = require('node:os');
 const path = require('node:path');
 const { createRackController, readJsonStore, writeJsonStore, normalizeRack, randomSource, countRack } = require('../rack');
 const { PROFILES } = require('../profiles');
-const { effects } = require('../public/gt2-signal');
+const { create: createSignal, effects } = require('../public/gt2-signal');
 
 function fakeStudio(profile = 'generic') {
   const engine = { activeProfile: { id: profile }, circuitVram: {}, vramFxLoop: {}, ramFeedLoop: {} };
+  const signal = createSignal();
   const calls = [];
   let live = { modules: [] };
   let id = 0;
@@ -48,14 +49,69 @@ function fakeStudio(profile = 'generic') {
     return { ok: true, data };
   }
   const controller = createRackController({
-    engine, pcsxLua, ensureCheckpoint() {}, syncCircuitVramMirror() {}, restoreCircuitVramBackups() {},
+    engine, pcsxLua, ensureCheckpoint() {}, restoreCircuitVramBackups() {},
+    syncCircuitVramMirror(data, ids) { if (data.modules) signal.sync(data.modules, ids); },
     getCurrentGameIdentity: () => ({ gameKey: profile }), prepareRam() {}, hasDump: () => false,
   });
-  return { controller, engine, calls, rejectOnce(name) { fail = name; } };
+  return { controller, engine, calls, signal, rejectOnce(name) { fail = name; } };
 }
 
 const gpu = fx => ({ kind: 'gpu', fx, strength: 42, speed: 0, spread: 70 });
 const add = (controller, ...modules) => controller.apply({ rack: { modules }, replace: false });
+
+function render(signal, frameNum) {
+  const width = 96, height = 48;
+  const pixels = Uint16Array.from({ length: width * height }, (_, i) => i * 3571 + frameNum * 7919);
+  assert.ok(signal.process({ width, height, pixels, frameNum, bpp: 0 }));
+  return pixels;
+}
+
+for (const scenario of ['locked', 'manual', 'duplicates', 'fresh', 'rollback']) {
+  test('Chaos reroll preserves only retained video history — ' + scenario, async () => {
+    const { controller, signal, rejectOnce } = fakeStudio();
+    const { change } = require('../public/chaos-effects');
+    const options = { intensity: 15, mode: 'video' };
+    const initial = change([], { ...options, seed: scenario === 'manual' ? 71 : 4 });
+    if (scenario === 'manual') initial.push(gpu('gt2_slip'));
+    if (scenario === 'duplicates') {
+      initial.push(gpu('wireframe'), { ...gpu('gt2_slip'), enabled: false },
+        gpu('gt2_slip'), gpu('gt2_slip'), initial[1]);
+    }
+    const before = await add(controller, ...initial);
+    const control = createSignal();
+    control.sync(before.rack.modules);
+    function compare(n) {
+      const expected = render(control, n);
+      assert.ok(render(signal, n).every((v, i) => v === expected[i]), 'frame ' + n);
+    }
+    for (let n = 1; n <= 4; n++) compare(n);
+    const locks = ['manual', 'fresh'].includes(scenario) ? [] : ['gt2_slip'];
+    const modules = change(before.rack.modules, { ...options, locks, seed: scenario === 'fresh' ? 4 : 42,
+      intensity: scenario === 'fresh' ? 20 : 15 });
+    const roll = () => controller.apply({ rack: { ...before.rack, modules } }, before, true, { reroll: true });
+    let after;
+    if (scenario === 'rollback') {
+      rejectOnce('circuit_gpu_add');
+      await assert.rejects(roll(), /Radar target/);
+    } else {
+      after = await roll();
+      // The reference keeps original IDs and assigns unused IDs to fresh passes.
+      control.sync(modules.map((m, i) => ({ ...m, id: m.id ?? -1 - i })));
+    }
+    compare(5);
+    await controller.capture();
+    compare(6);
+    if (after && scenario !== 'fresh') {
+      const slot = modules.findIndex(m => m.fx === 'gt2_slip' && m.id != null);
+      const id = after.rack.modules[slot].id;
+      assert.notEqual(id, modules[slot].id);
+      signal.mod(id, 95, 88, 100);
+      control.mod(modules[slot].id, 95, 88, 100);
+    }
+    compare(7);
+    compare(8);
+  });
+}
 
 test('clearing interleaved Chaos layers preserves feedback IDs and the moving RAM read head', async () => {
   const { controller, engine, calls } = fakeStudio();

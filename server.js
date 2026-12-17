@@ -2171,9 +2171,9 @@ async function restoreCircuitVramBackups() {
   }
 }
 
-function syncCircuitVramMirror(luaCircuit) {
+function syncCircuitVramMirror(luaCircuit, previousVideoIds) {
   if (!luaCircuit || !Array.isArray(luaCircuit.modules)) return;
-  studioSignal.sync(engine.activeProfile.id === 'synth' ? [] : luaCircuit.modules);
+  studioSignal.sync(engine.activeProfile.id === 'synth' ? [] : luaCircuit.modules, previousVideoIds);
   const cv = engine.circuitVram;
   const hadAny = cv.vramFx.length > 0 || cv.vramCables.length > 0;
   const oldPhases = new Map(cv.vramFx.map((x) => [x.id, x.phase || 0]));
@@ -2839,7 +2839,8 @@ async function handleRackRequest(req, res, pathname, query) {
     const before = await rackController.capture();
     const modules = chaos ? ChaosEffects.change(before.rack.modules, body) : QuickEffects.change(before.rack.modules, fx, strength);
     if (modules === before.rack.modules) return sendJson(res, {ok:true, ...before});
-    if (chaos && body.mode !== 'clear') {
+    const reroll = chaos && body.mode !== 'clear';
+    if (reroll) {
       // Do not keep replacing a user's clean anchor during an automatic run.
       if (!engine.hasCheckpoint && !engine.hasDiskCheckpoint) await ensureCheckpoint();
       if (!engine.hasCheckpoint && !engine.hasDiskCheckpoint) {
@@ -2848,7 +2849,7 @@ async function handleRackRequest(req, res, pathname, query) {
     } else if (!chaos && fx) await ensureCheckpoint();
     if (!valid()) return sendJson(res, {ok:false, error:'The PS1 session changed.'}, 409);
     const rack = { ...before.rack, modules };
-    return sendJson(res, await rackController.apply({rack}, before, true));
+    return sendJson(res, await rackController.apply({rack}, before, true, { reroll }));
   }
   if (pathname === '/api/rack') {
     if (req.method === 'GET') return sendJson(res, { ok: true, ...await rackController.capture() });

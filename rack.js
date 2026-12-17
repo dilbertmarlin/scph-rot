@@ -285,10 +285,10 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
     return r.data;
   }
 
-  async function capture() {
+  async function capture({ previousVideoIds, sync = true } = {}) {
     const data = await call('circuit_status', {}, 'GET');
-    syncCircuitVramMirror(data);
     const rack = normalizeRack({ ...data, vramFxLoop: engine.vramFxLoop, ramFeedLoop: engine.ramFeedLoop }, engine.activeProfile.id);
+    if (sync) syncCircuitVramMirror(data, previousVideoIds);
     return { rack, seed: random.seed, gameKey: getCurrentGameIdentity().gameKey, undoStamp: data.undoStamp || 0 };
   }
 
@@ -369,7 +369,14 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
     return { ok: true };
   }
 
-  async function install(rack, current, replace, newSeed, preserve = false) {
+  async function install(rack, current, replace, newSeed, preserve = false, reroll = false) {
+    // Only the server-built Chaos plan carries trusted IDs. Pair each retained
+    // slot with its actual bridge ID, including when a prefix stays in place.
+    const previousVideoIds = reroll ? new Map() : undefined;
+    function remember(m, id) {
+      if (previousVideoIds && m.kind === 'gpu' && m.enabled && m.id != null &&
+          GpuEffects.lookup(m.fx)?.family === 'video') previousVideoIds.set(id, m.id);
+    }
     const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
     if (replace && !preserve) {
       engine.vramFxLoop.enabled = false;
@@ -403,6 +410,7 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
             await call('circuit_mod_update', { id: from.id, action: 'set', strength: to.strength,
               speed: to.speed, spread: to.kind === 'gpu' ? to.spread : undefined });
           }
+          remember(to, from.id);
           keep++;
         }
         for (const m of removed.reverse()) await call('circuit_mod_remove', { id: m.id });
@@ -415,6 +423,7 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
         // It won't need valid geometry until the user re-enables it.
         if (!m.enabled && kind === 'gpu' && GpuEffects.lookup(m.fx)?.family === 'geometry') params.enabled = 0;
         const data = await call('circuit_' + m.kind + '_add', params, 'POST', m.label || m.fx || m.kind);
+        remember(m, data.id);
         if (!m.enabled && params.enabled !== 0) await call('circuit_mod_update', { id: data.id, action: 'toggle' });
       }
     }
@@ -435,10 +444,10 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
       await call('circuit_hw_set', hardwareParams(rack.hwMods));
     }
     setLoops(rack, replace, preserve && current);
-    return capture();
+    return capture({ previousVideoIds });
   }
 
-  async function apply({ rack: input, seed: newSeed, replace = true, history: saveHistory = true, gesture }, before, preserve = false) {
+  async function apply({ rack: input, seed: newSeed, replace = true, history: saveHistory = true, gesture }, before, preserve = false, { reroll = false } = {}) {
     const rack = normalizeRack(input, engine.activeProfile.id);
     checkSource(rack);
     if (newSeed != null) parseSeed(newSeed);
@@ -452,15 +461,16 @@ function createRackController({ engine, pcsxLua, ensureCheckpoint, syncCircuitVr
       if (rack.modules.some(m => m.dest === 'ram_crosswire' || ['wild_ram', 'hot_motion'].includes(m.zone))) await prepareRam();
     }
     try {
-      const after = await install(rack, before.rack, replace, newSeed, preserve);
+      const after = await install(rack, before.rack, replace, newSeed, preserve, reroll);
       if (saveHistory) record({ ...before, gesture: typeof gesture === 'string' ? gesture.slice(0,64) : undefined });
       return { ok: true, appliedCount: countRack(rack), ...after };
     } catch (error) {
       // A failed bridge call may have changed part of a rack. Roll back to the
       // last confirmed configuration, and surface any failure to do so.
       try {
-        const partial = await capture();
-        await install(before.rack, partial.rack, true, before.seed, true);
+        // Keep rendering the original layers until recovery is complete.
+        const partial = await capture({ sync: !reroll });
+        await install(before.rack, partial.rack, true, before.seed, true, reroll);
       } catch (rollbackError) {
         error.message += ' • Rack recovery failed: ' + rollbackError.message;
       }
