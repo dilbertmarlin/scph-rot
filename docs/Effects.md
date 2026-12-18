@@ -21,6 +21,10 @@ In **Simple**, click a picture and drag **Strength**. Each choice replaces the p
 
 Open **Advanced → Studio → Effects**. The badge identifies the active game profile. Each preset chooses its own targets. Turn **Stack** off to try presets separately. Leave it on to combine them. In **Circuit Lab → Active Signal Rack**, click **ON** to bypass a module and **BYP** to hear or see it again.
 
+### Ape Escape
+
+In the [opening waterfall clearing](Game-profiles.md#ape-escape), try **PS1 geometry → Shoes ×4** and jump. Under **VRAM**, choose **Net on Waterfall** then **Red Waterfall** to change the pattern and colors independently. These are one-time edits. **Stack** controls live layers. Use **Undo** or **Reset to Clean** to reverse memory edits before trying another combination.
+
 ### Studio video
 
 Choose **Instant Effects → Studio video** in the cabin or any game, including games without a custom profile. Turn **Stack** off and try **Pileup**. Pan the camera to see old frames break into moving blocks. **Strong effects can flash or change color rapidly.** Start with a single layer and press **K** to stop.

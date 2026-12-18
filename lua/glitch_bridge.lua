@@ -5759,6 +5759,72 @@ PCSX.WebServer.Handlers['gpu_analyze'] = wrapHandler(function()
     return jsonResponse(analyzeGpuState())
 end)
 
+-- Ape Escape (US). Spike's model data can remain resident on the title
+-- screen. Require the live five-pointer table as well as the mesh itself.
+do
+    local apeGroups = {
+        -- CRC-32 of each clean group of padded XYZ vertices, in PS1 byte order.
+        head = { first=50, count=70, scale=3, crc=0xb853445f, bone=3,
+            records={0x00320046, 0x41, 0x00020000} },
+        arms = { first=120, count=58, scale=3, crc=0x0988b3db, bone=4,
+            records={0x0078001d, 0x32, 0x0002001d, 0x0095001d, 0x32, 0x0002ffe3} },
+        boots = { first=266, count=38, scale=4, crc=0x669c3999, bone=12,
+            records={0x010a0013, 0x24, 0x000b0000, 0x011d0013, 0x24, 0x000c0000} },
+    }
+    local model = {0x801030bc, 0x801030c8, 0x80104748, 0x80103208, 0x801032c8}
+    local header = {0x0168001c, 0x01480010, 0x00010050}
+    local function matches(words, offset, expected)
+        for i, value in ipairs(expected) do
+            if words[offset/4+i-1] ~= value then return false end
+        end
+        return true
+    end
+    local function apeVertices(group)
+        if detectDiscSerial() ~= 'SCUS_944.23' then return end
+        local ss = PCSX.GPU.takeScreenShot()
+        if not ss or ss.width ~= 384 or ss.height ~= 240 or tonumber(ss.bpp) ~= 0 then return end
+        local mem = ffi.cast('uint8_t*', getMem())
+        local words = ffi.cast('uint32_t*', mem)
+        if not matches(words, 0xec1e0, model) or not matches(words, 0x1030bc, header)
+            or not matches(words, 0x103208 + group.bone*12, group.records) then return end
+        -- A second click must not compound the scale. Check only the selected
+        -- bones so that independent edits can coexist and undo in reverse order.
+        local bytes = mem + 0x1032c8 + group.first*8
+        local crc = -1
+        for i = 0, group.count*8-1 do
+            crc = bit.bxor(crc, bytes[i])
+            for j = 1, 8 do
+                crc = bit.bxor(bit.rshift(crc, 1), bit.band(crc, 1) == 1 and 0xedb88320 or 0)
+            end
+        end
+        if bit.bnot(crc) ~= bit.tobit(group.crc) then return end
+        return ffi.cast('int16_t*', bytes)
+    end
+
+    PCSX.WebServer.Handlers['ape_glitch'] = wrapHandler(function(req)
+        local p = parseParams(req)
+        local group = apeGroups[p.mode]
+        if not group then
+            return jsonResponse('{"ok":false,"error":"Unknown Ape Escape body part."}', '400 Bad Request')
+        end
+        local vertices = apeVertices(group)
+        if not vertices then
+            return jsonResponse('{"ok":false,"error":"Spike\'s model is unavailable or already edited. Enter the first level on the US disc or undo the previous edit."}', '409 Conflict')
+        end
+        if parseBool(p.checkOnly, false) then return jsonResponse('{"ok":true}') end
+        local before = captureUndoSnapshot()
+        if not before then
+            return jsonResponse('{"ok":false,"error":"Could not save an undo point. Wait for gameplay to resume."}', '409 Conflict')
+        end
+        for i = 0, group.count-1 do
+            -- Each vertex is three signed 16-bit coordinates plus padding.
+            for j = i*4, i*4+2 do vertices[j] = vertices[j] * group.scale end
+        end
+        commitUndoSnapshot(before)
+        return jsonResponse(string.format('{"ok":true,"affected":%d,"undoStamp":%d}', group.count, state.undoStamp))
+    end)
+end
+
 PCSX.WebServer.Handlers['tr1_status'] = wrapHandler(function()
     local ok = ensureTr1Cache()
     local mem = getMem()

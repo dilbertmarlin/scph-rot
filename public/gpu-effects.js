@@ -43,7 +43,8 @@ const GpuEffects = (() => {
   const lookup = fx => byId.get(fx);
 
   function presetGroup(action) {
-    if (action.type === 'gt2_texture') return 'vram';
+    if (action.type === 'gt2_texture' || action.type === 'ape_texture') return 'vram';
+    if (action.type === 'ape_glitch') return 'geometry';
     return lookup(action.fx || action.bends?.[0]?.fx)?.family || 'ordinary';
   }
 

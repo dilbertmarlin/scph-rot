@@ -435,4 +435,4 @@ function createSurfaces({ engine, getRawRam, getRawVram, postVramRect, getCurren
   };
 }
 
-module.exports = Object.assign(createSurfaces,{material,region,decode,preview,polygons,texel,catalog,projectStroke,edit});
+module.exports = Object.assign(createSurfaces,{material,region,decode,preview,polygons,texel,catalog,projectStroke,edit,readRect,overlaps});

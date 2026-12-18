@@ -56,6 +56,9 @@ a:hover { color: #942956; }
 a:focus-visible { outline: 3px solid #cf7900; outline-offset: 2px; }
 .back { display: inline-block; font-size: .9rem; margin-top: .8rem; }
 img { max-width: 100%; height: auto; vertical-align: middle; }
+.clip { margin: 1rem 0; max-width: 78ch; break-inside: avoid; }
+.clip video { display: block; width: 100%; height: auto; background: #112442; }
+.clip figcaption { margin-top: .4rem; font-size: .93rem; color: #40526c; }
 code { background: #eef2fa; padding: .12em .25em; font: .91em/1.5 Consolas, monospace; }
 pre { overflow: auto; background: #eef2fa; padding: 1rem; }
 pre code { padding: 0; }

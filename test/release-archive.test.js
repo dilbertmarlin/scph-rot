@@ -62,16 +62,26 @@ test('release requires non-empty programs, launchers, guide sources and illustra
     'homebrew/scene3d.exe', 'homebrew/synth.exe', 'lua/glitch_bridge.lua',
     'Guide.html', 'docs/guide.css', 'docs/Home.md', 'docs/scph-rot-demo.gif',
     'test/guide.test.js', 'test/desktop.test.js', 'docs/Setup.md', 'docs/screenshots/a.jpg', 'public/synth-1.png',
+    'docs/screenshots/example.gif', 'docs/clips/example.mp4',
   ]);
   const program = Buffer.alloc(4096);
   program.write('PS-X EXE');
   program.writeUInt32LE(2048, 0x1c);
-  const contents = file => file.startsWith('homebrew/') ? program : 'example';
+  function contents(file) {
+    if (file.startsWith('homebrew/')) return program;
+    if (file === 'Guide.html') return '<video controls poster="docs/screenshots/example.gif" src="docs/clips/example.mp4"></video>';
+    return 'example';
+  }
   for (const file of files) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), contents(file));
   }
   checkFiles(root, files);
+  for (const missing of ['docs/screenshots/example.gif', 'docs/clips/example.mp4']) {
+    const incomplete = new Set(files);
+    incomplete.delete(missing);
+    assert.throws(() => checkFiles(root, incomplete), /Guide media missing from ZIP/, missing);
+  }
   for (const file of files) {
     fs.truncateSync(path.join(root, file));
     assert.throws(() => checkFiles(root, files), /Missing or empty/, file);

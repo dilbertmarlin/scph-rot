@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SCPH-ROT 3.4.2 · Illustrated guide</title>
+<title>SCPH-ROT 3.4.3 · Illustrated guide</title>
 <link rel="stylesheet" href="docs/guide.css">
 </head>
 <body>
 <nav id="contents" aria-label="Chapters">
-<div class="brand">SCPH-ROT <small>3.4.2</small></div>
+<div class="brand">SCPH-ROT <small>3.4.3</small></div>
 <p><a href="#Home">SCPH-ROT guide</a></p>
 <h2 id="contents-start-here">Start here</h2>
 <ul>
@@ -45,7 +45,7 @@
 
 </nav>
 <main>
-<section id="Home" data-source-sha256="bb27e2d2c74c826e854e2ae29978b174b36f78c8092aced19dd8ed7d18a2039b">
+<section id="Home" data-source-sha256="5cbb06b6420a7b3507cc320b7ebdf47ff1e939587de7b958d4dd12c32ee689a3">
 <h1 id="Home-scph-rot-illustrated-guide">SCPH-ROT illustrated guide</h1>
 <p>New to the studio? Choose <strong>3D Test Scene</strong>, point the camera at the cabin and try <strong>Wave</strong>. Press <strong>U</strong> to undo it. You can explore most of the studio before loading a disc.</p>
 <h2 id="Home-start-here">Start here</h2>
@@ -56,7 +56,7 @@
 </ul>
 <h2 id="Home-game-profiles">Game profiles</h2>
 <ul>
-<li><a href="#Game-profiles">Game profiles and research</a> — See what we've mapped in Tomb Raider, Dead or Alive, Germs and Gran Turismo 2, and which discs need testing.</li>
+<li><a href="#Game-profiles">Game profiles and research</a> — Watch short clips and try the controls in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2. Check which discs need testing.</li>
 <li><a href="#Adding-a-game-with-an-LLM">Add a game with an LLM</a> — Use the starter prompts to reverse engineer one effect in a game you know.</li>
 </ul>
 <p><strong>Have a working profile?</strong> <a href="https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md">Send a pull request</a>. Your coding assistant can write up the findings and tests for you.</p>
@@ -265,98 +265,227 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-profiles" data-source-sha256="0f0c61da420dc35feabc9f4dcf992992885189f975e791d7da48f1d7b24edd65">
+<section id="Game-profiles" data-source-sha256="5daa482aae76dadfe9383f7d46fe09ae08e7fe72e8e6bab24780ce9454c507cb">
 <h1 id="Game-profiles-game-profiles-and-research">Game profiles and research</h1>
-<p>Each game profile adds presets and named targets for a particular disc. You can bend a room in <strong>Tomb Raider</strong>, change one fighter in <strong>Dead or Alive</strong>, stretch the view in <strong>Germs: Nerawareta Machi</strong> or buckle the track in <strong>Gran Turismo 2</strong>.</p>
-<p><strong>Want to add your favorite PS1 game?</strong> <a href="#Adding-a-game-with-an-LLM">Build a game profile with an LLM</a>. Start with one effect you can reproduce, test it in PCSX-Redux and have your assistant draft the pull request description.</p>
-<h2 id="Game-profiles-which-discs-have-we-mapped">Which discs have we mapped?</h2>
+<p>Pick a game to see the effect in motion, repeat it on your disc and get back to a clean picture. Each short clip shows PCSX-Redux running the game. The edits in these clips change PS1 memory. You can leave <strong>Studio video</strong> off.</p>
 <div class="table"><table>
 <thead>
 <tr>
 <th>Game</th>
-<th>Disc serial used for research</th>
-<th>Other serials that select this profile</th>
+<th>Research disc</th>
+<th>Other recognized discs</th>
+<th>Jump to a test</th>
 </tr>
 </thead>
 <tbody>
 <tr>
+<td>Ape Escape</td>
+<td><code>SCUS_944.23</code></td>
+<td>None listed</td>
+<td><a href="#Game-profiles-ape-escape">Change Spike’s shape</a></td>
+</tr>
+<tr>
 <td>Tomb Raider</td>
 <td><code>SLUS_001.52</code></td>
 <td><code>SLES_000.24</code>, <code>SLPS_006.17</code></td>
+<td><a href="#Game-profiles-tomb-raider">Bend the manor windows</a></td>
 </tr>
 <tr>
 <td>Dead or Alive</td>
 <td><code>SLUS_006.06</code></td>
 <td><code>SLPS_012.89</code>, <code>SLES_012.59</code></td>
+<td><a href="#Game-profiles-dead-or-alive">Isolate one fighter</a></td>
 </tr>
 <tr>
 <td>Germs: Nerawareta Machi</td>
 <td><code>SLPS_021.07</code></td>
 <td>None listed</td>
+<td><a href="#Game-profiles-germs">Change the street view</a></td>
 </tr>
 <tr>
 <td>Gran Turismo 2</td>
 <td><code>SCUS_944.55</code> (Arcade), <code>SCUS_944.88</code> (Simulation)</td>
 <td>None listed</td>
+<td><a href="#Game-profiles-gran-turismo-2">Deform a car in a replay</a></td>
 </tr>
 </tbody>
 </table></div>
-<p>With a game running, open <strong>Advanced → Laboratory → Hardware</strong>. <strong>Disc serial</strong> shows the detected code and <strong>Profile</strong> identifies the active controls. Renaming a game file won't activate a profile.</p>
-<p>Open <strong>Laboratory → Research</strong> to check what we know about your copy.</p>
-<ul>
-<li><strong>Research disc</strong> means the serial matches the edition used to map the game. Revisions with the same serial can still have different memory layouts.</li>
-<li><strong>Needs testing</strong> means the serial selects a dedicated profile, but the effects still need gameplay checks on this edition.</li>
-<li><strong>Generic controls</strong> means the studio detected a serial with no dedicated profile. Try <a href="#Game-corruption-pick-a-surface-on-screen">picking a surface</a>.</li>
-<li><strong>Unknown disc</strong> means the studio couldn't identify the serial. Leave it unknown in your notes.</li>
-<li><strong>Built-in</strong> identifies the 3D Test Scene or Video Synth. Neither uses a game disc.</li>
-</ul>
-<h2 id="Game-profiles-what-each-profile-can-change">What each profile can change</h2>
-<p>Save a checkpoint in a playable scene before trying the controls below the monitor. Start with one control at a time. Use <strong>Reset to Clean</strong> if a change persists after resetting the sliders.</p>
-<h3 id="Game-profiles-tomb-raider">Tomb Raider</h3>
-<p>The studio follows the game's room and mesh tables to separate walls, lighting, Lara, enemies and props. In video memory, the world textures and character textures have their own selections. <strong>Chapter Warp</strong> offers 16 destinations, including Lara's Home.</p>
-<p><strong>Try it at Croft Manor.</strong> Stand by a doorway, raise <strong>Cave Wall Melt</strong> and watch the frame. Choose <strong>Reset TR1</strong>, then raise <strong>Lara Body Warp</strong>. Compare which parts of the picture move. The <a href="#Walkthrough">illustrated walkthrough</a> shows how to turn the same room into a performance.</p>
-<h3 id="Game-profiles-dead-or-alive">Dead or Alive</h3>
-<p>The studio looks up the two fighters' model data separately and follows the joint data for the skeleton. You can also select each fighter's textures, the arena sky and floor, or the hit sparks. There are no built-in chapter warps for this profile.</p>
-<p><strong>Try it during a fight.</strong> Raise <strong>Fighter 1 Warp</strong> with <strong>Fighter 2 Warp</strong> at zero. Use <strong>Reset DOA</strong>, then try <strong>Arena Wave</strong>. If you're checking a different disc edition, report whether the first change affected just one fighter and whether that held in the next round.</p>
-<h3 id="Game-profiles-germs-nerawareta-machi">Germs: Nerawareta Machi</h3>
-<p>The studio scans for loaded PlayStation 3D models (TMDs) and groups them into town geometry, props and sky. Texture targets include buildings, streets, signs, mutants and the clock and map. <strong>Chapter Warp</strong> offers 12 destinations.</p>
-<p><strong>Try it outdoors.</strong> Find a street with a clear skyline. Change <strong>Camera FOV</strong>, choose <strong>Reset Germs</strong>, then try <strong>TPage / VRAM Bleed</strong>. Compare the shift in perspective with the change in textures. Repeat after entering a building to check which targets remain useful.</p>
-<h3 id="Game-profiles-gran-turismo-2">Gran Turismo 2</h3>
-<p>Let the title screen start the Shelby GT350 ’66 replay in PCSX-Redux. Save a checkpoint, then open <a href="#Effects-gran-turismo-2">Advanced → Studio → Effects → Instant Effects</a>.</p>
-<p><strong>PS1 geometry.</strong> On both North American discs, we stretched the bodywork and enlarged the wheels independently. We also buckled the road and barriers and made repeated scenery lean. On supported 320 × 240 replay shots, <strong>Crane Drop</strong> raised the camera above the cars and <strong>Fisheye</strong> changed the projected zoom. A tree blocked the raised camera after one cut. Other cars, tracks, disc revisions and replay shots still need testing.</p>
-<p><strong>Studio video.</strong> All seven video presets worked on both discs in the Shelby replay, and <strong>Stop All</strong> cleared them.</p>
-<p><strong>VRAM.</strong> We applied temporary stripes to two regions of PS1 video memory on each disc. Each region spans 64 VRAM words by 224 rows. We repeated the test at different camera angles and verified that the original bytes were restored.</p>
+<p><strong>Before you start</strong>, choose <strong>Load Game / BIOS → Play</strong>, enter the scene and use <strong>Save Checkpoint</strong>. In <strong>Advanced → Laboratory → Hardware</strong>, compare <strong>Disc serial</strong> with the table. Check <strong>Profile</strong> if the controls look different. Another revision can share a serial but load a different model.</p>
+<h2 id="Game-profiles-ape-escape">Ape Escape</h2>
+<p>On the US disc, use a dual-stick controller with <strong>Pad 1 → Device type → Analog</strong> in PCSX-Redux. Start a new game and wait for the opening camera to settle behind Spike. Look for a monkey near a waterfall and a tree on the right. Save a checkpoint here.</p>
+<figure class="clip">
+<video controls playsinline preload="none" poster="docs/screenshots/ape-escape.gif" src="docs/clips/ape-escape.mp4" aria-label="Spike jumps with a larger head, then larger shoes and arms. Three Undos restore the original model."></video>
+<figcaption>Spike jumps with a larger head, then larger shoes and arms. Three Undos restore the original model. · <a href="docs/clips/ape-escape.mp4">Open MP4</a></figcaption>
+</figure>
+<h3 id="Game-profiles-change-the-model">Change the model</h3>
+<ol>
+<li>Open <strong>Advanced → Studio → Effects → Instant Effects → PS1 geometry</strong>. Choose <strong>Head ×3</strong>. Press <strong>R1</strong> to jump. The enlarged hair follows Spike while the tree and the waterfall keep their shape.</li>
+<li>Leave <strong>Stack</strong> on. Add <strong>Shoes ×4</strong> and <strong>Upper Arms ×3</strong>. Each button changes a different group of vertices once. A second press on the same part is blocked.</li>
+<li>Press <strong>U</strong> once per edit. Each geometry Undo loads the moment just before that change, including Spike’s position. Press <strong>R</strong> to return to the clean checkpoint.</li>
+</ol>
+<h3 id="Game-profiles-change-the-textures">Change the textures</h3>
+<p>Switch to <strong>Instant Effects → VRAM</strong>. The top row shows <strong>Net on Grass</strong> and <strong>Net on Waterfall</strong>. The bottom row shows <strong>Red Waterfall</strong> and <strong>Blue Jacket</strong>. Each picture starts from the same clean view.</p>
+<p><a href="docs/screenshots/ape-textures.png"><img src="docs/screenshots/ape-textures.png" alt="Four views of the clearing with mesh across the ground, mesh on the falls, red water and a blue jacket" /></a></p>
 <div class="table"><table>
 <thead>
 <tr>
-<th>VRAM preset</th>
+<th>Try this</th>
+<th>What the game draws</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Net on Grass</strong></td>
+<td>A mesh repeats on one kind of grass tile. The path and the edges of the clearing keep their textures.</td>
+</tr>
+<tr>
+<td><strong>Net on Waterfall</strong></td>
+<td>The water takes on the net’s grid. The original blue palette stays in place.</td>
+</tr>
+<tr>
+<td><strong>Red Waterfall</strong></td>
+<td>The water uses Spike’s jacket colors. With Stack on, combine it with <strong>Net on Waterfall</strong> to see the grid in red.</td>
+</tr>
+<tr>
+<td><strong>Blue Jacket</strong></td>
+<td>The jacket uses the Time Net’s colors. Leave this until after <strong>Red Waterfall</strong>, which needs the original jacket palette.</td>
+</tr>
+<tr>
+<td><strong>Pixel Sort Net</strong></td>
+<td>Equip the Time Net. Its blue mesh turns into streaks. Try this last because the first two presets need the original mesh.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each VRAM edit writes once. <strong>U</strong> restores the previous bytes while the target still matches. <strong>Stop All</strong> ends loops and clears rack history. Use <strong>Reset to Clean</strong> to recover the scene after stopping, changing areas or reloading a texture.</p>
+<h3 id="Game-profiles-what-we-verified">What we verified</h3>
+<p>We repeated the model test after a second boot with a different camera angle. The head uses 70 vertices, the upper arms 58 and the shoes 38. Undo restored the model exactly. The opening cutscene rejected the edits.</p>
+<p>For texture research, look under <strong>Apply to</strong>. The table gives X, Y, width and height in video memory. Four 4-bit pixels fit in one 16-bit VRAM word. A color lookup table (CLUT) gives each index its color.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Target</th>
+<th>X, Y</th>
+<th>Words × rows</th>
+<th>CLUT X, Y</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Grass tile</td>
+<td>528, 256</td>
+<td>16 × 64</td>
+<td>880, 241</td>
+</tr>
+<tr>
+<td>Waterfall</td>
+<td>608, 256</td>
+<td>32 × 192</td>
+<td>880, 212</td>
+</tr>
+<tr>
+<td>Time Net</td>
+<td>928, 256</td>
+<td>16 × 64</td>
+<td>944, 508</td>
+</tr>
+<tr>
+<td>Spike’s jacket</td>
+<td>984, 64</td>
+<td>8 × 32</td>
+<td>1008, 219</td>
+</tr>
+</tbody>
+</table></div>
+<p>The presets check the 384 × 240 game scene and the data they need. The named selections are coordinates for inspection. Check the preview before using a manual editor. Later stages, other regions and other disc revisions still need testing.</p>
+<h2 id="Game-profiles-tomb-raider">Tomb Raider</h2>
+<p><strong>Bend the room around Lara.</strong> At Croft Manor, face the twin windows or a doorway and save a checkpoint.</p>
+<figure class="clip">
+<video controls playsinline preload="none" poster="docs/screenshots/tomb-raider.gif" src="docs/clips/tomb-raider.mp4" aria-label="The window ledge tilts and the ceiling sags around Lara at Croft Manor, then the room straightens"></video>
+<figcaption>The window ledge tilts and the ceiling sags around Lara at Croft Manor, then the room straightens · <a href="docs/clips/tomb-raider.mp4">Open MP4</a></figcaption>
+</figure>
+<ol>
+<li>Raise <strong>Cave Wall Melt</strong> to <strong>48%</strong>. In the US v1.1 clip (<code>SLUS_001.52</code>), the ledge lifts on the left while Lara keeps her shape.</li>
+<li>Choose <strong>Reset TR1</strong>. The windows straighten at about 3.4 seconds. Now try <strong>Lara Body Warp</strong> against the same windows.</li>
+</ol>
+<p>Room and mesh tables let the studio isolate walls, lighting, Lara, enemies and props. World and character textures have separate video memory selections. <strong>Chapter Warp</strong> offers 16 destinations, including Lara’s Home. The <a href="#Walkthrough">illustrated walkthrough</a> builds a performance in this room.</p>
+<h2 id="Game-profiles-dead-or-alive">Dead or Alive</h2>
+<p><strong>Change one fighter.</strong> Pick Tina for Player 1 and Bass for Player 2. Save a checkpoint with space between them. Pause inside the game while PCSX-Redux keeps running.</p>
+<figure class="clip">
+<video controls playsinline preload="none" poster="docs/screenshots/dead-or-alive.gif" src="docs/clips/dead-or-alive.mp4" aria-label="Tina’s shoulders and boots twist on the left while Bass holds his pose on the right in a paused fight"></video>
+<figcaption>Tina’s shoulders and boots twist on the left while Bass holds his pose on the right in a paused fight · <a href="docs/clips/dead-or-alive.mp4">Open MP4</a></figcaption>
+</figure>
+<ol>
+<li>Leave <strong>Fighter 2 Warp</strong> off and raise <strong>Fighter 1 Warp</strong> to <strong>45%</strong>. In this US match (<code>SLUS_006.06</code>), Tina twists while Bass and the timer stay still.</li>
+<li>Choose <strong>Reset DOA</strong>. The original pose returns at about 3.4 seconds. Try <strong>Arena Wave</strong> alone to move the stage.</li>
+</ol>
+<p>The profile reads separate fighter models and skeletal joints. Selectable textures include either fighter, the arena sky, floor and hit sparks. There are no built-in chapter warps. On other editions, check whether only one fighter changes across rounds.</p>
+<h2 id="Game-profiles-germs">Germs</h2>
+<p><strong>Zoom in on the storefront.</strong> In <em>Germs: Nerawareta Machi</em>, find the blue car in Downtown Newtown on Day 1. Face the lit windows and save a checkpoint. The clip uses the English v1.2 translation of <code>SLPS_021.07</code>.</p>
+<figure class="clip">
+<video controls playsinline preload="none" poster="docs/screenshots/germs.gif" src="docs/clips/germs.mp4" aria-label="The storefront fills the view and the blue car disappears off the left edge while the clock and compass stay in place"></video>
+<figcaption>The storefront fills the view and the blue car disappears off the left edge while the clock and compass stay in place · <a href="docs/clips/germs.mp4">Open MP4</a></figcaption>
+</figure>
+<ol>
+<li>Set <strong>Camera FOV</strong> to <strong>Tunnel +50%</strong>. The PS1 projection distance rose from 228 to 447 here. The car disappears while the clock and compass stay fixed.</li>
+<li>Choose <strong>Reset Germs</strong>. At about 3.4 seconds, the distance returns to 228 and the car reappears. Try <strong>TPage / VRAM Bleed</strong> to compare textures with perspective.</li>
+</ol>
+<p>The studio scans loaded PlayStation models (TMDs) and groups them into town geometry, props and sky. Texture targets include buildings, streets, signs, mutants, the clock and the map. <strong>Chapter Warp</strong> offers 12 destinations. Repeat the test indoors to see which targets still work.</p>
+<h2 id="Game-profiles-gran-turismo-2">Gran Turismo 2</h2>
+<p><strong>Separate the wheels from the bodywork.</strong> Wait at the title screen for the Shelby GT350 ’66 replay. Choose <strong>Save Checkpoint</strong>, open <a href="#Effects-gran-turismo-2">Advanced → Studio → Effects → Instant Effects</a> and select <strong>PS1 geometry</strong>. Turn <strong>Stack</strong> off.</p>
+<figure class="clip">
+<video controls playsinline preload="none" poster="docs/screenshots/gran-turismo-2.gif" src="docs/clips/gran-turismo-2.mp4" aria-label="Wheels swell on passing cars, return to normal, then the green Shelby’s body folds as it passes the camera"></video>
+<figcaption>Wheels swell on passing cars, return to normal, then the green Shelby’s body folds as it passes the camera · <a href="docs/clips/gran-turismo-2.mp4">Open MP4</a></figcaption>
+</figure>
+<ol>
+<li>Choose <strong>Wheel Bloom</strong> at its default <strong>72%</strong> strength. Watch the tires grow past the wheel arches. Choose <strong>Stop All</strong>.</li>
+<li>Choose <strong>Accordion Body</strong> at <strong>74%</strong>. Watch the bodywork twist independently of the wheels, then choose <strong>Stop All</strong> again. In this six-second Arcade clip (<code>SCUS_944.55</code>), the wheels change first and the body starts bending around 3.3 seconds.</li>
+</ol>
+<p>We verified both controls on the North American Arcade and Simulation (<code>SCUS_944.88</code>) discs. <strong>Fault Line</strong> buckled the road and barriers. <strong>Skyline Melt</strong> made repeated scenery lean. In supported 320 × 240 replay shots, <strong>Crane Drop</strong> raised the camera above the cars and <strong>Fisheye</strong> changed the projected zoom. A tree blocked the raised camera after one cut. Other cars, tracks, revisions and shots still need testing.</p>
+<p>All seven <strong>Studio video</strong> presets also worked in the Shelby replay on both discs. These affect the studio monitor. <strong>Stop All</strong> cleared them.</p>
+<h3 id="Game-profiles-find-a-car-or-the-road-in-video-memory">Find a car or the road in video memory</h3>
+<p>Each region below spans <strong>64 VRAM words × 224 rows</strong>. The first two are <strong>VRAM</strong> presets. We tried temporary stripes at several camera angles on both discs and verified that restoring the textures returned the original bytes. The other two are manual targets. Check which textures occupy them in your race.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Control</th>
 <th>Start (X, Y)</th>
-<th>What we saw in the Shelby replay</th>
+<th>Where the stripes appeared in the Shelby replay</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Body Static</td>
 <td>(640, 256)</td>
-<td>Stripes appeared on the green Shelby. The nearby blue car stayed intact.</td>
+<td>Green Shelby. The nearby blue car stayed intact.</td>
 </tr>
 <tr>
 <td>Zebra Road</td>
 <td>(768, 0)</td>
-<td>Stripes appeared on the road and some barriers.</td>
+<td>Road and some barriers.</td>
+</tr>
+<tr>
+<td>GT2 Bank A</td>
+<td>(512, 256)</td>
+<td>Silver car passing on the left about four seconds into the replay.</td>
+</tr>
+<tr>
+<td>GT2 Bank B</td>
+<td>(576, 256)</td>
+<td>Orange car approaching the camera just afterward.</td>
 </tr>
 </tbody>
 </table></div>
-<p>Other races, cars, tracks and camera views may use these regions differently. Save a checkpoint before either VRAM preset. Choose <strong>Undo</strong> right away or <strong>Reset to Clean</strong> to reload the checkpoint. <strong>Stop All</strong> leaves texture edits in place.</p>
-<p><strong>Two more cars to try.</strong> Around four seconds into the Shelby replay, the <strong>GT2 Bank A</strong> texture at (512, 256) put stripes on the silver car passing on the left. <strong>GT2 Bank B</strong> at (576, 256) striped the orange car approaching the camera just afterward. Each region spans 64 VRAM words by 224 rows. These are manual targets. Check which cars use them in your race.</p>
+<p><strong>Save a checkpoint before using either preset.</strong> Choose <strong>Undo</strong> immediately afterward or <strong>Reset to Clean</strong> to reload the checkpoint. <strong>Stop All</strong> leaves texture edits in place.</p>
 <ol>
-<li>Choose <strong>Stop All</strong>, then <strong>Save Checkpoint</strong> during a replay. Under <strong>Apply to</strong>, select <strong>GT2 Bank A</strong>. Choose <strong>Laboratory → VRAM → Read selection</strong> to inspect the contents.</li>
-<li>For a small test, pause the game, paint a short mark in the preview and choose <strong>Write changes</strong>. This edits emulator video memory. Resume briefly and note what changes.</li>
-<li>Use <strong>Undo write</strong> for the last edit. Choose <strong>Reset to Clean</strong> to return to the checkpoint. Repeat with <strong>GT2 Bank B</strong> from the same camera angle.</li>
+<li>For a manual test, choose <strong>Stop All</strong> and <strong>Save Checkpoint</strong> during the replay. Select <strong>Apply to → GT2 Bank A</strong>, then <strong>Laboratory → VRAM → Read selection</strong>.</li>
+<li>Pause, paint a short mark in the preview and choose <strong>Write changes</strong>. This writes to the emulator’s video memory. Resume briefly and watch which car picks up the mark.</li>
+<li>Choose <strong>Undo write</strong> for the last edit. Use <strong>Reset to Clean</strong> and repeat with <strong>GT2 Bank B</strong> from the same camera angle.</li>
 </ol>
-<h2 id="Game-profiles-what-about-other-games">What about other games?</h2>
-<p><strong>GPU Auto-Detect</strong> is the starting point for discs without a dedicated profile. Enter a textured scene, click <strong>Auto-Find</strong> and try <a href="#Game-corruption-pick-a-surface-on-screen">picking a surface</a>. You can also <a href="#Memory-find-a-target">save a target in Laboratory</a> for your own sessions. Local targets stay on your computer until you choose to share your research.</p>
-<p>For help with warps, matching bookmarks or resetting a specific game, see <a href="#Game-corruption-game-profiles-and-3d-controls">Game profiles and 3D controls</a>.</p>
+<h2 id="Game-profiles-check-your-copy">Check your copy</h2>
+<p><strong>Advanced → Laboratory → Research</strong> reports what the studio knows. <strong>Research disc</strong> means the serial was used for mapping. <strong>Needs testing</strong> identifies another recognized edition. <strong>Generic controls</strong> means there’s a serial but no matching profile. <strong>Unknown disc</strong> means the serial is missing. <strong>Built-in</strong> identifies the 3D Test Scene or Video Synth. Renaming a file cannot activate a game profile.</p>
+<p>If you have generic controls, enter a textured scene, click <strong>Auto-Find</strong> and <a href="#Game-corruption-pick-a-surface-on-screen">pick a surface</a>. You can <a href="#Memory-find-a-target">save a local target</a> for your own sessions. For warps, bookmarks and reset options, see <a href="#Game-corruption-game-profiles-and-3d-controls">Game profiles and 3D controls</a>.</p>
+<h2 id="Game-profiles-contribute-a-game-or-another-disc-edition">Contribute a game or another disc edition</h2>
+<p>Have a different edition or a favorite PS1 game? Pick one object to change and one nearby object that should stay still. Save a checkpoint and choose <strong>Laboratory → Research → Copy Research Notes</strong>. Ask your coding assistant to <a href="#Adding-a-game-with-an-LLM">help map the target and draft a pull request</a>. Include what happened after a reload, even if the effect disappeared. A short before-and-after capture helps others repeat your test. Keep game files, BIOS files, saves and memory dumps private.</p>
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
@@ -483,7 +612,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-corruption" data-source-sha256="8431ebfa211212df15b1fecb6788aa55d8637b25750817fcb14143ba7f44bfe9">
+<section id="Game-corruption" data-source-sha256="64839a1a071580748817b3c2d17afc73b33414a1853eeeaf4fd9c12fb6992894">
 <h1 id="Game-corruption-corrupting-games">Corrupting games</h1>
 <p>Start with the part of the game you want to change. The <strong>Apply to</strong> row, the <strong>Memory Target</strong> buttons and the rack address different parts of the PS1.</p>
 <div class="table"><table>
@@ -562,6 +691,11 @@ the draft for review. Do not post it.
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><a href="#Game-profiles-ape-escape">Ape Escape</a> · <code>SCUS_944.23</code></td>
+<td>Save a checkpoint by the first waterfall. Try <strong>PS1 geometry → Head ×3</strong>, jump, then try <strong>VRAM → Net on Grass</strong>.</td>
+<td><strong>Undo</strong> the grass first. Another <strong>Undo</strong> returns to the moment before the head change.</td>
+</tr>
 <tr>
 <td>Tomb Raider · <code>SLUS_001.52</code></td>
 <td>Stand near a doorway. Raise <strong>Cave Wall Melt</strong> a little and toggle <strong>Light Pulse</strong>. Compare the walls with <strong>Lara Body Warp</strong> on the character.</td>
@@ -652,7 +786,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Effects" data-source-sha256="c018d6e7ad4c2ff25bd93bb918920d65dcaec92016fd8516dcc1f3ed7becbbaf">
+<section id="Effects" data-source-sha256="981dda2eded10950de75400a1484d03f2995fbcaf85152a3d85a524fa653f321">
 <h1 id="Effects-effects">Effects</h1>
 <p>Try <strong>3D Test Scene → Wave</strong> at 55% and watch the edges of the cabin. Click <strong>Clear</strong>. To keep those edges straight while the paint moves, add <strong>Liquid UVs</strong> in Circuit Lab. The first effect moves the corners of polygons. The second moves the texture on them.</p>
 <p>In a game, start in a textured 3D area. Menus and movies may barely respond. <strong>Save Checkpoint</strong> before editing memory. <strong>Undo</strong> reverses the last change and <strong>Reset to Clean</strong> returns to your checkpoint. <strong>Stop All</strong> ends active effects and clears rack history. Some changes to memory can remain.</p>
@@ -701,6 +835,8 @@ the draft for review. Do not post it.
 </table></div>
 <h2 id="Effects-instant-effects">Instant Effects</h2>
 <p>Open <strong>Advanced → Studio → Effects</strong>. The badge identifies the active game profile. Each preset chooses its own targets. Turn <strong>Stack</strong> off to try presets separately. Leave it on to combine them. In <strong>Circuit Lab → Active Signal Rack</strong>, click <strong>ON</strong> to bypass a module and <strong>BYP</strong> to hear or see it again.</p>
+<h3 id="Effects-ape-escape">Ape Escape</h3>
+<p>In the <a href="#Game-profiles-ape-escape">opening waterfall clearing</a>, try <strong>PS1 geometry → Shoes ×4</strong> and jump. Under <strong>VRAM</strong>, choose <strong>Net on Waterfall</strong> then <strong>Red Waterfall</strong> to change the pattern and colors independently. These are one-time edits. <strong>Stack</strong> controls live layers. Use <strong>Undo</strong> or <strong>Reset to Clean</strong> to reverse memory edits before trying another combination.</p>
 <h3 id="Effects-studio-video">Studio video</h3>
 <p>Choose <strong>Instant Effects → Studio video</strong> in the cabin or any game, including games without a custom profile. Turn <strong>Stack</strong> off and try <strong>Pileup</strong>. Pan the camera to see old frames break into moving blocks. <strong>Strong effects can flash or change color rapidly.</strong> Start with a single layer and press <strong>K</strong> to stop.</p>
 <p><img src="docs/screenshots/studio-video.jpg" alt="Pileup folds a synthetic test signal into a tunnel. The seven Studio video pads are on the right." /></p>
@@ -1811,7 +1947,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Development" data-source-sha256="52cd59b605fcd82a85c98949a923c2aefaddc9dbacf227def0e0ef8476394291">
+<section id="Development" data-source-sha256="8cfc434be3ea4cb9596b83baaae83d2c506e4983f2ae971af35e77822d148198">
 <h1 id="Development-architecture-and-development">Architecture and development</h1>
 <ul>
 <li><strong>PS1 graphics.</strong> Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.</li>
@@ -1829,6 +1965,7 @@ Node.js Host Server (server.js)
 <h2 id="Development-local-data-and-testing">Local data and testing</h2>
 <p>See <a href="#Updating-and-backups">Updating and backups</a> for saved data. Run <code>npm test</code> for the automated suite. For an isolated UI session without a BIOS or disc, run <code>node test-support/demo.js 17333</code>, open <a href="http://127.0.0.1:17333">the demo</a> and press <strong>Enter</strong> in the terminal when finished. The demo simulates the emulator bridge with a synthetic video feed. The <a href="#Walkthrough">illustrated walkthrough</a> shows gameplay in PCSX-Redux.</p>
 <p>For the GT2 profile, run <code>node test-support/demo.js 17333 SCUS_944.55</code> to inspect the controls on a synthetic feed. If you have LuaJIT, run <code>luajit test-support/gt2-geometry.lua</code> from the project root to test deformation, recovery and stale data handling on synthetic PS1 memory. Use a real replay to check the visible result.</p>
+<p>For <a href="#Game-profiles-ape-escape">Ape Escape</a>, run <code>luajit test-support/ape-geometry.lua</code> for model and Undo checks on synthetic RAM. The demo can show the buttons but lacks the matching game data. The Lua bridge validates Spike’s model before scaling a group of vertices. <code>ape-escape.js</code> checks the texture pages and fingerprints before writing to VRAM.</p>
 <h2 id="Development-rebuilding-the-windows-launcher">Rebuilding the Windows launcher</h2>
 <p>Use Windows x64 with .NET Framework 4.8 and run <code>pwsh -File scripts/build-desktop.ps1</code>. Rebuild <code>SCPH-ROT.exe</code> when changing <code>scripts/Desktop.cs</code> or its icon. The launcher verifies its pinned downloads before use. Check the upstream builds and update the SHA-256 values together when changing those URLs.</p>
 <h2 id="Development-rebuilding-the-ps1-programs-optional">Rebuilding the PS1 programs (optional)</h2>

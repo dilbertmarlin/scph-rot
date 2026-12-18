@@ -10,7 +10,7 @@ New to the studio? Choose **3D Test Scene**, point the camera at the cabin and t
 
 ## Game profiles
 
-- [Game profiles and research](Game-profiles.md) — See what we've mapped in Tomb Raider, Dead or Alive, Germs and Gran Turismo 2, and which discs need testing.
+- [Game profiles and research](Game-profiles.md) — Watch short clips and try the controls in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2. Check which discs need testing.
 - [Add a game with an LLM](Adding-a-game-with-an-LLM.md) — Use the starter prompts to reverse engineer one effect in a game you know.
 
 **Have a working profile?** [Send a pull request](https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md). Your coding assistant can write up the findings and tests for you.

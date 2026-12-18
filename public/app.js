@@ -639,7 +639,9 @@ function applyProfileToUI(profile) {
   showPresetGroup(!profileChanged && groups.has(app.presetView) ? app.presetView : tabs[0]?.[0]);
 
   if (profileChanged && !VideoSynth.active()) {
-    if (profile.id === 'gt2') {
+    if (profile.id === 'ape_escape') {
+      notify('Ape Escape loaded. Save a checkpoint at the first waterfall, then try Head ×3 or Net on Grass.');
+    } else if (profile.id === 'gt2') {
       notify('Gran Turismo 2 loaded. In a race replay, save a clean checkpoint and try Total Wreck.');
     } else if (profile.id === 'tomb_raider_1') {
       notify('Tomb Raider profile loaded with VRAM pages, CLUT palettes and 3D presets.');
@@ -662,6 +664,8 @@ function showPresetGroup(view) {
 }
 
 function presetHint() {
+  if (app.profileId === 'ape_escape' && app.presetView === 'geometry') return 'One-time edits to Spike’s model. Undo rewinds to just before the edit. Save a clean checkpoint first.';
+  if (app.profileId === 'ape_escape' && app.presetView === 'vram') return 'Try the opening waterfall clearing. Undo restores the last edit. Reset to Clean restores the whole scene.';
   if (app.presetView === 'video') return 'Intense motion and color in the studio and recordings. Stop All clears live effects.';
   if (app.presetView === 'vram') return 'One-time texture edits. Use Undo right away or reload a clean checkpoint.';
   if (app.presetView === 'geometry') return 'Changes 3D models in the PS1. Save a clean checkpoint first. Tune Strength and Speed in Circuit Lab.';
@@ -1176,11 +1180,12 @@ async function runInstantPreset(presetId) {
   if (!app.connected) { notify('Click "3D Test Scene", "Load Game / BIOS", or "Save States" first!', 'warn'); return; }
   const stack = $('chkStackPresets') ? $('chkStackPresets').checked : true;
   try {
-    const r = await api('/api/preset/run', { presetId, stack });
+    const r = await api('/api/preset/run', { presetId, stack, sessionId: app.sessionId, gameKey: app.currentGame?.gameKey });
+    const oneShot = ['gt2_texture', 'ape_texture', 'ape_glitch'].includes(r.preset?.action?.type);
     // A rejected texture edit must leave the current effects selected.
     document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => {
       const match = b.dataset.preset === presetId;
-      if (!stack || match) b.classList.toggle('active', match && r.preset?.action?.type !== 'gt2_texture');
+      if (!stack || match) b.classList.toggle('active', match && !oneShot);
     });
     if (!stack) {
       $('chkVideoLive').checked = false;
@@ -1206,9 +1211,11 @@ async function runInstantPreset(presetId) {
     if (r.liveKind === 'circuit_gpu' || r.liveKind === 'doa_loop' || r.liveKind === 'tr1_loop' || r.liveKind === 'germs_loop') refreshCircuitStatus();
 
     const p = r.preset || {};
-    if (p.action?.type === 'gt2_texture') {
+    if (oneShot) {
       await refreshCircuitStatus();
-      notify(p.name + ' applied once. Use Undo to restore the original texture.');
+      notify(p.name + (p.action.type === 'ape_glitch'
+        ? ' applied once. Undo returns to the moment before the edit.'
+        : ' applied once. Use Undo to restore the original colors or texture.'));
     } else {
       notify(`${stack ? 'Stacked: ' : ''}${p.name || 'Preset'} — ${p.desc || 'Use Undo or Reset to Clean.'}`);
     }

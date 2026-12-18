@@ -24,7 +24,8 @@ test('every game and the test scene offer the same five Studio effects and two o
     assert.deepEqual(pads.map(p => p.action), originals.map(p => p.action), profile.id);
     assert.equal(new Set(profile.presets.map(p => p.id)).size, profile.presets.length);
     for (const p of profile.presets) {
-      assert.ok(['video', 'ordinary'].includes(GpuEffects.presetGroup(p.action)), p.id);
+      const expected = profile.id === 'ape_escape' ? ['video', 'geometry', 'vram'] : ['video', 'ordinary'];
+      assert.ok(expected.includes(GpuEffects.presetGroup(p.action)), p.id);
     }
     for (const { name, desc, action } of pads) {
       assert.doesNotMatch(name + ' ' + desc, /asphalt|\brace\b|\btrack\b|\broad\b/i);

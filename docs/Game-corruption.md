@@ -43,6 +43,7 @@ A recognized game adds controls below the monitor and named memory targets. Othe
 
 | Profile | Try this in gameplay | Reset |
 | --- | --- | --- |
+| [Ape Escape](Game-profiles.md#ape-escape) · `SCUS_944.23` | Save a checkpoint by the first waterfall. Try **PS1 geometry → Head ×3**, jump, then try **VRAM → Net on Grass**. | **Undo** the grass first. Another **Undo** returns to the moment before the head change. |
 | Tomb Raider · `SLUS_001.52` | Stand near a doorway. Raise **Cave Wall Melt** a little and toggle **Light Pulse**. Compare the walls with **Lara Body Warp** on the character. | **Reset TR1** |
 | Dead or Alive · `SLUS_006.06` | In a fight, raise **Fighter 1 Warp** while leaving **Fighter 2 Warp** at zero. Toggle **Arena Wave** to move the stage. | **Reset DOA** |
 | Germs · `SLPS_021.07` | On a street, try **TPage / VRAM Bleed** and **CLUT Palette Rot** separately. Change **Camera FOV** to stretch the view. | **Reset Germs** |

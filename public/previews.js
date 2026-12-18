@@ -294,7 +294,20 @@ window.Previews = (() => {
   }
 
   const previews = new Map();
+  // Eight actual 384 × 240 captures from the opening clearing, in profile order.
+  let apeShots;
   function preset(p) {
+    if (p.action?.type === 'ape_texture' || p.action?.type === 'ape_glitch') {
+      const canvas = make(128,80);
+      if (!apeShots) {
+        apeShots = new Image();
+        apeShots.src = 'ape-escape.png';
+      }
+      const draw = () => canvas.getContext('2d').drawImage(apeShots, 128*p.preview, 0, 128, 80, 0, 0, 128, 80);
+      if (apeShots.naturalWidth) draw();
+      else apeShots.addEventListener('load', draw, { once:true });
+      return canvas;
+    }
     const group = p.action && GpuEffects.presetGroup(p.action);
     if (!group || group === 'ordinary') {
       return study((p.id+' '+p.name).toLowerCase(),

@@ -1,4 +1,4 @@
-# SCPH-ROT 3.4.2
+# SCPH-ROT 3.4.3
 
 Bend a PlayStation game's geometry, swap the textures on a wall, or make a room pulse to the bass. SCPH-ROT is a live glitch studio for the original PlayStation. PCSX-Redux runs the game on your computer while you control the effects from a browser.
 
@@ -29,7 +29,7 @@ To change a texture in the game, open **Advanced → Studio → Effects → Surf
 
 **[Chaos mode](https://github.com/dilbertmarlin/scph-rot/wiki/Effects#chaos-mode)** mixes effects on a timer or to music. Open **Studio → Chaos**, choose **Roll once** and lock a favorite video layer. Its trails keep moving as you reroll the others. Strong effects can flash. Press **K** to stop.
 
-**Playing Gran Turismo 2?** Save a checkpoint during the Shelby replay on either North American disc. Open **Advanced → Studio → Effects → Instant Effects → PS1 geometry** and try **Total Wreck**. Switch to **Performance → Live** to adjust the cars, wheels, road and scenery independently. Press **K** to stop. [Explore the GT2 controls](https://github.com/dilbertmarlin/scph-rot/wiki/Effects#gran-turismo-2).
+**Playing Ape Escape on the US disc?** Save a checkpoint at the first waterfall. Try **Instant Effects → PS1 geometry → Head ×3**, then jump. [Watch all five game profiles in action](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles), including the [Gran Turismo 2 replay](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles#gran-turismo-2).
 
 ## Help us map more PS1 games
 
@@ -45,7 +45,7 @@ See [which games and discs we've researched](https://github.com/dilbertmarlin/sc
 
 ## Learn more
 
-Follow the [illustrated walkthrough](https://github.com/dilbertmarlin/scph-rot/wiki/Walkthrough) from a clean checkpoint to a recorded performance. The [Wiki](https://github.com/dilbertmarlin/scph-rot/wiki) covers effects, audio routing, memory tools and shortcuts. Choose **Help → Illustrated guide** in the studio or open `Guide.html` offline. Keep the `docs` and `public` folders beside it for the pictures.
+Follow the [illustrated walkthrough](https://github.com/dilbertmarlin/scph-rot/wiki/Walkthrough) from a clean checkpoint to a recorded performance. The [Wiki](https://github.com/dilbertmarlin/scph-rot/wiki) covers effects, audio routing, memory tools and shortcuts. Choose **Help → Illustrated guide** in the studio or open `Guide.html` offline. Keep the `docs` and `public` folders beside it for pictures and video clips.
 
 In **Settings**, check for updates or save a backup before upgrading. Follow the [upgrade guide](docs/Updating-and-backups.md) to check saved macros for duplicate effects or copy saves from 3.1.1 and earlier.
 

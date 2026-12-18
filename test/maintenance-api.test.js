@@ -14,7 +14,7 @@ const { MAX_BACKUP_BYTES } = require('../backup');
 
 const root = path.join(__dirname, '..');
 const guide = fs.readFileSync(path.join(root, 'Guide.html'), 'utf8');
-const images = new Set([...guide.matchAll(/<img src="([^"]+)"/g)].map(match => match[1]));
+const media = new Set([...guide.matchAll(/ (?:src|poster)="([^"]+)"/g)].map(match => match[1]));
 
 async function studio(t, bridge) {
   // Never test maintenance operations against an installed studio or emulator.
@@ -32,7 +32,7 @@ async function studio(t, bridge) {
     fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 3 });
   });
   for (const file of [...hostModules, 'public/quick-effects.js', 'public/vram-map.js', 'public/synth-routing.js',
-    'Guide.html', 'docs/guide.css', 'docs/Home.md', ...images]) {
+    'Guide.html', 'docs/guide.css', 'docs/Home.md']) {
     const dest = path.join(cwd, file);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(path.join(root, file), dest);
@@ -148,19 +148,56 @@ test('maintenance and Help APIs in an isolated studio', { timeout: 20000 }, asyn
   const { cwd, pcsx, request, port, headers } = await studio(t);
   const download = '/api/backup/export', upload = '/api/backup/restore';
 
-  await t.test('Help serves the guide, stylesheet and every illustration without exposing the project root', async () => {
+  await t.test('Help serves the guide, stylesheet, images and clips without exposing the project root', async () => {
     const page = await request('/Guide.html');
     assert.equal(page.status, 200);
     assert.match(page.headers['content-type'], /^text\/html/);
     assert.equal(page.body.toString(), guide);
-    for (const file of ['docs/guide.css', ...images]) {
+    for (const file of media) {
+      assert.match(file, /^(?:docs\/(?:screenshots|clips)|public)\/[\w-]+\.(?:png|jpg|gif|mp4)$/);
+      const dest = path.join(cwd, file);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(path.join(root, file), dest);
+    }
+    const types = { '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.mp4': 'video/mp4' };
+    for (const file of ['docs/guide.css', ...media]) {
       const result = await request('/' + file);
       assert.equal(result.status, 200, file);
-      assert.match(result.headers['content-type'], file.endsWith('.css') ? /^text\/css/ : /^image\/(jpeg|png)$/);
+      assert.equal(result.headers['content-type'].split(';')[0], types[path.extname(file)], file);
       assert.deepEqual(result.body, fs.readFileSync(path.join(cwd, file)), file);
     }
-    for (const file of ['server.js', 'package.json', 'docs/Home.md', 'docs/screenshots/../../server.js']) {
+    for (const file of ['server.js', 'package.json', 'docs/Home.md', 'docs/screenshots/../../server.js',
+      'docs/clips/../Home.md', 'docs/clips/..%2fHome.md']) {
       assert.equal((await request('/' + file)).status, 404, file);
+    }
+  });
+
+  await t.test('Help supports single byte ranges for MP4 seeking', async () => {
+    const dir = path.join(cwd, 'docs/clips');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'seek-test.mp4'), 'abcdefghij');
+    fs.writeFileSync(path.join(dir, 'private.txt'), 'private');
+    assert.equal((await request('/docs/clips/private.txt')).status, 404);
+    const url = '/docs/clips/seek-test.mp4';
+    const full = await request(url);
+    assert.equal(full.status, 200);
+    assert.equal(full.headers['content-type'], 'video/mp4');
+    assert.equal(full.headers['accept-ranges'], 'bytes');
+    assert.equal(full.headers['content-length'], '10');
+    assert.equal(full.body.toString(), 'abcdefghij');
+    for (const [range, bounds, text] of [['2-4', '2-4', 'cde'], ['7-', '7-9', 'hij'],
+      ['-2', '8-9', 'ij'], ['9-99', '9-9', 'j'], ['-12', '0-9', 'abcdefghij']]) {
+      const result = await request(url, undefined, { range: 'bytes=' + range });
+      assert.equal(result.status, 206, range);
+      assert.equal(result.headers['content-range'], 'bytes ' + bounds + '/10');
+      assert.equal(result.headers['content-length'], String(text.length));
+      assert.equal(result.body.toString(), text);
+    }
+    for (const range of ['10-', '6-2', '-0', '-', 'x-7', '0-1,3-4', '0-9007199254740992']) {
+      const result = await request(url, undefined, { range: 'bytes=' + range });
+      assert.equal(result.status, 416, range);
+      assert.equal(result.headers['content-range'], 'bytes */10');
+      assert.equal(result.body.length, 0);
     }
   });
 

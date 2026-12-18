@@ -21,6 +21,8 @@ See [Updating and backups](Updating-and-backups.md) for saved data. Run `npm tes
 
 For the GT2 profile, run `node test-support/demo.js 17333 SCUS_944.55` to inspect the controls on a synthetic feed. If you have LuaJIT, run `luajit test-support/gt2-geometry.lua` from the project root to test deformation, recovery and stale data handling on synthetic PS1 memory. Use a real replay to check the visible result.
 
+For [Ape Escape](Game-profiles.md#ape-escape), run `luajit test-support/ape-geometry.lua` for model and Undo checks on synthetic RAM. The demo can show the buttons but lacks the matching game data. The Lua bridge validates Spike’s model before scaling a group of vertices. `ape-escape.js` checks the texture pages and fingerprints before writing to VRAM.
+
 ## Rebuilding the Windows launcher
 
 Use Windows x64 with .NET Framework 4.8 and run `pwsh -File scripts/build-desktop.ps1`. Rebuild `SCPH-ROT.exe` when changing `scripts/Desktop.cs` or its icon. The launcher verifies its pinned downloads before use. Check the upstream builds and update the SHA-256 values together when changing those URLs.

@@ -7,7 +7,9 @@ $docs = Join-Path $root 'docs'
 $version = (Get-Content -LiteralPath "$root/package.json" -Raw | ConvertFrom-Json).version
 $repo = 'dilbertmarlin/scph-rot'
 $wiki = "https://github.com/$repo/wiki"
-$images = "https://raw.githubusercontent.com/$repo/v$version"
+$assets = "https://raw.githubusercontent.com/$repo/v$version"
+# A stand-alone linked preview is valid Markdown even when read outside either manual.
+$clip = '(?m)^\[!\[(?<alt>[^\]\r\n]+)\]\((?<poster>screenshots/[\w-]+\.(?:gif|jpg|png))\)\]\((?<movie>clips/[\w-]+\.mp4)\)(?=\r?$)'
 if ($WikiPath -and !$Check) { throw 'Use -WikiPath only with -Check. Build into dist/wiki first.' }
 $output = if ($WikiPath) { (Resolve-Path -LiteralPath $WikiPath).Path } else { "$root/dist/wiki" }
 
@@ -30,12 +32,31 @@ foreach ($line in ($index -split '\r?\n')) {
 $sidebar = $sidebar -join "`n"
 
 function ConvertTo-WikiPage([string]$source) {
+    $source = $source -creplace $clip, {
+        "$($_.Value)`n`n[Download MP4]($($_.Groups['movie'].Value))"
+    }
     $source = $source -replace '\]\(([\w-]+)\.md', "]($wiki/`$1"
-    $source = $source.Replace('](screenshots/', "]($images/docs/screenshots/")
-    $source.Replace('](../public/', "]($images/public/")
+    $source = $source.Replace('](screenshots/', "]($assets/docs/screenshots/")
+    $source = $source.Replace('](clips/', "]($assets/docs/clips/")
+    $source.Replace('](../public/', "]($assets/public/")
 }
 
 function ConvertTo-GuideSection([string]$source, [string]$page) {
+    $source = $source -creplace $clip, {
+        $alt = [Net.WebUtility]::HtmlEncode($_.Groups['alt'].Value)
+        $poster = 'docs/' + $_.Groups['poster'].Value
+        $movie = 'docs/' + $_.Groups['movie'].Value
+        foreach ($file in $poster, $movie) {
+            if (!(Test-Path -LiteralPath "$root/$file" -PathType Leaf)) { throw "Missing media in $page.md at $file" }
+        }
+        @"
+<figure class="clip">
+<video controls playsinline preload="none" poster="$poster" src="$movie" aria-label="$alt"></video>
+<figcaption>$alt · <a href="$movie">Open MP4</a></figcaption>
+</figure>
+"@
+    }
+    $source = $source.Replace('](clips/', '](docs/clips/')
     $source = $source.Replace('](screenshots/', '](docs/screenshots/').Replace('](../public/', '](public/')
     $source = $source -replace '\]\(([\w-]+)\.md(?:#([\w-]+))?\)', {
         $anchor = $_.Groups[1].Value
