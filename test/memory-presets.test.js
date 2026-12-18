@@ -138,6 +138,27 @@ function studio({ atlas=false, profile=PROFILES.ape_escape } = {}) {
   return state;
 }
 
+test('Germs rejects street edits in Chiropr. even when pavement and street data remain in VRAM', async () => {
+  const s = studio({profile:PROFILES.germs});
+  const clean = Buffer.from(s.vram);
+  s.gpuInfo.tpages = [[448,256,369],[576,256,32],[960,0,153]].map(([x,y,count]) => ({x,y,bpp:0,count}));
+  for (const p of PROFILES.germs.presets.filter(p => p.action.type === 'profile_texture')) {
+    await assert.rejects(s.run(p.id),{status:409});
+  }
+  assert.ok(clean.equals(s.vram));
+  assert.deepEqual(s.history,[]);
+  assert.deepEqual(s.events,['scan','scan','scan']);
+});
+
+test('Germs refuses pavement Undo after the room changes without replacing the pavement', async () => {
+  const s = studio({profile:PROFILES.germs});
+  await s.run('germs_paving');
+  s.vram[960*2] ^= 1;
+  const indoor = Buffer.from(s.vram);
+  await assert.rejects(s.history.at(-1).restorePixels(),{status:409});
+  assert.ok(indoor.equals(s.vram));
+});
+
 for (const profile of [PROFILES.gt2, PROFILES.germs]) {
   test(profile.id+' routes all model and sample operations only on the intended discs', async () => {
     const pads = profile.presets.filter(p => p.game);

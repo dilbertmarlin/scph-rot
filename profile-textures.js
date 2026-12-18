@@ -13,7 +13,8 @@ const replay = {
 };
 const town = {
   discs:['SLPS_021.07'], hint:'Return to the blue car outside the lit store in Germs.',
-  marker:{ x:576, y:256, width:64, height:224 }, signature:'893ded20b89f603c',
+  // The page at (960,0) is replaced when entering Chiropr. Check it on Undo too.
+  marker:{ x:960, y:0, width:64, height:224 }, signature:'4480e6c2d064f14f',
 };
 const targets = new Map([
   ['livery', { scene:replay, rect:{x:512,y:256,width:192,height:224}, signature:'28ac9067d9860399', edit:exchange }],
@@ -41,11 +42,13 @@ function checkTarget(mode, gpu, restoring=false) {
   const { scene, rect } = target;
   requireMatch(Array.isArray(gpu.framebuffers) && gpu.framebuffers.length &&
     !gpu.framebuffers.some(fb => overlaps(fb,rect) || overlaps(fb,scene.marker)), scene.hint);
-  // Palettes below the two display buffers supply the street and shop pages.
-  const pages = target.edit === palette ? [targets.get('facade').rect,targets.get('paving').rect] : [rect];
-  if (!restoring) requireMatch(Array.isArray(gpu.tpages) && gpu.tpages.some(p =>
-    p.bpp === 0 && p.count >= 3 && pages.some(r => p.y === r.y && p.x >= r.x &&
-      p.x < r.x+r.width && p.x%64 === 0)), scene.hint);
+  // The office still draws the pavement page. Require a visible storefront
+  // for town edits, plus the pavement itself when replacing its texels.
+  const pages = scene === town ? [targets.get('facade').rect] : [rect];
+  if (mode === 'paving') pages.push(rect);
+  if (!restoring) requireMatch(Array.isArray(gpu.tpages) && pages.every(r => gpu.tpages.some(p =>
+    p.bpp === 0 && p.count >= 3 && p.y === r.y && p.x >= r.x &&
+    p.x < r.x+r.width && p.x%64 === 0)), scene.hint);
   return target;
 }
 
