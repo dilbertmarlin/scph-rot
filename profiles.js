@@ -12,6 +12,17 @@ function discEditions(researchSerials, ...otherSerials) {
   return { researchSerials, serials: [...researchSerials, ...otherSerials] };
 }
 
+// The order is also the column order of the gameplay and waveform previews.
+function profileRolls(game, rows) {
+  return rows.map(([type, mode, name, desc], preview) => {
+    const id = game+'_'+mode;
+    return {
+      id, game, name, desc, preview, sheet:game+'.png',
+      action:{ type, mode:type === 'spu_glitch' ? id : mode, variable:true },
+    };
+  });
+}
+
 function genericRamTargets() {
   return [
     { id: 'safe', label: 'Upper RAM (Safest)', desc: 'Mutates upper heap & 3D data while skipping executable code & stack' },
@@ -138,14 +149,31 @@ const PROFILES = {
       },
     ],
     ramTargets: [
-      { id: 'tr1_rooms', label: '3D Level Walls', desc: 'Safely warps room wall/floor/ceiling 3D vertices (0% crash risk)' },
-      { id: 'tr1_lara', label: "Lara's 3D Body", desc: 'Safely warps Lara Croft\'s 15 3D skeleton meshes (0% crash risk)' },
-      { id: 'tr1_objects', label: 'Enemies & Props', desc: 'Safely warps wolves, bats, doors & 3D items (0% crash risk)' },
-      { id: 'tr1_lighting', label: '3D Cave Lighting', desc: 'Mutates room vertex shade & ambient light levels (0% crash risk)' },
+      { id: 'tr1_rooms', label: '3D Level Walls', desc: 'Move vertices in the walls, floors and ceilings.' },
+      { id: 'tr1_lara', label: "Lara's 3D Body", desc: 'Warp the meshes that make up Lara’s body.' },
+      { id: 'tr1_objects', label: 'Enemies & Props', desc: 'Distort other models loaded with the level.' },
+      { id: 'tr1_lighting', label: '3D Cave Lighting', desc: 'Change vertex shading and ambient light in each room.' },
       { id: 'safe', label: 'Upper RAM (Auto)', desc: 'General upper PS1 game memory (skips code & stack)' },
     ],
     defaultRamTarget: 'tr1_rooms',
     presets: [
+      ...[
+        ['fold', 'Room fold', 'Twist each room around its center. Change the seed to move the folds across floors and walls.'],
+        ['shear', 'Fault planes', 'Split walls, ledges and floors into slabs and shift them in different directions.'],
+        ['flicker', 'Light bands', 'Break the room into patches of deep shadow and hard light. Roll again to move the boundaries.'],
+        ['lara_splay', 'Mesh split', 'Separate clusters of vertices in Lara’s moving body. Run or jump to pull the fragments apart.'],
+        ['lara_coil', 'Mesh coil', 'Wind parts of Lara around a changing axis. Each roll changes the bends in her stride.'],
+        ['prop_spines', 'Object spines', 'Pull points out of fixed scenery. Watch the chair at Lara’s Home or the door in Caves.'],
+        ['scratch', 'Sample scratch', 'At Lara’s Home, run or jump to hear movement sounds scrub back and forth at different speeds.'],
+        ['chime', 'Pitch steps', 'At Lara’s Home, turn footsteps into notes by looping tiny fragments at different pitches.'],
+      ].map(([mode, name, desc], preview) => {
+        const sound = mode === 'scratch' || mode === 'chime';
+        const id = 'tr1_' + mode;
+        return {
+          id, name, desc, preview, sheet: 'tomb-raider.png', discSerial: 'SLUS_001.52',
+          action: { type: sound ? 'spu_glitch' : 'tr1_roll', mode: sound ? id : mode, variable: true },
+        };
+      }),
       {
         id: 'tr1_tpage_hijack',
         name: 'TPage VRAM Hijack',
@@ -301,14 +329,31 @@ const PROFILES = {
       },
     ],
     ramTargets: [
-      { id: 'doa_fighters', label: 'Both Fighters (3D)', desc: 'Safely warps both fighters\' live 3D body & limb meshes (0% crash risk)' },
-      { id: 'doa_p1', label: 'Fighter 1 (P1)', desc: 'Safely warps only Player 1\'s 3D skeletal vertex banks (0% crash risk)' },
-      { id: 'doa_p2', label: 'Fighter 2 (P2)', desc: 'Safely warps only Player 2\'s 3D skeletal vertex banks (0% crash risk)' },
-      { id: 'doa_skeleton', label: 'Skeleton / Rubber Limbs', desc: 'Warps the live skeletal joint proportions for giraffe necks & pretzel limbs (0% crash risk)' },
+      { id: 'doa_fighters', label: 'Both Fighters (3D)', desc: 'Warp the live body and limb meshes of both fighters.' },
+      { id: 'doa_p1', label: 'Fighter 1 (P1)', desc: 'Warp the first fighter’s model.' },
+      { id: 'doa_p2', label: 'Fighter 2 (P2)', desc: 'Warp the second fighter’s model.' },
+      { id: 'doa_skeleton', label: 'Skeleton / Rubber Limbs', desc: 'Shift the joints that connect moving body parts.' },
       { id: 'safe', label: 'Upper RAM (Auto)', desc: 'General upper PS1 game memory (skips code & stack)' },
     ],
     defaultRamTarget: 'doa_fighters',
     presets: [
+      ...[
+        ['doa_roll', 'p1_fan', 'P1 • Mesh fan', 'Pull sections of the first fighter apart. Throw a punch to see the triangles spread.'],
+        ['doa_roll', 'p2_fan', 'P2 • Mesh fan', 'Spread the second fighter into jagged fans. Each roll changes the direction of the splits.'],
+        ['doa_roll', 'p1_knot', 'P1 • Mesh knot', 'Wind sections of the first fighter into knots. Try a kick to see the coils move.'],
+        ['doa_roll', 'p2_knot', 'P2 • Mesh knot', 'Wind sections of the second fighter into knots. Roll again to move the twists.'],
+        ['doa_roll', 'crossover', 'Mesh crossover', 'Mix points from the two fighters into both models. Roll again to swap different sections.'],
+        ['doa_texture', 'crosswire', 'Wall scramble', 'Split the arena’s portrait screens into strips and tiles. Each roll changes their source and spacing.'],
+        ['doa_texture', 'rift', 'Floor rift', 'Tear up the arena floor. Move across the ring to see the pattern repeat.'],
+        ['spu_glitch', 'exchange', 'Impact swap', 'Trade fragments between strikes and knockdowns. Try a short combo and listen for the landing.'],
+        ['spu_glitch', 'ring', 'Impact ring', 'Make each hit ring at different pitches by rewriting the game’s impact samples.'],
+      ].map(([type, mode, name, desc], preview) => {
+        const id = 'doa_' + mode;
+        return {
+          id, name, desc, preview, sheet: 'dead-or-alive.png', discSerial: 'SLUS_006.06',
+          action: { type, mode: type === 'spu_glitch' ? id : mode, variable: true },
+        };
+      }),
       {
         id: 'doa_tpage_hijack',
         name: 'TPage VRAM Hijack',
@@ -459,6 +504,18 @@ const PROFILES = {
     ],
     defaultRamTarget: 'germs_town',
     presets: [
+      ...profileRolls('germs', [
+        ['germs_roll','corkscrew','Building twist','Twist the town around different axes. Turn toward the shop windows to follow the bends.'],
+        ['germs_roll','concertina','Building folds','Pull strips of buildings into overlapping folds. Each roll changes their spacing and direction.'],
+        ['germs_roll','subsidence','Street collapse','Split sections of the street and displace them above or below the original ground.'],
+        ['germs_roll','quills','Car spines','Pull different points of the parked blue car into long spines. Try a low Strength first.'],
+        ['germs_roll','marionette','Joint pull','Inside the Chiropr. office, displace sections of the receptionist’s moving model. Walk toward the desk.'],
+        ['profile_texture','facade','Window splice','Exchange strips between the shop, windows and neighboring walls.'],
+        ['profile_texture','paving','Pavement slip','Stretch and reverse strips of pavement. Walk past the car to see them repeat.'],
+        ['profile_texture','phosphor','Street palettes','Scramble the PS1 colors used by the road and buildings while keeping the clock and map intact.'],
+        ['spu_glitch','echo','Street echo','Break the street sounds into repeating fragments. Move around the blue car to hear them.'],
+        ['spu_glitch','wobble','Street wobble','Bend the pitch of the street samples. Try walking, then changing direction.'],
+      ]),
       {
         id: 'germs_tpage_hijack',
         name: 'TPage VRAM Hijack',
@@ -712,6 +769,17 @@ const PROFILES = {
           { fx: 'gt2_scenery', strength: 70, speed: 39, spread: 100 },
         ] },
       },
+      ...profileRolls('gt2', [
+        ['gt2_roll','shred','Body splits','Pull diagonal sections of each car in different directions. Start at 40% for a clear view.'],
+        ['gt2_roll','torsion','Body twist','Twist each car around a different axis. Roll again as the next car approaches.'],
+        ['gt2_roll','rims','Wheel spikes','Stretch wheels into offset lobes and spikes. Watch the tires in a close pass.'],
+        ['gt2_roll','faults','Track fractures','Break the road and barriers into slabs. Cars keep driving along the original course.'],
+        ['gt2_roll','sprawl','Scenery folds','Fold trackside objects into fins. Change the seed to move the folds.'],
+        ['profile_texture','livery','Paint exchange','Swap strips of bodywork textures between three cars in the Shelby replay.'],
+        ['profile_texture','asphalt','Asphalt slip','Stretch, reverse and repeat lanes of road and barrier textures in the Shelby replay.'],
+        ['spu_glitch','misfire','Engine misfire','Cut the engine loops into uneven bursts. Listen as the cars pass.'],
+        ['spu_glitch','whine','Engine whine','Speed up and slow down tiny sections of the engine samples. Each roll changes their pitch.'],
+      ]),
       ...studioVideoPresets('road'),
       // One-shot writes observed in the Shelby GT350 '66 demo on both US discs.
       // The texture occupying a page can change between cars and tracks.
@@ -817,7 +885,11 @@ function resolveProfile({ synthActive, scene3dActive, discSerial }) {
   if (synthActive) return PROFILES.synth;
   if (scene3dActive) return PROFILES.scene3d;
   const serial = canonicalSerial(discSerial);
-  return Object.values(PROFILES).find(profile => profile.serials.includes(serial)) || PROFILES.generic;
+  const profile = Object.values(PROFILES).find(p => p.serials.includes(serial)) || PROFILES.generic;
+  // Other editions can still use the original controls and shared rolls.
+  const presets = profile.presets.filter(p => (!p.discSerial || p.discSerial === serial) &&
+    (!p.game || profile.researchSerials.includes(serial)));
+  return presets.length === profile.presets.length ? profile : { ...profile, presets };
 }
 
 // Only use registry titles. The local game key and title can come from a filename.

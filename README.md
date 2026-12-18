@@ -1,4 +1,4 @@
-# SCPH-ROT 3.4.3
+# SCPH-ROT 3.4.4
 
 Bend a PlayStation game's geometry, swap the textures on a wall, or make a room pulse to the bass. SCPH-ROT is a live glitch studio for the original PlayStation. PCSX-Redux runs the game on your computer while you control the effects from a browser.
 
@@ -29,7 +29,7 @@ To change a texture in the game, open **Advanced → Studio → Effects → Surf
 
 **[Chaos mode](https://github.com/dilbertmarlin/scph-rot/wiki/Effects#chaos-mode)** mixes effects on a timer or to music. Open **Studio → Chaos**, choose **Roll once** and lock a favorite video layer. Its trails keep moving as you reroll the others. Strong effects can flash. Press **K** to stop.
 
-**Want a different result every time?** Save a checkpoint and open **Advanced → Studio → Effects → Instant Effects**. Try **Corrupt** on a texture or **Sound RAM** at low volume. Each press rolls a new seed. In Ape Escape (US), try **Vertex scatter** at the first waterfall and jump. [Watch all five game profiles in action](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles).
+**Want a different result every time?** Save a checkpoint and open **Advanced → Studio → Effects → Instant Effects**. Each press in **Corrupt** or **Sound RAM** rolls a new seed unless you lock it. Turn down the volume. Try **Body splits** and **Engine misfire** in the [Gran Turismo 2 replay](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles#gran-turismo-2) or **Building twist** and **Street echo** in [Germs](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles#germs). [Watch all five game profiles in action](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles).
 
 ## Help us map more PS1 games
 

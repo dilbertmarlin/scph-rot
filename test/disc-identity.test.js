@@ -19,6 +19,41 @@ test('only a supported serial can turn on a game-specific profile', () => {
   }
 });
 
+test('Tomb Raider restricts the eight researched rolls to the US disc without hiding shared effects', () => {
+  const us = resolveProfile({discSerial:'slus-00152'});
+  const rolls = us.presets.filter(p => p.discSerial);
+  assert.deepEqual(rolls.map(p => p.id), [
+    'tr1_fold', 'tr1_shear', 'tr1_flicker', 'tr1_lara_splay', 'tr1_lara_coil',
+    'tr1_prop_spines', 'tr1_scratch', 'tr1_chime',
+  ]);
+  assert.ok(rolls.every(p => p.action.variable && p.discSerial === 'SLUS_001.52'));
+  for (const discSerial of ['SLES_000.24', 'SLPS_006.17']) {
+    const other = resolveProfile({discSerial});
+    assert.equal(other.id, us.id);
+    assert.deepEqual(other.presets, us.presets.filter(p => !p.discSerial));
+    assert.ok(other.presets.some(p => p.id === 'tr1_rooms_bitrot'));
+    assert.ok(other.presets.some(p => p.id === 'spu_glitch_splice'));
+  }
+  assert.equal(resolveProfile({discSerial:'SLUS_001.52'}).presets.length, us.presets.length);
+});
+
+test('Dead or Alive reserves the new fighter, stage and sound methods for the US edition', () => {
+  const us = resolveProfile({discSerial:'slus-00606'});
+  const rolls = us.presets.filter(p => p.discSerial);
+  assert.deepEqual(rolls.map(p => p.id), [
+    'doa_p1_fan', 'doa_p2_fan', 'doa_p1_knot', 'doa_p2_knot', 'doa_crossover',
+    'doa_crosswire', 'doa_rift', 'doa_exchange', 'doa_ring',
+  ]);
+  assert.ok(rolls.every(p => p.action.variable && p.discSerial === 'SLUS_006.06'));
+  for (const discSerial of ['SLPS_012.89','SLES_012.59']) {
+    const other = resolveProfile({discSerial});
+    assert.equal(other.id, us.id);
+    assert.deepEqual(other.presets, us.presets.filter(p => !p.discSerial));
+    assert.ok(other.presets.some(p => p.id === 'doa_fighters_bitrot'));
+    assert.ok(other.presets.some(p => p.id === 'spu_glitch_splice'));
+  }
+});
+
 test('research metadata uses canonical disc serials and only names matching profiles', () => {
   assert.deepEqual(profileResearch('tomb_raider_1', 'slus-00152'),
     { serial: 'SLUS_001.52', title: 'Tomb Raider (PS1)', coverage: 'mapped' });

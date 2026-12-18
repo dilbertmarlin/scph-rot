@@ -19,11 +19,19 @@ Node.js Host Server (server.js)
 
 See [Updating and backups](Updating-and-backups.md) for saved data. Run `npm test` for the automated suite. For an isolated UI session without a BIOS or disc, run `node test-support/demo.js 17333`, open [the demo](http://127.0.0.1:17333) and press **Enter** in the terminal when finished. The demo simulates the emulator bridge with a synthetic video feed. The [illustrated walkthrough](Walkthrough.md) shows gameplay in PCSX-Redux.
 
-For the GT2 profile, run `node test-support/demo.js 17333 SCUS_944.55` to inspect the controls on a synthetic feed. If you have LuaJIT, run `luajit test-support/gt2-geometry.lua` from the project root to test deformation, recovery and stale data handling on synthetic PS1 memory. Use a real replay to check the visible result.
+For the GT2 profile, run `node test-support/demo.js 17333 SCUS_944.55` to inspect the controls on a synthetic feed. If you have LuaJIT, run `luajit test-support/gt2-geometry.lua` from the project root to test deformation, recovery and stale data handling on synthetic PS1 memory. Use a real replay to check the visible result. Test both discs. Combine a body roll with an animated layer, stop the layer and compare the remaining vertices with the roll. Revisit a History entry after several other rolls to check that its source survives.
+
+For [Germs](Game-profiles.md#germs), run `luajit test-support/germs-geometry.lua` for the town model and delayed Undo checks. The same car can load at a different address. Check the model layout and test the reset after a scene change. For the receptionist, compare each section with the original, including the part that should stay unchanged. Test both scenes to check that the wrong controls reject the edit.
+
+`profile-textures.js` checks both the destination and a second unchanged texture on the race or street. When testing a reroll, compare the full region with the result from a fresh checkpoint. Check the neighboring textures and any palettes shared with the HUD.
 
 For [Ape Escape](Game-profiles.md#ape-escape), run `luajit test-support/ape-geometry.lua` for model, seed and Undo checks on synthetic RAM. The demo can show the buttons but lacks the matching game data. The Lua bridge checks the skeleton and the clean model or an exact recent result. `ape-escape.js` checks the opening atlas. `texture-roll.js` selects an active page outside reported framebuffers for the shared texture methods.
 
-Run `luajit test-support/sound-ram.lua` for the sound bank checks. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.
+For [Tomb Raider](Game-profiles.md#tomb-raider), run `luajit test-support/tr1-geometry.lua` for synthetic room, model, lighting and recovery tests. In a game, compare the three coordinate values per model vertex separately from the fourth value, which can change even while Lara stands still. Try another roll after Undo and check it against the same seed from the checkpoint.
+
+For [Dead or Alive](Game-profiles.md#dead-or-alive), run `luajit test-support/doa-geometry.lua` to check player isolation, model boundaries, slider interaction and Undo on synthetic RAM. The emulator updates the start of each fighter’s main model. Seeded changes skip the first 32 vertices and stop before any array without a verified end. In `doa-texture.js`, two palette checks identify the arena. The floor and wall have independent originals for rerolls.
+
+Run `luajit test-support/sound-ram.lua` for the sound bank checks, including movement sounds at Lara’s Home, strikes in Dead or Alive, five GT2 engine loops and three Germs street samples. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.
 
 ## Rebuilding the Windows launcher
 

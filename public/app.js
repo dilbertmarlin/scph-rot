@@ -654,11 +654,17 @@ function applyProfileToUI(profile) {
     if (profile.id === 'ape_escape') {
       notify('Ape Escape loaded. Save a checkpoint near the first waterfall. Try a mesh edit, then roll it again.');
     } else if (profile.id === 'gt2') {
-      notify('Gran Turismo 2 loaded. In a race replay, save a clean checkpoint and try Total Wreck.');
+      notify('Gran Turismo 2 loaded. Save a checkpoint in the Shelby replay and try Body splits, then Engine misfire.');
+    } else if (profile.id === 'germs') {
+      notify('Germs loaded. Save a checkpoint by the blue car and try Building twist, then Street palettes.');
     } else if (profile.id === 'tomb_raider_1') {
-      notify('Tomb Raider profile loaded with VRAM pages, CLUT palettes and 3D presets.');
+      notify(profile.presets.some(p => p.id === 'tr1_fold')
+        ? 'Save a checkpoint at Lara’s Home. Try Room fold, then roll it again while running.'
+        : 'Tomb Raider profile loaded with VRAM pages, CLUT palettes and 3D presets.');
     } else if (profile.id === 'dead_or_alive') {
-      notify('Dead or Alive Profile loaded — exact 512x480 VRAM pages, fighter/skeleton 3D sliders & arena presets ready!');
+      notify(profile.presets.some(p => p.id === 'doa_p1_fan')
+        ? 'Save a checkpoint in a fight. Try P1 • Mesh fan, then roll the other fighter separately.'
+        : 'Dead or Alive loaded. Try the fighter sliders during a match.');
     }
   }
 }

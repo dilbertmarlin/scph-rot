@@ -66,6 +66,8 @@ Keep raw files local. Share small observations such as a texture rectangle, a di
 | [lua/glitch_bridge.lua](https://github.com/dilbertmarlin/scph-rot/blob/main/lua/glitch_bridge.lua) | The `tr1_glitch` handler captures an undo snapshot. `applyTr1Glitch` calls `ensureTr1Cache` to locate the loaded room data before changing vertices. |
 | [test/disc-identity.test.js](https://github.com/dilbertmarlin/scph-rot/blob/main/test/disc-identity.test.js) | The tests show how a matching serial selects a profile and how a similar filename can still lead to generic controls. |
 
+For a variable effect, follow **Room fold** from `tr1_fold` through `runMemoryPreset` to the `tr1_roll` handler. Compare two seeds at the same strength, repeat the first from a clean checkpoint and try Undo between rolls. For sound, follow `tr1_scratch` into `spu_glitch`. Verify which samples the action triggers and check the bank before writing.
+
 A first contribution can be as small as one named texture selection. Look at `world_tex` in `profiles.js`. It gives the **Cave & Wall Textures** button a rectangle in video memory. Record your own selection's X, Y, width and height in VRAM words and rows. Check whether the same rectangle still holds the texture after reloading the level.
 
 Ask the assistant to check `buildDynamicVramTargets` before adding a fixed rectangle. A nonempty `vramTargets` list replaces the automatic list, so check that the screen, texture and palette selections you need are still available. New geometry controls need their own evidence for how the game stores and reloads the model.
