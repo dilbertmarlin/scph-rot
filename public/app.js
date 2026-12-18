@@ -656,7 +656,9 @@ function applyProfileToUI(profile) {
     } else if (profile.id === 'gt2') {
       notify('Gran Turismo 2 loaded. In a race replay, save a clean checkpoint and try Total Wreck.');
     } else if (profile.id === 'tomb_raider_1') {
-      notify('Tomb Raider profile loaded with VRAM pages, CLUT palettes and 3D presets.');
+      notify(profile.presets.some(p => p.id === 'tr1_fold')
+        ? 'Save a checkpoint at Lara’s Home. Try Room fold, then roll it again while running.'
+        : 'Tomb Raider profile loaded with VRAM pages, CLUT palettes and 3D presets.');
     } else if (profile.id === 'dead_or_alive') {
       notify('Dead or Alive Profile loaded — exact 512x480 VRAM pages, fighter/skeleton 3D sliders & arena presets ready!');
     }

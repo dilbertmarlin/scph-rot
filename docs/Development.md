@@ -23,7 +23,9 @@ For the GT2 profile, run `node test-support/demo.js 17333 SCUS_944.55` to inspec
 
 For [Ape Escape](Game-profiles.md#ape-escape), run `luajit test-support/ape-geometry.lua` for model, seed and Undo checks on synthetic RAM. The demo can show the buttons but lacks the matching game data. The Lua bridge checks the skeleton and the clean model or an exact recent result. `ape-escape.js` checks the opening atlas. `texture-roll.js` selects an active page outside reported framebuffers for the shared texture methods.
 
-Run `luajit test-support/sound-ram.lua` for the sound bank checks. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.
+For [Tomb Raider](Game-profiles.md#tomb-raider), run `luajit test-support/tr1-geometry.lua` for synthetic room, model, lighting and recovery tests. In a game, compare the three coordinate values per model vertex separately from the fourth value, which can change even while Lara stands still. Try another roll after Undo and check it against the same seed from the checkpoint.
+
+Run `luajit test-support/sound-ram.lua` for the sound bank checks, including the six movement and impact samples at Lara’s Home. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.
 
 ## Rebuilding the Windows launcher
 

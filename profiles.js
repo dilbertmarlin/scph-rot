@@ -138,14 +138,31 @@ const PROFILES = {
       },
     ],
     ramTargets: [
-      { id: 'tr1_rooms', label: '3D Level Walls', desc: 'Safely warps room wall/floor/ceiling 3D vertices (0% crash risk)' },
-      { id: 'tr1_lara', label: "Lara's 3D Body", desc: 'Safely warps Lara Croft\'s 15 3D skeleton meshes (0% crash risk)' },
-      { id: 'tr1_objects', label: 'Enemies & Props', desc: 'Safely warps wolves, bats, doors & 3D items (0% crash risk)' },
-      { id: 'tr1_lighting', label: '3D Cave Lighting', desc: 'Mutates room vertex shade & ambient light levels (0% crash risk)' },
+      { id: 'tr1_rooms', label: '3D Level Walls', desc: 'Move vertices in the walls, floors and ceilings.' },
+      { id: 'tr1_lara', label: "Lara's 3D Body", desc: 'Warp the meshes that make up Lara’s body.' },
+      { id: 'tr1_objects', label: 'Enemies & Props', desc: 'Distort other models loaded with the level.' },
+      { id: 'tr1_lighting', label: '3D Cave Lighting', desc: 'Change vertex shading and ambient light in each room.' },
       { id: 'safe', label: 'Upper RAM (Auto)', desc: 'General upper PS1 game memory (skips code & stack)' },
     ],
     defaultRamTarget: 'tr1_rooms',
     presets: [
+      ...[
+        ['fold', 'Room fold', 'Twist each room around its center. Change the seed to move the folds across floors and walls.'],
+        ['shear', 'Fault planes', 'Split walls, ledges and floors into slabs and shift them in different directions.'],
+        ['flicker', 'Light bands', 'Break the room into patches of deep shadow and hard light. Roll again to move the boundaries.'],
+        ['lara_splay', 'Mesh split', 'Separate clusters of vertices in Lara’s moving body. Run or jump to pull the fragments apart.'],
+        ['lara_coil', 'Mesh coil', 'Wind parts of Lara around a changing axis. Each roll changes the bends in her stride.'],
+        ['prop_spines', 'Object spines', 'Pull points out of fixed scenery. Watch the chair at Lara’s Home or the door in Caves.'],
+        ['scratch', 'Sample scratch', 'At Lara’s Home, run or jump to hear movement sounds scrub back and forth at different speeds.'],
+        ['chime', 'Pitch steps', 'At Lara’s Home, turn footsteps into notes by looping tiny fragments at different pitches.'],
+      ].map(([mode, name, desc], preview) => {
+        const sound = mode === 'scratch' || mode === 'chime';
+        const id = 'tr1_' + mode;
+        return {
+          id, name, desc, preview, sheet: 'tomb-raider.png', discSerial: 'SLUS_001.52',
+          action: { type: sound ? 'spu_glitch' : 'tr1_roll', mode: sound ? id : mode, variable: true },
+        };
+      }),
       {
         id: 'tr1_tpage_hijack',
         name: 'TPage VRAM Hijack',
@@ -817,7 +834,10 @@ function resolveProfile({ synthActive, scene3dActive, discSerial }) {
   if (synthActive) return PROFILES.synth;
   if (scene3dActive) return PROFILES.scene3d;
   const serial = canonicalSerial(discSerial);
-  return Object.values(PROFILES).find(profile => profile.serials.includes(serial)) || PROFILES.generic;
+  const profile = Object.values(PROFILES).find(p => p.serials.includes(serial)) || PROFILES.generic;
+  // Other editions can still use the original controls and shared rolls.
+  const presets = profile.presets.filter(p => !p.discSerial || p.discSerial === serial);
+  return presets.length === profile.presets.length ? profile : { ...profile, presets };
 }
 
 // Only use registry titles. The local game key and title can come from a filename.

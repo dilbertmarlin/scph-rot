@@ -50,6 +50,20 @@ The studio looks for textured polygons and excludes pages overlapping reported d
 
 At the [opening waterfall](Game-profiles.md#ape-escape), try **Mesh stretch** and **Page interleave** together. You can reroll the model while the terrain stays broken. The separate **Manual targets** tab has precise edits for checking a single part or palette on the original data.
 
+### Tomb Raider
+
+Play the [Croft Manor comparison](Game-profiles.md#tomb-raider) on the US disc. With **Stack** on, pick one method from each row. Rolling the same target again replaces that shape or lighting pattern. The sound methods work on the samples currently loaded, so repeated edits can build up.
+
+| Target | What to try |
+| --- | --- |
+| Rooms | **Room fold** twists walls at different heights. **Fault planes** splits a room into slabs and moves them apart. Collision stays in its original place. |
+| Light | **Light bands** changes the ambient light in each room and the shading at individual corners. Try it after a room roll. |
+| Lara | **Mesh split** pulls clusters of vertices apart. **Mesh coil** winds each moving part around an axis. Roll or jump to see how each part moves. |
+| Scenery | **Object spines** stretches selected points on fixed objects. Try the chair beside the windows or the door at the start of Caves. |
+| Sound RAM | At Lara’s Home, **Sample scratch** reads pieces of movement sounds forwards and backwards. **Pitch steps** loops tiny pieces into notes. Run after pressing either button. |
+
+The original **Game effects** and sliders remain available. **Reset TR1** restores geometry and lighting. Use **Reset to Clean** for the whole scene, including sound.
+
 ### Studio video
 
 Choose **Instant Effects → Studio video** in the cabin or any game, including games without a custom profile. Turn **Stack** off and try **Pileup**. Pan the camera to see old frames break into moving blocks. **Strong effects can flash or change color rapidly.** Start with a single layer and press **K** to stop.

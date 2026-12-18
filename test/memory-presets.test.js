@@ -28,9 +28,9 @@ function syntheticApe(vram) {
   return context.module.exports;
 }
 
-function studio({ atlas=false } = {}) {
+function studio({ atlas=false, profile=PROFILES.ape_escape } = {}) {
   const engine = {
-    sessionId:7, activeProfile:PROFILES.ape_escape, discSerial:'SCUS_944.23', scene3d:{},
+    sessionId:7, activeProfile:profile, discSerial:profile.researchSerials[0], scene3d:{},
     latestFrame:{width:384, height:240, bpp:0},
   };
   const gpuInfo = {
@@ -76,9 +76,36 @@ function studio({ atlas=false } = {}) {
       record:item => history.push(item),
     },
   });
-  state.run = (id, body={}, stack=false) => run(PROFILES.ape_escape.presets.find(p => p.id === id), stack, body);
+  state.run = (id, body={}, stack=false) => run(profile.presets.find(p => p.id === id), stack, body);
   return state;
 }
+
+test('Tomb Raider routes room, model and sound rolls through the bridge with one seed per press', async () => {
+  const s = studio({profile:PROFILES.tomb_raider_1});
+  const first = await s.run('tr1_fold');
+  assert.deepEqual(s.events, ['check','save','capture','clear','apply']);
+  assert.deepEqual(s.calls, [1,0].map(checkOnly => ({type:'tr1_roll',mode:'fold',seed:1,strength:85,checkOnly})));
+  assert.equal((await s.run('tr1_fold',{},true)).variation.seed, 2);
+  await s.run('tr1_lara_coil', {...first.variation,mode:'fold'}, true);
+  assert.deepEqual(s.calls.at(-1), {type:'tr1_roll',mode:'lara_coil',seed:1,strength:85,checkOnly:0});
+  await s.run('tr1_scratch', {seed:4294967295,strength:40}, true);
+  assert.deepEqual(s.calls.at(-1), {type:'spu_glitch',mode:'tr1_scratch',seed:4294967295,strength:40,checkOnly:0});
+  assert.deepEqual(s.history, Array(4).fill({snapshot:s.before,stamp:17}));
+});
+
+test('Tomb Raider rolls reject an unverified edition or failed layout before replacing a live layer', async () => {
+  for (const id of ['tr1_shear','tr1_chime']) {
+    const s = studio({profile:PROFILES.tomb_raider_1});
+    s.engine.discSerial = 'SLES_000.24';
+    await assert.rejects(s.run(id), {status:409});
+    assert.deepEqual(s.events, []);
+    s.engine.discSerial = 'SLUS_001.52';
+    s.reply = () => ({ok:false,data:{error:'Level not ready'}});
+    await assert.rejects(s.run(id), {status:409,message:'Level not ready'});
+    assert.deepEqual(s.events, ['check']);
+    assert.deepEqual(s.history, []);
+  }
+});
 
 test('Ape rolls use one fresh seed per click, replay supplied options and register the Lua undo stamp', async () => {
   const s = studio();

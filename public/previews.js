@@ -300,7 +300,7 @@ window.Previews = (() => {
   function preset(p) {
     if (p.action?.variable || p.action?.type === 'ape_texture' || p.action?.type === 'ape_glitch') {
       const canvas = make(128,80);
-      const file = p.action.type === 'spu_glitch' ? 'sound-ram.png' : 'ape-escape.png';
+      const file = p.sheet || (p.action.type === 'spu_glitch' ? 'sound-ram.png' : 'ape-escape.png');
       if (!sheets.has(file)) {
         const sheet = new Image();
         sheets.set(file,sheet);

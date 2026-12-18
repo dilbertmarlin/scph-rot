@@ -45,6 +45,7 @@ local function slice(data)
 end
 
 local state = {undoStamp=0, gt2={}}
+local disc = 'SLUS_001.52'
 local handlers, snapshots = {}, {}
 local captures, loads = 0, 0
 local source, sound, graphics = original, nil, slice(pixels)
@@ -76,6 +77,7 @@ assert(block,'Cannot find the SPU RAM handler')
 setfenv(assert(loadstring(block, '@spu_glitch')), setmetatable({
     state=state, ffi=ffi, bit=require('bit'), Support={File={buffer=buffer}},
     PCSX={GPU={getVRAM=function() return graphics end}, WebServer={Handlers=handlers}},
+    detectDiscSerial=function() return disc end,
     wrapHandler=function(fn) return fn end,
     parseParams=function(req) return req end,
     parseBool=function(value) return value == '1' end,
@@ -182,6 +184,83 @@ reject(save(ram,ports:sub(2)))
 reject(save(blank,ports))
 reject(save(ram,replace(ports,6,u16(0)))) -- No voice refers to this bank.
 reject(save(ram,replace(ports,0x1a2,u16(0x200)))) -- Entire bank in reverb area.
+
+-- Artificial movement samples, with no game assets. Each zero-filled second
+-- block and end block has the required fingerprint via seven base-33 digits.
+local movement = {
+    {0x1010, 23, 0xbb525e09}, {0x1190, 30, 0x7ec09e91},
+    {0x1380, 24, 0x78d0b7b8}, {0x1510, 34, 0x6fa1d359},
+    {0x51b0, 34, 0x3656200a}, {0xb050, 127, 0xb8fd9f93},
+}
+local function ending(signature)
+    local hash = 1
+    for i=1,14 do hash = (hash*33)%4294967296 end
+    local n, digits = (signature-hash)%4294967296, ''
+    for i=1,7 do
+        digits = string.char(n%33)..digits
+        n = math.floor(n/33)
+    end
+    return '\0\1'..string.rep('\0',7)..digits
+end
+local home = replace(blank, 0x2000, bank) -- Extra valid samples must survive.
+local editable = {}
+for i, entry in ipairs(movement) do
+    local start, size, signature = unpack(entry)
+    local bytes = string.rep('\0',32)
+    local donor = sample(i,false)
+    for j=2,size-2 do
+        local pos = (j%47)*16
+        bytes = bytes..donor:sub(pos+1,pos+16)
+        editable[start+j*16] = true
+    end
+    home = replace(home,start,bytes..ending(signature))
+end
+local voice = replace(ports,6,u16(0x1380/8))
+local manor = save(home,voice)
+local function press(mode,seed,strength,data)
+    source = data or manor
+    local previous = state.undoStamp
+    local p = {mode=mode, seed=seed, strength=strength, checkOnly='1'}
+    local ready, message = handlers.spu_glitch(p)
+    assert(ready == '200 OK' and state.undoStamp == previous, message)
+    p.checkOnly = nil
+    local status, body = handlers.spu_glitch(p)
+    assert(status == '200 OK' and body:find('"samples":6,',1,true), body)
+    assert(snapshots[previous+1].source == source)
+    local offset = assert(manor:find(home,1,true))
+    local edited = sound:sub(offset,offset+#home-1)
+    assert(save(edited,voice) == sound and edited ~= home)
+    local count = 0
+    for at=0,#home-16,16 do
+        if edited:sub(at+1,at+16) ~= home:sub(at+1,at+16) then
+            assert(editable[at] and edited:byte(at+2) == 0)
+            assert(edited:byte(at+1) >= 1 and edited:byte(at+1) <= 3)
+            count = count+1
+        end
+    end
+    return sound,count
+end
+local first
+for _, mode in ipairs({'tr1_scratch','tr1_chime'}) do
+    disc = 'SCUS_944.23'
+    reject(manor,mode)
+    disc = 'SLUS_001.52'
+    reject(original,mode)
+    reject(save(home,replace(voice,0x1a2,u16(0xb080/8))),mode)
+    reject(save(replace(home,0x1010,'\4'),voice),mode) -- wrong leading block
+    reject(save(replace(home,0x13a1,'\2'),voice),mode) -- unexpected loop
+    reject(save(replace(home,0x11a2,'\4'),voice),mode) -- wrong fingerprint
+    reject(save(replace(home,0x53b1,'\1'),voice),mode) -- early end
+    local full,max = press(mode,13,100)
+    assert(max == 254 and full ~= first)
+    first = full
+    assert(full == press(mode,13,100))
+    assert(full ~= press(mode,67654,100))
+    local _,min = press(mode,4294967295,1)
+    assert(min == 6)
+    assert(full ~= press(mode,88,100,full)) -- re-roll with the same guards
+end
+source = original
 graphics = slice('short')
 reject(original,'texture')
 shortWrite = 1

@@ -10,7 +10,7 @@ New to the studio? Choose **3D Test Scene**, point the camera at the cabin and t
 
 ## Game profiles
 
-- [Game profiles and research](Game-profiles.md) — Hear two seeds change the same jump in Ape Escape. Try the illustrated tests in Tomb Raider, Dead or Alive, Germs and Gran Turismo 2.
+- [Game profiles and research](Game-profiles.md) — See and hear different seeds change the same run in Tomb Raider and the same jump in Ape Escape. Try the illustrated tests in Dead or Alive, Germs and Gran Turismo 2.
 - [Add a game with an LLM](Adding-a-game-with-an-LLM.md) — Use the starter prompts to reverse engineer one effect in a game you know.
 
 **Have a working profile?** [Send a pull request](https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md). Your coding assistant can write up the findings and tests for you.

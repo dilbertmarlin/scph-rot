@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SCPH-ROT 3.4.3 · Illustrated guide</title>
+<title>SCPH-ROT 3.4.4 · Illustrated guide</title>
 <link rel="stylesheet" href="docs/guide.css">
 </head>
 <body>
 <nav id="contents" aria-label="Chapters">
-<div class="brand">SCPH-ROT <small>3.4.3</small></div>
+<div class="brand">SCPH-ROT <small>3.4.4</small></div>
 <p><a href="#Home">SCPH-ROT guide</a></p>
 <h2 id="contents-start-here">Start here</h2>
 <ul>
@@ -45,7 +45,7 @@
 
 </nav>
 <main>
-<section id="Home" data-source-sha256="478c2c9d56f5e5100e23a25b166bfbc46171b04f0c98fb838731de0ff4f74507">
+<section id="Home" data-source-sha256="61b02b5b10b706f39f31cad30d37cb67650c64e8fc3fcb7dbdccdd1bf81940fa">
 <h1 id="Home-scph-rot-illustrated-guide">SCPH-ROT illustrated guide</h1>
 <p>New to the studio? Choose <strong>3D Test Scene</strong>, point the camera at the cabin and try <strong>Wave</strong>. Press <strong>U</strong> to undo it. You can explore most of the studio before loading a disc.</p>
 <h2 id="Home-start-here">Start here</h2>
@@ -56,7 +56,7 @@
 </ul>
 <h2 id="Home-game-profiles">Game profiles</h2>
 <ul>
-<li><a href="#Game-profiles">Game profiles and research</a> — Hear two seeds change the same jump in Ape Escape. Try the illustrated tests in Tomb Raider, Dead or Alive, Germs and Gran Turismo 2.</li>
+<li><a href="#Game-profiles">Game profiles and research</a> — See and hear different seeds change the same run in Tomb Raider and the same jump in Ape Escape. Try the illustrated tests in Dead or Alive, Germs and Gran Turismo 2.</li>
 <li><a href="#Adding-a-game-with-an-LLM">Add a game with an LLM</a> — Use the starter prompts to reverse engineer one effect in a game you know.</li>
 </ul>
 <p><strong>Have a working profile?</strong> <a href="https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md">Send a pull request</a>. Your coding assistant can write up the findings and tests for you.</p>
@@ -265,7 +265,7 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-profiles" data-source-sha256="69b4849bab5834be2ca2319888c949df46f2523475a26956b5989afd7a026e40">
+<section id="Game-profiles" data-source-sha256="cc1248a06a588fcd9b173f6b0c96ec0204f1eb5b647403675f6f427c4c56e7b8">
 <h1 id="Game-profiles-game-profiles-and-research">Game profiles and research</h1>
 <p>Pick a game to see the effect in motion, repeat it on your disc and get back to a clean picture. Each short clip shows PCSX-Redux running the game. The edits in these clips change PS1 memory. You can leave <strong>Studio video</strong> off.</p>
 <div class="table"><table>
@@ -288,7 +288,7 @@
 <td>Tomb Raider</td>
 <td><code>SLUS_001.52</code></td>
 <td><code>SLES_000.24</code>, <code>SLPS_006.17</code></td>
-<td><a href="#Game-profiles-tomb-raider">Bend the manor windows</a></td>
+<td><a href="#Game-profiles-tomb-raider">Fold the manor and change Lara’s footsteps</a></td>
 </tr>
 <tr>
 <td>Dead or Alive</td>
@@ -311,7 +311,7 @@
 </tbody>
 </table></div>
 <p><strong>Before you start</strong>, choose <strong>Load Game / BIOS → Play</strong>, enter the scene and use <strong>Save Checkpoint</strong>. In <strong>Advanced → Laboratory → Hardware</strong>, compare <strong>Disc serial</strong> with the table. Check <strong>Profile</strong> if the controls look different. Another revision can share a serial but load a different model.</p>
-<p><strong>Try sound in any game.</strong> Turn the volume down, open <strong>Advanced → Studio → Effects → Instant Effects → Sound RAM</strong> and try <strong>Buffer repeat</strong>. Trigger the same action before and after the edit. <strong>Undo</strong> rewinds to the moment before that edit. All four methods changed samples and passed byte-for-byte Undo checks in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2 Arcade. Only the Ape Escape clip includes the recorded sound comparison. Streamed music can keep playing normally.</p>
+<p><strong>Try sound in any game.</strong> Turn the volume down, open <strong>Advanced → Studio → Effects → Instant Effects → Sound RAM</strong> and try <strong>Buffer repeat</strong>. Trigger the same action before and after the edit. <strong>Undo</strong> rewinds to the moment before that edit. All four shared methods changed samples and passed byte-for-byte Undo checks in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2 Arcade. The Ape Escape and Tomb Raider clips include recorded sound comparisons. Streamed music can keep playing normally.</p>
 <h2 id="Game-profiles-ape-escape">Ape Escape</h2>
 <p>On the US disc, use a dual-stick controller with <strong>Pad 1 → Device type → Analog</strong> in PCSX-Redux. Start a new game and wait for the opening camera to settle behind Spike. Look for a monkey near a waterfall and a tree on the right. Save a checkpoint here.</p>
 <p><strong>Press the same button twice.</strong> In <strong>Advanced → Studio → Effects → Instant Effects → Corrupt</strong>, press <strong>Vertex scatter</strong>, jump with <strong>R1</strong>, then press <strong>Vertex scatter</strong> again. The joints send triangles in different directions each time. <strong>U</strong> brings back the previous shape and rewinds to that moment.</p>
@@ -425,16 +425,72 @@
 </table></div>
 <p>The presets check the 384 × 240 game scene and the data they need. The named selections are coordinates for inspection. Check the preview before using a manual editor. Later stages, other regions and other disc revisions still need testing.</p>
 <h2 id="Game-profiles-tomb-raider">Tomb Raider</h2>
-<p><strong>Bend the room around Lara.</strong> At Croft Manor, face the twin windows or a doorway and save a checkpoint.</p>
+<p><strong>Try two versions of the same run.</strong> On the US disc, enter <strong>Lara’s Home</strong> and face the twin windows. Wait for Lara to finish her introduction, then <strong>Save Checkpoint</strong>. Turn the volume down. The clip includes sudden movement, high contrast and sharp sounds.</p>
 <figure class="clip">
-<video controls playsinline preload="none" poster="docs/screenshots/tomb-raider.gif" src="docs/clips/tomb-raider.mp4" aria-label="The window ledge tilts and the ceiling sags around Lara at Croft Manor, then the room straightens"></video>
-<figcaption>The window ledge tilts and the ceiling sags around Lara at Croft Manor, then the room straightens · <a href="docs/clips/tomb-raider.mp4">Open MP4</a></figcaption>
+<video controls playsinline preload="none" poster="docs/screenshots/tomb-raider.gif" src="docs/clips/tomb-raider.mp4" aria-label="A clean run across Croft Manor followed by two seeds that twist the windows, carpet and Lara’s moving model"></video>
+<figcaption>A clean run across Croft Manor followed by two seeds that twist the windows, carpet and Lara’s moving model · <a href="docs/clips/tomb-raider.mp4">Open MP4</a></figcaption>
 </figure>
 <ol>
-<li>Raise <strong>Cave Wall Melt</strong> to <strong>48%</strong>. In the US v1.1 clip (<code>SLUS_001.52</code>), the ledge lifts on the left while Lara keeps her shape.</li>
-<li>Choose <strong>Reset TR1</strong>. The windows straighten at about 3.4 seconds. Now try <strong>Lara Body Warp</strong> against the same windows.</li>
+<li>Open <strong>Advanced → Studio → Effects → Instant Effects</strong>. Leave <strong>Stack</strong> on and set <strong>Strength</strong> to <strong>85%</strong>. Type <strong>13</strong> in <strong>Seed</strong> to lock it.</li>
+<li>Under <strong>Corrupt</strong>, press <strong>Room fold</strong>, then <strong>Mesh coil</strong>. Under <strong>Sound RAM</strong>, press <strong>Pitch steps</strong>. Roll with <strong>Circle</strong> and hold <strong>Up</strong> to run across the carpet. Listen to the footsteps.</li>
+<li>Press <strong>R</strong> to restore the checkpoint. Repeat with <strong>67654</strong>. Compare where the windows end up, how Lara’s arms turn and the notes each step plays. Untick <strong>Lock seed</strong> for a fresh result on every press.</li>
 </ol>
-<p>Room and mesh tables let the studio isolate walls, lighting, Lara, enemies and props. World and character textures have separate video memory selections. <strong>Chapter Warp</strong> offers 16 destinations, including Lara’s Home. The <a href="#Walkthrough">illustrated walkthrough</a> builds a performance in this room.</p>
+<p>The GIF shows the first three takes. Open the 18-second MP4 for all six with game audio. Each row starts from the same checkpoint.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Time</th>
+<th>Seed</th>
+<th>Corrupt, in order</th>
+<th>Sound RAM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0s</td>
+<td>Original</td>
+<td>None</td>
+<td>Original footsteps</td>
+</tr>
+<tr>
+<td>3s</td>
+<td>13</td>
+<td>Room fold, Mesh coil</td>
+<td>Pitch steps</td>
+</tr>
+<tr>
+<td>6s</td>
+<td>67654</td>
+<td>Room fold, Mesh coil</td>
+<td>Pitch steps</td>
+</tr>
+<tr>
+<td>9s</td>
+<td>49417</td>
+<td>Fault planes, Light bands, Object spines</td>
+<td>Sample scratch</td>
+</tr>
+<tr>
+<td>12s</td>
+<td>9817</td>
+<td>Fault planes, Light bands, Object spines</td>
+<td>Sample scratch</td>
+</tr>
+<tr>
+<td>15s</td>
+<td>13</td>
+<td>Mesh split, Light bands</td>
+<td>Sample scratch</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Keep part of a good roll.</strong> Press <strong>Room fold</strong> again to change just the room while Lara keeps her distorted shape. A wall can pass through the camera. Press <strong>U</strong> to rewind one edit or lower Strength and try another seed. <strong>Reset TR1</strong> restores the geometry and lighting. Use <strong>R</strong> to restore sound too.</p>
+<h3 id="Game-profiles-try-the-same-controls-in-caves">Try the same controls in Caves</h3>
+<p><a href="docs/screenshots/tomb-raider-caves.png"><img src="docs/screenshots/tomb-raider-caves.png" alt="Caves at the same camera angle, clean and with separate model, room and lighting changes" /></a></p>
+<p>At the entrance, save a checkpoint and try each method separately at <strong>85%</strong> with seed <strong>9817</strong>. The top row shows the original and <strong>Mesh split</strong>. The bottom row shows <strong>Fault planes</strong> and <strong>Light bands</strong>. Lara still stands on the original floor even when the visible rock pulls away.</p>
+<p><strong>What we verified.</strong> The six <a href="#Effects-tomb-raider">visual methods</a> worked in Lara’s Home and Caves on US v1.1 (<code>SLUS_001.52</code>). They edit room vertices, lighting, Lara’s moving meshes and fixed scenery in game RAM. <strong>Object spines</strong> affects the chair by the windows and the door at the start of Caves. Other levels and revisions need testing. The European and Japanese profiles retain the original controls and shared rolls.</p>
+<p><strong>Sample scratch</strong> and <strong>Pitch steps</strong> change six movement and impact samples in PS1 sound RAM. We traced them at Lara’s Home by running, jumping, stepping back and hitting a wall. The studio checks for the matching sample bank. If it has changed, return to the checkpoint or try a <a href="#Effects-corrupt-and-sound-ram">shared sound method</a>. Repeated sound edits use the current samples, so restore the checkpoint before comparing seeds.</p>
+<p><strong>Chapter Warp</strong> offers 16 destinations. The <a href="#Walkthrough">illustrated walkthrough</a> shows the original controls and how to record a performance in this room.</p>
 <h2 id="Game-profiles-dead-or-alive">Dead or Alive</h2>
 <p><strong>Change one fighter.</strong> Pick Tina for Player 1 and Bass for Player 2. Save a checkpoint with space between them. Pause inside the game while PCSX-Redux keeps running.</p>
 <figure class="clip">
@@ -516,7 +572,7 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Adding-a-game-with-an-LLM" data-source-sha256="ed9ad7a5441dd78da3c2d062fda15811de55ecc41f52092630e2e8ee9f8ae7b7">
+<section id="Adding-a-game-with-an-LLM" data-source-sha256="c069f5d7ca820450540d288266e34b746799485749bfa3ca5aa81616bc88ff12">
 <h1 id="Adding-a-game-with-an-LLM-add-a-ps1-game-with-an-llm">Add a PS1 game with an LLM</h1>
 <p><strong>Pick a game you know well and one thing you'd love to control.</strong> Maybe you want to bend the grandstands in a racing game while the car stays intact. An AI coding assistant can help you reverse engineer how the game draws that scene and turn your observations into a control for everyone.</p>
 <p>Check the <a href="#Game-profiles">existing profiles</a> and <a href="https://github.com/dilbertmarlin/scph-rot/issues?q=is%3Aissue%20is%3Aopen%20%22Game%20profile%22">open game research</a> to see what others have found. <strong>Working profiles can go straight into a pull request.</strong> Your assistant can prepare the write-up from the work you do together.</p>
@@ -610,6 +666,7 @@ and the repository. Leave all changes local for review.
 </tr>
 </tbody>
 </table></div>
+<p>For a variable effect, follow <strong>Room fold</strong> from <code>tr1_fold</code> through <code>runMemoryPreset</code> to the <code>tr1_roll</code> handler. Compare two seeds at the same strength, repeat the first from a clean checkpoint and try Undo between rolls. For sound, follow <code>tr1_scratch</code> into <code>spu_glitch</code>. Verify which samples the action triggers and check the bank before writing.</p>
 <p>A first contribution can be as small as one named texture selection. Look at <code>world_tex</code> in <code>profiles.js</code>. It gives the <strong>Cave &amp; Wall Textures</strong> button a rectangle in video memory. Record your own selection's X, Y, width and height in VRAM words and rows. Check whether the same rectangle still holds the texture after reloading the level.</p>
 <p>Ask the assistant to check <code>buildDynamicVramTargets</code> before adding a fixed rectangle. A nonempty <code>vramTargets</code> list replaces the automatic list, so check that the screen, texture and palette selections you need are still available. New geometry controls need their own evidence for how the game stores and reloads the model.</p>
 <h2 id="Adding-a-game-with-an-LLM-build-and-test-the-control">4. Build and test the control</h2>
@@ -644,7 +701,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-corruption" data-source-sha256="e69a66d8e46aae83a5c0eab04058f8416c9d197b7d43c8ca2194c422dee226ea">
+<section id="Game-corruption" data-source-sha256="366703900951d61f6826243d5d8f95a38564143ce7deb3bfaf7c85807fcb7644">
 <h1 id="Game-corruption-corrupting-games">Corrupting games</h1>
 <p>Start with the part of the game you want to change. The <strong>Apply to</strong> row, the <strong>Memory Target</strong> buttons and the rack address different parts of the PS1.</p>
 <div class="table"><table>
@@ -729,9 +786,9 @@ the draft for review. Do not post it.
 <td><strong>Undo</strong> the sound first. Another <strong>Undo</strong> restores the previous mesh and moment.</td>
 </tr>
 <tr>
-<td>Tomb Raider · <code>SLUS_001.52</code></td>
-<td>Stand near a doorway. Raise <strong>Cave Wall Melt</strong> a little and toggle <strong>Light Pulse</strong>. Compare the walls with <strong>Lara Body Warp</strong> on the character.</td>
-<td><strong>Reset TR1</strong></td>
+<td><a href="#Game-profiles-tomb-raider">Tomb Raider</a> · <code>SLUS_001.52</code></td>
+<td>At Lara’s Home, try <strong>Corrupt → Room fold</strong>, then <strong>Mesh coil</strong>. Roll the room again while Lara runs. Add <strong>Sound RAM → Pitch steps</strong> at low volume.</td>
+<td><strong>U</strong> undoes one edit. <strong>R</strong> restores the clean checkpoint, including sound.</td>
 </tr>
 <tr>
 <td>Dead or Alive · <code>SLUS_006.06</code></td>
@@ -818,7 +875,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Effects" data-source-sha256="71969dfcb3cdfda0241b78ceb6583dec8ab2851e3fab78b51579d29e7aac5bb2">
+<section id="Effects" data-source-sha256="a8b078f158f1e435fe43b4c4412956b08aa6de0d09e391542ed4157171453a88">
 <h1 id="Effects-effects">Effects</h1>
 <p>Try <strong>3D Test Scene → Wave</strong> at 55% and watch the edges of the cabin. Click <strong>Clear</strong>. To keep those edges straight while the paint moves, add <strong>Liquid UVs</strong> in Circuit Lab. The first effect moves the corners of polygons. The second moves the texture on them.</p>
 <p>In a game, start in a textured 3D area. Menus and movies may barely respond. <strong>Save Checkpoint</strong> before editing memory. <strong>Undo</strong> reverses the last change and <strong>Reset to Clean</strong> returns to your checkpoint. <strong>Stop All</strong> ends active effects and clears rack history. Some changes to memory can remain.</p>
@@ -923,6 +980,39 @@ the draft for review. Do not post it.
 <p><strong>Undo</strong> reverses one edit. Sound and model Undo also rewind the game. Texture Undo needs the same edited data to still be present. <strong>Stack</strong> controls live layers. Switching it off or choosing <strong>Stop All</strong> can leave one-time edits in memory. Use <strong>Reset to Clean</strong> to start over.</p>
 <h3 id="Effects-ape-escape">Ape Escape</h3>
 <p>At the <a href="#Game-profiles-ape-escape">opening waterfall</a>, try <strong>Mesh stretch</strong> and <strong>Page interleave</strong> together. You can reroll the model while the terrain stays broken. The separate <strong>Manual targets</strong> tab has precise edits for checking a single part or palette on the original data.</p>
+<h3 id="Effects-tomb-raider">Tomb Raider</h3>
+<p>Play the <a href="#Game-profiles-tomb-raider">Croft Manor comparison</a> on the US disc. With <strong>Stack</strong> on, pick one method from each row. Rolling the same target again replaces that shape or lighting pattern. The sound methods work on the samples currently loaded, so repeated edits can build up.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Target</th>
+<th>What to try</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rooms</td>
+<td><strong>Room fold</strong> twists walls at different heights. <strong>Fault planes</strong> splits a room into slabs and moves them apart. Collision stays in its original place.</td>
+</tr>
+<tr>
+<td>Light</td>
+<td><strong>Light bands</strong> changes the ambient light in each room and the shading at individual corners. Try it after a room roll.</td>
+</tr>
+<tr>
+<td>Lara</td>
+<td><strong>Mesh split</strong> pulls clusters of vertices apart. <strong>Mesh coil</strong> winds each moving part around an axis. Roll or jump to see how each part moves.</td>
+</tr>
+<tr>
+<td>Scenery</td>
+<td><strong>Object spines</strong> stretches selected points on fixed objects. Try the chair beside the windows or the door at the start of Caves.</td>
+</tr>
+<tr>
+<td>Sound RAM</td>
+<td>At Lara’s Home, <strong>Sample scratch</strong> reads pieces of movement sounds forwards and backwards. <strong>Pitch steps</strong> loops tiny pieces into notes. Run after pressing either button.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The original <strong>Game effects</strong> and sliders remain available. <strong>Reset TR1</strong> restores geometry and lighting. Use <strong>Reset to Clean</strong> for the whole scene, including sound.</p>
 <h3 id="Effects-studio-video">Studio video</h3>
 <p>Choose <strong>Instant Effects → Studio video</strong> in the cabin or any game, including games without a custom profile. Turn <strong>Stack</strong> off and try <strong>Pileup</strong>. Pan the camera to see old frames break into moving blocks. <strong>Strong effects can flash or change color rapidly.</strong> Start with a single layer and press <strong>K</strong> to stop.</p>
 <p><img src="docs/screenshots/studio-video.jpg" alt="Pileup folds a synthetic test signal into a tunnel. The seven Studio video pads are on the right." /></p>
@@ -2033,7 +2123,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Development" data-source-sha256="a10457a3c0258d3989418d26a89ff72d8a01a77d4e1b2272e33c57a7b23b6435">
+<section id="Development" data-source-sha256="0a6b4812781224ad566eac4a2173b8c52f48553b9aadf008ca281a6c5d368d3b">
 <h1 id="Development-architecture-and-development">Architecture and development</h1>
 <ul>
 <li><strong>PS1 graphics.</strong> Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.</li>
@@ -2052,7 +2142,8 @@ Node.js Host Server (server.js)
 <p>See <a href="#Updating-and-backups">Updating and backups</a> for saved data. Run <code>npm test</code> for the automated suite. For an isolated UI session without a BIOS or disc, run <code>node test-support/demo.js 17333</code>, open <a href="http://127.0.0.1:17333">the demo</a> and press <strong>Enter</strong> in the terminal when finished. The demo simulates the emulator bridge with a synthetic video feed. The <a href="#Walkthrough">illustrated walkthrough</a> shows gameplay in PCSX-Redux.</p>
 <p>For the GT2 profile, run <code>node test-support/demo.js 17333 SCUS_944.55</code> to inspect the controls on a synthetic feed. If you have LuaJIT, run <code>luajit test-support/gt2-geometry.lua</code> from the project root to test deformation, recovery and stale data handling on synthetic PS1 memory. Use a real replay to check the visible result.</p>
 <p>For <a href="#Game-profiles-ape-escape">Ape Escape</a>, run <code>luajit test-support/ape-geometry.lua</code> for model, seed and Undo checks on synthetic RAM. The demo can show the buttons but lacks the matching game data. The Lua bridge checks the skeleton and the clean model or an exact recent result. <code>ape-escape.js</code> checks the opening atlas. <code>texture-roll.js</code> selects an active page outside reported framebuffers for the shared texture methods.</p>
-<p>Run <code>luajit test-support/sound-ram.lua</code> for the sound bank checks. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.</p>
+<p>For <a href="#Game-profiles-tomb-raider">Tomb Raider</a>, run <code>luajit test-support/tr1-geometry.lua</code> for synthetic room, model, lighting and recovery tests. In a game, compare the three coordinate values per model vertex separately from the fourth value, which can change even while Lara stands still. Try another roll after Undo and check it against the same seed from the checkpoint.</p>
+<p>Run <code>luajit test-support/sound-ram.lua</code> for the sound bank checks, including the six movement and impact samples at Lara’s Home. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.</p>
 <h2 id="Development-rebuilding-the-windows-launcher">Rebuilding the Windows launcher</h2>
 <p>Use Windows x64 with .NET Framework 4.8 and run <code>pwsh -File scripts/build-desktop.ps1</code>. Rebuild <code>SCPH-ROT.exe</code> when changing <code>scripts/Desktop.cs</code> or its icon. The launcher verifies its pinned downloads before use. Check the upstream builds and update the SHA-256 values together when changing those URLs.</p>
 <h2 id="Development-rebuilding-the-ps1-programs-optional">Rebuilding the PS1 programs (optional)</h2>

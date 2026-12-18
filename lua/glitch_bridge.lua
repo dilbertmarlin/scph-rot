@@ -482,7 +482,9 @@ local function captureUndoSnapshot()
     if state.health.badPcFrames > 4 then return false end
     local ok, slice = state.gt2.snapshot()
     if not ok or not slice then return false end
-    return { saveState = slice, savedAtFrame = state.frameCount }
+    local tr = state.tr1Cache
+    return { saveState = slice, savedAtFrame = state.frameCount,
+        restoreRolls = tr and tr.saveRolls and tr.saveRolls(tr) }
 end
 
 local function commitUndoSnapshot(entry)
@@ -531,6 +533,7 @@ local function popUndoSnapshot()
     end
     local ok, err = pcall(function() return PCSX.loadSaveState(entry.saveState) end)
     if not ok then return false, tostring(err) end
+    if entry.restoreRolls then entry.restoreRolls() end
     state.health.badPcFrames = 0
     state.health.staticRamFrames = 0
     state.health.lastBlastFrame = -9999
@@ -1478,11 +1481,19 @@ end
 
 -- =========================================================================
 -- TOMB RAIDER 1 (SLUS_001.52) SURGICAL 3D GEOMETRY & LIGHTING ENGINE
--- 100% Crash-Proof: Mutates ONLY verified 3D vertex/shade/mesh arrays via
--- dynamic engine globals (works across ALL 15 levels & Lara's Home!).
+-- Dynamic room and mesh tables. Seeded edits validate the loaded layout
+-- before writing. The US v1.1 tests cover Lara's Home and Caves.
 -- =========================================================================
 local function isPs1RamPtr(v)
     return v >= 0x80010000 and v < 0x801FFFF0 and bit.band(v, 1) == 0
+end
+
+-- Lara's fourth halfword is recalculated by the game each frame.
+local function writeTr1XYZ(mem, mesh, src)
+    local dest = ffi.cast('int16_t*', mem + mesh.meshOff + 12)
+    for i=0,mesh.numVerts*4-1,4 do
+        dest[i],dest[i+1],dest[i+2] = src[i],src[i+1],src[i+2]
+    end
 end
 
 local function ensureTr1Cache()
@@ -1508,6 +1519,7 @@ local function ensureTr1Cache()
         meshCount = 0,
         rooms = {},
         meshes = {},
+        props = {},
     }
 
     -- Parse ROOM_INFO array (stride 68 bytes)
@@ -1534,6 +1546,7 @@ local function ensureTr1Cache()
             cache.rooms[cache.roomCount] = {
                 roomOff = off,
                 dataOff = dataOff,
+                floorOff = pFloor - 0x80000000,
                 numVerts = numVerts,
                 origVerts = origVerts,
                 baseVerts = baseVerts,
@@ -1574,6 +1587,28 @@ local function ensureTr1Cache()
         end
     end
 
+    -- Prelit static objects have negative vertex counts. Read these separately
+    -- so the legacy mesh loops keep their existing targets and table indices.
+    if cache.meshCount >= 15 and detectDiscSerial() == 'SLUS_001.52' then
+        local base = meshesPtr - 0x80000000
+        local after = 0
+        for i=cache.meshCount,350 do
+            if base+i*4+4 > RAM_SIZE then break end
+            local off = u32[base/4+i] - 0x80000000
+            if off < 0x90000 or off%4 ~= 0 or off+12 > base then break end
+            local n = -i16[off/2+5]
+            if n > 0 and n <= 300 and off >= after and off+12+n*8 <= base
+                and u32[off/4] == 0 and u32[off/4+1] == 0 and bit.band(i16[off/2+4],0xfffe) == 0 then
+                local orig, work = ffi.new('int16_t[?]',n*4), ffi.new('int16_t[?]',n*4)
+                ffi.copy(orig,mem+off+12,n*8)
+                ffi.copy(work,orig,n*8)
+                cache.props[#cache.props+1] = {idx=i, meshOff=off, numVerts=n, origVerts=orig,
+                    baseVerts=work, flags=i16[off/2+4]}
+                after = off+12+n*8
+            end
+        end
+    end
+    if state.tr1Cache.recoverRolls then state.tr1Cache.recoverRolls(state.tr1Cache, cache) end
     state.tr1Cache = cache
     return (cache.roomCount > 0 or cache.meshCount > 0)
 end
@@ -1601,6 +1636,12 @@ local function restoreTr1Geometry()
     local cache = state.tr1Cache
     if not cache or (cache.roomCount == 0 and cache.meshCount == 0) then return false end
     local mem = getMem()
+    if cache.validateRolls then
+        local words = ffi.cast('uint32_t*',mem)
+        if words[0x89a7c/4] ~= cache.roomsPtr or words[0x89ca8/4] ~= cache.meshesPtr then return false end
+        cache = cache.validateRolls(ffi.cast('uint8_t*',mem))
+        if not cache or not cache.validateRolls then return false end
+    end
     local i16 = ffi.cast('int16_t*', mem)
     for _, rm in pairs(cache.rooms) do
         if rm.numVerts > 0 then
@@ -1608,11 +1649,20 @@ local function restoreTr1Geometry()
             ffi.copy(rm.baseVerts, rm.origVerts, rm.numVerts * 8)
         end
         i16[(rm.roomOff + 44) / 2] = rm.origAmbient
+        rm.rollAmbient, rm.rolls = nil, nil
     end
     for _, ms in pairs(cache.meshes) do
         if ms.numVerts > 0 then
-            ffi.copy(mem + ms.meshOff + 12, ms.origVerts, ms.numVerts * 8)
+            writeTr1XYZ(mem,ms,ms.origVerts)
             ffi.copy(ms.baseVerts, ms.origVerts, ms.numVerts * 8)
+            ms.rolls = nil
+        end
+    end
+    for _, ms in ipairs(cache.props or {}) do
+        if ms.rolls then
+            writeTr1XYZ(mem,ms,ms.origVerts)
+            ffi.copy(ms.baseVerts, ms.origVerts, ms.numVerts*8)
+            ms.rolls = nil
         end
     end
     return true
@@ -1632,6 +1682,8 @@ end
 
 -- stackMode=true (default for one-shot glitches): accumulates ON TOP of current warped vertices instead of redoing from pristine!
 local function applyTr1Glitch(mode, strength, phase, stackMode)
+    local guard = state.tr1Cache.validateRolls
+    if guard and not guard(ffi.cast('uint8_t*',getMem())) then return false, 'Tomb Raider level changed.' end
     if not ensureTr1Cache() then return false, 'Tomb Raider 3D level data not loaded yet (enter a level first!)' end
     local cache = state.tr1Cache
     local mem = getMem()
@@ -1834,6 +1886,8 @@ function tickTr1Sliders()
     if not ts.active and not ts.dirty then return end
     local needsAnim = (ts.worldWave > 0 or ts.laraWarp > 0 or ts.propWarp > 0 or ts.lightPulse ~= 0)
     if not ts.dirty and (not needsAnim or (state.frameCount % 2) ~= 0) then return end
+    local guard = state.tr1Cache.validateRolls
+    if guard and not guard(ffi.cast('uint8_t*',getMem())) then return end
     if not ensureTr1Cache() then return end
 
     local cache = state.tr1Cache
@@ -1851,13 +1905,14 @@ function tickTr1Sliders()
         local lPulse = (ts.lightPulse ~= 0)
         for rIdx, rm in pairs(cache.rooms) do
             local vBase = (rm.dataOff + 4) / 2
-            local orig = rm.origVerts
+            local orig = rm.rolls and rm.baseVerts or rm.origVerts
+            local ambient = rm.rollAmbient or rm.origAmbient
             if not roomActive then
                 if rm.numVerts > 0 then ffi.copy(mem + rm.dataOff + 4, orig, rm.numVerts * 8) end
-                i16[(rm.roomOff + 44) / 2] = rm.origAmbient
+                i16[(rm.roomOff + 44) / 2] = ambient
             else
                 -- Room ambient light (PS1 TR1: 0 = bright, 8191 = pitch black)
-                local amb = rm.origAmbient - math.floor(lBias * 42)
+                local amb = ambient - math.floor(lBias * 42)
                 if lPulse then
                     amb = amb + math.floor(math.sin(ph * 0.22 + rIdx) * 3200)
                 end
@@ -1883,12 +1938,13 @@ function tickTr1Sliders()
                     i16[vBase + idx + 1] = clamp(math.floor(oy + dy), -32000, 32000)
                     i16[vBase + idx + 2] = clamp(math.floor(oz + dz), -32000, 32000)
 
-                    -- PS1 TR1 per-vertex shade: 0 = pitch black, 127 = brightest!
+                    -- Preserve the wider shade range observed at Lara's Home
+                    -- for rolls while keeping the original slider response.
                     local vl = ol + math.floor(lBias * 0.85)
                     if lPulse then
                         vl = vl + math.floor(math.sin(ph * 0.25 + ox * 0.003 + oz * 0.003) * 52)
                     end
-                    i16[vBase + idx + 3] = clamp(vl, 0, 127)
+                    i16[vBase + idx + 3] = clamp(vl, 0, rm.rolls and 255 or 127)
                 end
             end
         end
@@ -1902,11 +1958,11 @@ function tickTr1Sliders()
         local propAmp = ts.propWarp / 100.0
         for _, ms in pairs(cache.meshes) do
             local vBase = (ms.meshOff + 12) / 2
-            local orig = ms.origVerts
+            local orig = ms.rolls and ms.baseVerts or ms.origVerts
             local isLara = (ms.idx <= 14)
             local isHead = (ms.idx == 14)
             if not meshActive then
-                if ms.numVerts > 0 then ffi.copy(mem + ms.meshOff + 12, orig, ms.numVerts * 8) end
+                writeTr1XYZ(mem,ms,orig)
             elseif isLara then
                 local lMax = laraAmp * 55.0
                 for v = 0, ms.numVerts - 1 do
@@ -1941,7 +1997,7 @@ function tickTr1Sliders()
                         i16[vBase + idx + 2] = clamp(math.floor(oz - w * 0.7), -32000, 32000)
                     end
                 else
-                    ffi.copy(mem + ms.meshOff + 12, orig, ms.numVerts * 8)
+                    writeTr1XYZ(mem,ms,orig)
                 end
             end
         end
@@ -4994,7 +5050,8 @@ end
 -- Change the samples played by the game's own SPU voices. Work on an in-memory
 -- copy of this frame's state, keeping the original slice intact for Undo.
 do
-    local sampleModes = { splice=true, ['repeat']=true, reverse=true, texture=true }
+    local sampleModes = { splice=true, ['repeat']=true, reverse=true, texture=true,
+        tr1_scratch='tr1', tr1_chime='tr1' }
     local bankSize = 0x80000
 
     -- PCSX.getSaveStateProtoSchema(): SaveState.spu (6), SPU.ram (1), SPU.ports (2).
@@ -5071,6 +5128,69 @@ do
         if matched then return ram, runs end
     end
 
+    -- Voice start registers observed in Lara's Home (US v1.1): four steps,
+    -- landing and wall impact. Fingerprint the second and final ADPCM blocks
+    -- of each sample. They stay intact so a second roll can verify the bank.
+    local movement = {
+        {0x1010, 23, 0xbb525e09}, {0x1190, 30, 0x7ec09e91},
+        {0x1380, 24, 0x78d0b7b8}, {0x1510, 34, 0x6fa1d359},
+        {0x51b0, 34, 0x3656200a}, {0xb050, 127, 0xb8fd9f93},
+    }
+    local function movementBank(slice, ram, runs)
+        local original = ffi.cast('const uint8_t*', slice.data)+ram
+        local found, targets = {}, {}
+        for _, run in ipairs(runs) do found[run.start] = run.blocks end
+        for _, entry in ipairs(movement) do
+            local start, size, signature = unpack(entry)
+            if found[start] ~= size then return end
+            local last = start+16*(size-1)
+            if original[last+1] ~= 1 then return end
+            for j=0,15 do if original[start+j] ~= 0 then return end end
+            for at=start+16,last-16,16 do
+                if original[at+1] ~= 0 then return end
+            end
+            local hash = 0
+            for _, at in ipairs({start+16,last}) do
+                for j=0,15 do hash = (hash*33+original[at+j])%4294967296 end
+            end
+            if hash ~= signature then return end
+            -- Skip the initial silent block, fingerprint and end block.
+            targets[#targets+1] = {start=start+32, blocks=size-3}
+        end
+        if slice.data then return targets end
+    end
+
+    -- Read the signed 4-bit deltas of this same movement sample. With the
+    -- predictor disabled the SPU plays them directly at a bounded amplitude.
+    local function rewriteMovement(original, data, run, mode, count, cut, random)
+        local length = run.blocks*28
+        local function nibble(pos)
+            pos = pos%length
+            local b = original[run.start+16*math.floor(pos/28)+2+math.floor(pos%28/2)]
+            return pos%2 == 0 and b%16 or math.floor(b/16)
+        end
+        local chime = mode == 'tr1_chime'
+        local grain = chime and 6+random(11) or 2+random(6)
+        local origin, period, step
+        for i=0,count-1 do
+            local at = run.start+16*((cut+i)%run.blocks)
+            local phase = i%grain
+            if phase == 0 then
+                origin = random(length)
+                period = 8+random(43)
+                step = (1+random(6))*(i%(grain*2) == 0 and 1 or -1)
+            end
+            local function read(j)
+                local offset = 28*phase+j
+                -- Loop a short waveform for each note, or shuttle back and
+                -- forth through the sample at different speeds per grain.
+                return nibble(origin+(chime and offset%period or math.floor(offset*step/2)))
+            end
+            data[at] = chime and 1+math.floor(phase*3/grain) or 1
+            for j=0,13 do data[at+2+j] = read(j*2)+16*read(j*2+1) end
+        end
+    end
+
     local function rewrite(slice, ram, runs, mode, seed, strength)
         local original = ffi.cast('const uint8_t*', slice.data)+ram
         local data = ffi.new('uint8_t[?]', bankSize)
@@ -5088,6 +5208,15 @@ do
             return bit.band(seed,0x7fffffff)%n
         end
         local changed = 0
+        if sampleModes[mode] == 'tr1' then
+            for _, run in ipairs(runs) do
+                local count = math.max(1, math.floor(run.blocks*strength/100))
+                rewriteMovement(original, data, run, mode, count, random(run.blocks), random)
+                changed = changed+count
+            end
+            if slice.data then return ffi.string(data,bankSize), changed end
+            return
+        end
         for index, run in ipairs(runs) do
             local count = math.max(1, math.floor(run.blocks*strength/100))
             local cut = random(run.blocks)
@@ -5142,6 +5271,10 @@ do
             or not strength or strength < 1 or strength > 100 or strength%1 ~= 0 then
             return jsonResponse('{"ok":false,"error":"Invalid sound RAM edit."}', '400 Bad Request')
         end
+        local tomb = sampleModes[p.mode] == 'tr1'
+        if tomb and detectDiscSerial() ~= 'SLUS_001.52' then
+            return jsonResponse('{"ok":false,"error":"Requires Tomb Raider (USA), SLUS_001.52."}', '409 Conflict')
+        end
         local before = captureUndoSnapshot()
         if not before then
             return jsonResponse('{"ok":false,"error":"Wait for gameplay to resume before editing sound RAM."}', '409 Conflict')
@@ -5150,6 +5283,12 @@ do
         local ram, runs = sampleBank(slice)
         if not ram then
             return jsonResponse('{"ok":false,"error":"No compatible sound bank. Trigger a sound in the game and try again."}', '409 Conflict')
+        end
+        if tomb then
+            runs = movementBank(slice, ram, runs)
+            if not runs then
+                return jsonResponse('{"ok":false,"error":"Movement samples do not match. Try Lara\'s Home in Tomb Raider (USA) v1.1."}', '409 Conflict')
+            end
         end
         local bytes, count = rewrite(slice, ram, runs, p.mode, seed, strength)
         if not bytes or bytes == ffi.string(ffi.cast('const uint8_t*',slice.data)+ram,bankSize) then
@@ -6126,6 +6265,306 @@ do
         end
         commitUndoSnapshot(before)
         return jsonResponse(string.format('{"ok":true,"affected":%d,"undoStamp":%d}', group.count, state.undoStamp))
+    end)
+end
+
+do
+    local tr1Modes = { lara_splay='lara', lara_coil='lara', prop_spines='props',
+        fold='room', shear='room', flicker='light' }
+    -- Identical on the two verified levels, including the alternate thighs.
+    local laraCounts = {20,26,23,16,26,23,16,30,16,13,8,16,13,8,46,[17]=34,[20]=34}
+
+    -- Recheck the live level globals, vertex headers and non-overlap before
+    -- trusting even a warm cache. A level can change during a rack operation.
+    local function tr1Layout(mem)
+        if detectDiscSerial() ~= 'SLUS_001.52' then return end
+        local u32, i16 = ffi.cast('uint32_t*', mem), ffi.cast('int16_t*', mem)
+        local function ptr(off) return u32[off/4] - 0x80000000 end
+        local rooms, meshes, lara = ptr(0x89a7c), ptr(0x89ca8), ptr(0x89fac)
+        local first = ptr(0x89fa8)
+        if rooms < 0x90000 or rooms ~= ptr(0x86d74) or rooms%4 ~= 0 or rooms >= first
+            or first%4 ~= 0 or first >= meshes or meshes%4 ~= 0 or meshes+60 > RAM_SIZE
+            or lara < 0x90000 or lara+26 > RAM_SIZE or lara%4 ~= 0 or ptr(meshes) ~= first
+            or not ensureTr1Cache() then return end
+        local c = state.tr1Cache
+        local room = i16[lara/2+12]
+        if room < 0 or room >= c.roomCount or c.meshCount < 20 or meshes+c.meshCount*4 > RAM_SIZE then return end
+        local last = c.props[#c.props]
+        local tableEnd = meshes+(last and last.idx+1 or c.meshCount)*4
+        if lara < tableEnd and lara+26 > rooms then return end
+        local after = rooms + c.roomCount*68
+        for i, r in ipairs(c.rooms) do
+            local at = rooms+(i-1)*68
+            local d, floor = ptr(at), ptr(at+8)
+            if at ~= r.roomOff or d ~= r.dataOff or floor ~= r.floorOff or floor%4 ~= 0 or d%4 ~= 0 or d < after
+                or d+4+r.numVerts*8 > floor or floor >= first
+                or i16[d/2] ~= r.numVerts or i16[d/2+1] ~= r.numVerts then return end
+            after = floor
+        end
+        local seen = {}
+        after = first
+        for i = 1,c.meshCount do
+            local at, m = ptr(meshes+(i-1)*4), c.meshes[i]
+            if laraCounts[i] and (not m or m.numVerts ~= laraCounts[i]) then return end
+            if m then
+                if m.meshOff ~= at or at%4 ~= 0 or at < after or at+12+m.numVerts*8 > meshes
+                    or i16[at/2+5] ~= m.numVerts then return end
+                after, seen[at] = at+12+m.numVerts*8, true
+            elseif i <= 15 or not seen[at] then return end
+        end
+        for _,m in ipairs(c.props) do
+            local at = ptr(meshes+m.idx*4)
+            if at ~= m.meshOff or at < after or at+12+m.numVerts*8 > meshes
+                or u32[at/4] ~= 0 or u32[at/4+1] ~= 0 or i16[at/2+4] ~= m.flags
+                or i16[at/2+5] ~= -m.numVerts then return end
+            after = at+12+m.numVerts*8
+        end
+        return c
+    end
+
+    local function rollMesh(mode, mesh, random, amp)
+        local n, src = mesh.numVerts, mesh.origVerts
+        local out = ffi.new('int16_t[?]', n*4)
+        ffi.copy(out, src, n*8)
+        local angle = random(6283)/1000
+        local turn = (random(2)*2-1)*(3+random(7))
+        local radius = 110+random(240)
+        local axis = random(3)
+        local stride = 2+random(4)
+        local split = random(stride)
+        local function coord(v) return clamp(math.floor(v+0.5), -4000, 4000) end
+        for v=0,n-1 do
+            local i = v*4
+            local a,b,c = i+axis,i+(axis+1)%3,i+(axis+2)%3
+            local x,y,z = src[a],src[b],src[c]
+            local dx,dy,dz
+            if mode == 'lara_coil' then
+                -- Wind rings of one articulated part into a corkscrew.
+                local theta = angle + y*turn/150
+                local co,si = math.cos(theta),math.sin(theta)
+                dx = (radius+x)*co-z*si-x
+                dy = y*1.8 + 60*math.sin(theta*2)
+                dz = (radius+x)*si+z*co-z
+            elseif mode == 'lara_splay' then
+                -- Separate alternating strips, stretching their shared faces.
+                local piece = (v+split)%stride
+                local side = angle + piece*6.283185/stride
+                local distance = radius*(piece == 0 and 2.8 or 0.8)
+                dx = math.cos(side)*distance+x
+                dy = (piece == 0 and 1 or -1)*turn*32
+                dz = math.sin(side)*distance+z
+            else
+                -- Pull selected tips of a prop along opposing local axes.
+                local length = ((v+split)%stride == 0 and 7 or -1)*radius
+                dx = length*math.cos(angle)
+                dy = length*turn/8
+                dz = length*math.sin(angle)
+            end
+            out[a],out[b],out[c] = coord(x+amp*dx),coord(y+amp*dy),coord(z+amp*dz)
+        end
+        return out
+    end
+
+    -- Room vertex stride is four signed halfwords: local XYZ and PS1 shade.
+    -- Build from the cached room, never its expanded result from a previous roll.
+    local function rollTr1Room(mode, rm, random, amp)
+        local src, n = rm.origVerts, rm.numVerts
+        local out = ffi.new('int16_t[?]', math.max(1, n*4))
+        if n == 0 then return out end
+        ffi.copy(out, src, n*8)
+        local xMin,yMin,zMin,xMax,yMax,zMax = src[0],src[1],src[2],src[0],src[1],src[2]
+        for i=4,n*4-1,4 do
+            xMin,yMin,zMin = math.min(xMin,src[i]),math.min(yMin,src[i+1]),math.min(zMin,src[i+2])
+            xMax,yMax,zMax = math.max(xMax,src[i]),math.max(yMax,src[i+1]),math.max(zMax,src[i+2])
+        end
+        local cx,cy,cz = (xMin+xMax)/2,(yMin+yMax)/2,(zMin+zMax)/2
+        local angle, phase = random(6283)/1000, random(6283)/1000
+        local ux, uz = math.cos(angle), math.sin(angle)
+        local step = 460+random(970)
+        local slope = (random(241)-120)/100
+        local pull = 880+random(1410)
+        local spin = (random(2)*2-1)*(0.55+random(110)/100)
+        local function coord(v) return math.max(-32000,math.min(32000,math.floor(v+0.5))) end
+        for i=0,n*4-1,4 do
+            local x,y,z = src[i]-cx,src[i+1]-cy,src[i+2]-cz
+            local along = x*ux+z*uz
+            local depth = z*ux-x*uz
+            local slice = (along+y*slope)/step+phase
+            if mode == 'flicker' then
+                -- Alternate bright and dark seams across the actual vertex lights.
+                local band = math.sin(slice*2.4+math.cos(depth/step+phase)*spin)
+                local level = band > 0 and 255 or 0
+                out[i+3] = math.max(0,math.min(255,math.floor(src[i+3]*(1-amp)+level*amp+0.5)))
+            elseif mode == 'fold' then
+                -- Twist successive heights about the room axis and pleat the floor.
+                local a = spin*amp*math.sin(y/step+phase+along*0.00038)
+                local c,s = math.cos(a),math.sin(a)
+                out[i] = coord(cx+x*c-z*s)
+                out[i+1] = coord(src[i+1]+amp*pull*0.52*math.sin(along/step*2.1+phase+depth*0.0006))
+                out[i+2] = coord(cz+z*c+x*s)
+            else
+                -- Every vertex on one side of a fault gets the same displacement.
+                -- Vertices shared by neighboring faces stay welded inside that slab.
+                local slab = math.floor(slice)
+                local slide = math.sin(slab*4.1+phase)*pull*amp
+                local lift = (slab%2 == 0 and 1 or -1)*amp*pull*0.62
+                out[i] = coord(src[i]-uz*slide)
+                out[i+1] = coord(src[i+1]+lift)
+                out[i+2] = coord(src[i+2]+ux*slide)
+            end
+        end
+        if mode == 'flicker' then
+            local ambient = random(2)*8191
+            return out, math.max(0, math.min(8191, math.floor(rm.origAmbient*(1-amp)+ambient*amp+0.5)))
+        end
+        return out
+    end
+
+    local function sameGeometry(item, a, b)
+        if item.roomOff then return ffi.string(a,item.numVerts*8) == ffi.string(b,item.numVerts*8) end
+        for k=0,item.numVerts*4-1,4 do
+            if a[k] ~= b[k] or a[k+1] ~= b[k+1] or a[k+2] ~= b[k+2] then return false end
+        end
+        return true
+    end
+
+    -- The host clears all live effects before Undo. Keep immutable copies of
+    -- only the rolled banks on the bounded undo stack, including their bases
+    -- before any animated sliders, and reattach them to the restored level.
+    local function saveRolls(cache)
+        if cache.key == '' or detectDiscSerial() ~= 'SLUS_001.52' then return end
+        local key, saved = cache.key, {}
+        for _,group in ipairs({'rooms','meshes','props'}) do
+            for i,item in pairs(cache[group]) do
+                if item.rolls then
+                    local size = item.numVerts*8
+                    saved[#saved+1] = {group=group, i=i, offset=item.meshOff or item.dataOff,
+                        original=ffi.string(item.origVerts,size), base=ffi.string(item.baseVerts,size),
+                        ambient=item.origAmbient, rollAmbient=item.rollAmbient}
+                end
+            end
+        end
+        if #saved == 0 then return end
+        local recover = cache.recoverRolls
+        return function()
+            state.tr1Cache.key = ''
+            local fresh = tr1Layout(ffi.cast('uint8_t*',getMem()))
+            if not fresh or fresh.key ~= key then return end
+            for _,entry in ipairs(saved) do
+                local item = fresh[entry.group][entry.i]
+                if not item or (item.meshOff or item.dataOff) ~= entry.offset
+                    or item.numVerts*8 ~= #entry.base then return end
+            end
+            for _,entry in ipairs(saved) do
+                local item = fresh[entry.group][entry.i]
+                ffi.copy(item.origVerts,entry.original,#entry.original)
+                ffi.copy(item.baseVerts,entry.base,#entry.base)
+                item.origAmbient, item.rollAmbient, item.rolls = entry.ambient, entry.rollAmbient, true
+            end
+            fresh.saveRolls, fresh.recoverRolls, fresh.validateRolls = saveRolls, recover, tr1Layout
+        end
+    end
+
+    -- A cache refresh outside Undo can retain only exact matches. The game
+    -- continuously relights mesh vertices, so compare their XYZ fields only.
+    local function recoverRolls(old, fresh)
+        if old.roomsPtr ~= fresh.roomsPtr or old.meshesPtr ~= fresh.meshesPtr then return end
+        for _, group in ipairs({'rooms','meshes','props'}) do
+            for i,item in pairs(fresh[group]) do
+                local prior = old[group][i]
+                if prior and prior.rolls and prior.numVerts == item.numVerts
+                    and prior.dataOff == item.dataOff and prior.meshOff == item.meshOff
+                    and prior.rollAmbient == item.origAmbient and sameGeometry(item,prior.baseVerts,item.origVerts) then
+                    item.rolls, item.rollAmbient = true, item.origAmbient
+                    item.origVerts, item.origAmbient = prior.origVerts, prior.origAmbient
+                    fresh.saveRolls, fresh.recoverRolls, fresh.validateRolls = saveRolls, recoverRolls, tr1Layout
+                end
+            end
+        end
+    end
+
+    PCSX.WebServer.Handlers['tr1_roll'] = wrapHandler(function(req)
+        local p = parseParams(req)
+        local kind, seed, strength = tr1Modes[p.mode], tonumber(p.seed), tonumber(p.strength)
+        if not kind or not seed or seed%1 ~= 0 or seed < 1 or seed > 4294967295
+            or not strength or strength%1 ~= 0 or strength < 1 or strength > 100 then
+            return jsonResponse('{"ok":false,"error":"Invalid Tomb Raider mode, seed or strength."}', '400 Bad Request')
+        end
+        local mem = ffi.cast('uint8_t*', getMem())
+        local cache = tr1Layout(mem)
+        if not cache then
+            return jsonResponse('{"ok":false,"error":"Enter a playable Tomb Raider level on the US disc first."}', '409 Conflict')
+        end
+        local amp = strength/100
+        local function random(n)
+            seed = bit.bxor(seed,bit.lshift(seed,13))
+            seed = bit.bxor(seed,bit.rshift(seed,17))
+            seed = bit.bxor(seed,bit.lshift(seed,5))
+            return (seed%4294967296)%n
+        end
+        local plans, affected = {}, 0
+        local function plan(item, offset, data, ambient)
+            if not sameGeometry(item,data,item.baseVerts)
+                or ambient ~= (item.rollAmbient or item.origAmbient) then
+                plans[#plans+1] = {item=item,offset=offset,data=data,ambient=ambient}
+                affected = affected+item.numVerts
+            end
+        end
+        if kind == 'room' or kind == 'light' then
+            for _,r in ipairs(cache.rooms) do
+                if r.numVerts > 0 then
+                    local out, ambient = rollTr1Room(p.mode,r,random,amp)
+                    -- Geometry and lighting occupy separate lanes of each vertex.
+                    for k=0,r.numVerts*4-1,4 do
+                        if kind == 'light' then
+                            out[k],out[k+1],out[k+2] = r.baseVerts[k],r.baseVerts[k+1],r.baseVerts[k+2]
+                        else
+                            out[k+3] = r.baseVerts[k+3]
+                        end
+                    end
+                    plan(r,r.dataOff+4,out,ambient or r.rollAmbient or r.origAmbient)
+                end
+            end
+        elseif kind == 'props' then
+            for _,m in ipairs(cache.props) do
+                plan(m,m.meshOff+12,rollMesh(p.mode,m,random,amp))
+            end
+        else
+            for i=1,20 do
+                local m = cache.meshes[i]
+                -- The first weapon variant supplies the equipped thigh meshes.
+                -- Do not treat the alternate Lara sets as scenery.
+                if laraCounts[i] then
+                    plan(m,m.meshOff+12,rollMesh(p.mode,m,random,amp))
+                end
+            end
+        end
+        if affected == 0 then
+            return jsonResponse('{"ok":false,"error":"No matching geometry changed. Try a new seed or another room."}', '409 Conflict')
+        end
+        if parseBool(p.checkOnly,false) then return jsonResponse('{"ok":true}') end
+        local before = captureUndoSnapshot()
+        if not before then
+            return jsonResponse('{"ok":false,"error":"Could not save an undo point. Wait for gameplay to resume."}', '409 Conflict')
+        end
+        cache.saveRolls, cache.recoverRolls, cache.validateRolls = saveRolls, recoverRolls, tr1Layout
+        for _,edit in ipairs(plans) do
+            local item = edit.item
+            item.rolls = true
+            ffi.copy(item.baseVerts, edit.data, item.numVerts*8)
+            if item.meshOff then writeTr1XYZ(mem,item,edit.data)
+            else ffi.copy(mem+edit.offset, edit.data, item.numVerts*8) end
+            if edit.ambient then
+                item.rollAmbient = edit.ambient
+                ffi.cast('int16_t*',mem)[item.roomOff/2+22] = edit.ambient
+            end
+        end
+        if state.tr1Sliders.active then
+            state.tr1Sliders.dirty = true
+            tickTr1Sliders()
+        end
+        commitUndoSnapshot(before)
+        return jsonResponse(string.format('{"ok":true,"affected":%d,"undoStamp":%d}',affected,state.undoStamp))
     end)
 end
 

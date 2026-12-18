@@ -2980,6 +2980,7 @@ async function runMemoryPreset(preset, stack, body) {
   const verify = () => {
     if (engine.sessionId !== session || engine.activeProfile.id !== profile || engine.discSerial !== serial ||
         engine.recovering || engine.synth || engine.legacySynth || engine.scene3d.legacySynth ||
+        (preset.discSerial && serial !== preset.discSerial) ||
         (type.startsWith('ape_') && (profile !== 'ape_escape' || serial !== 'SCUS_944.23'))) {
       throw Object.assign(new Error('The PS1 session changed.'), { status:409 });
     }
@@ -2999,7 +3000,7 @@ async function runMemoryPreset(preset, stack, body) {
     }
     return { ...gpuInfo, framebuffers:[...gpuInfo.framebuffers, ...getScreenFbRects()] };
   }
-  const native = type === 'ape_glitch' || type === 'spu_glitch';
+  const native = type === 'ape_glitch' || type === 'tr1_roll' || type === 'spu_glitch';
   async function bridge(checkOnly) {
     verify();
     const result = await pcsxLua(type, { mode, ...variation, checkOnly:checkOnly ? 1 : 0 });

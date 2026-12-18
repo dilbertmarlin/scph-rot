@@ -12,6 +12,26 @@ const VramMap = require('../public/vram-map');
 
 const video = profile => profile.presets.filter(p => GpuEffects.presetGroup(p.action) === 'video');
 
+test('Tomb Raider renders each model, scenery and sound example from the matching capture sheet', () => {
+  const window = {}, draws = [];
+  class Image {
+    get naturalWidth() { return 1024; }
+  }
+  const context = { drawImage: (image, ...params) => draws.push([image.src, ...params]) };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../public/previews.js'), 'utf8'), {
+    window, GpuEffects, Image, document: { createElement: () => ({getContext: () => context}) },
+  });
+  const pads = PROFILES.tomb_raider_1.presets.filter(p => p.discSerial);
+  const png = fs.readFileSync(require.resolve('../public/tomb-raider.png'));
+  assert.equal(png.readUInt32BE(16), 128*pads.length);
+  assert.equal(png.readUInt32BE(20), 80);
+  pads.forEach((p,i) => {
+    assert.equal(GpuEffects.presetGroup(p.action), i < 6 ? 'corrupt' : 'sound');
+    window.Previews.preset(p);
+    assert.deepEqual(draws[i], ['tomb-raider.png',128*i,0,128,80,0,0,128,80]);
+  });
+});
+
 test('every game and the test scene offer the same five Studio effects and two ordered stacks', () => {
   const originals = video(PROFILES.gt2);
   assert.deepEqual(originals.map(p => p.id), [...GT2Signal.effects, 'gt2_overdrive', 'gt2_pileup']);
