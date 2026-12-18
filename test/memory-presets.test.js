@@ -16,6 +16,25 @@ const server = readFileSync(require.resolve('../server'), 'utf8');
 const handler = server.match(/^async function runMemoryPreset\b[\s\S]*?^}/m)[0];
 const runPreset = new vm.Script('(' + handler + ')', { filename:'runMemoryPreset' });
 
+test('switching from a memory edit to a slider preserves a memory-only or disk-only checkpoint', async () => {
+  const source = server.match(/^async function ensureCheckpoint\b[\s\S]*?^}/m)[0];
+  for (const [ok,diskSaved] of [[true,false],[false,true],[true,true],[false,false]]) {
+    const engine = {};
+    let saves = 0;
+    const ensure = vm.runInNewContext('(' + source + ')', {
+      engine, saveFullCheckpoint:async slot => {
+        saves++;
+        assert.equal(slot,0);
+        Object.assign(engine, {hasCheckpoint:ok,hasDiskCheckpoint:diskSaved});
+        return {ok,diskSaved};
+      },
+    });
+    assert.equal(await ensure(),ok || diskSaved);
+    assert.equal(await ensure(),false);
+    assert.equal(saves,ok || diskSaved ? 1 : 2);
+  }
+});
+
 // Fingerprint synthetic VRAM in a private copy of the module. This lets the
 // actual atlas guards run without a game dump or changes to shared imports.
 function syntheticApe(vram) {
@@ -25,6 +44,16 @@ function syntheticApe(vram) {
   for (const rect of signatures.keys()) {
     signatures.set(rect, createHash('sha256').update(readRect(vram, rect)).digest('hex').slice(0,16));
   }
+  return context.module.exports;
+}
+
+function syntheticArena(vram) {
+  const file = require.resolve('../doa-texture');
+  const context = { require:createRequire(file), module:{}, Buffer };
+  const { targets, markers, digest } = vm.runInNewContext(
+    readFileSync(file,'utf8') + '\n({targets, markers, digest})',context);
+  for (const target of targets.values()) target.signature = digest(readRect(vram,target.rect));
+  for (const marker of markers) marker[1] = digest(readRect(vram,marker[0]));
   return context.module.exports;
 }
 
@@ -43,9 +72,17 @@ function studio({ atlas=false, profile=PROFILES.ape_escape } = {}) {
   const vram = Buffer.alloc(1024 * 512 * 2);
   for (let i=0; i<vram.length; i+=2) vram.writeUInt16LE((i/2 * 1337) & 0xffff, i);
   const state = { engine, gpuInfo, vram, history, events, calls, before };
+  if (profile === PROFILES.dead_or_alive) {
+    engine.latestFrame = {width:512,height:480,bpp:0};
+    Object.assign(gpuInfo, {
+      dispW:512, dispH:480, framebuffers:[{x:0,y:0,width:512,height:480}],
+      tpages:[[512,256,1],[640,256,1],[960,0,0]].map(([x,y,bpp]) => ({x,y,bpp,count:1})),
+    });
+  }
   let seed = 0;
   const run = runPreset.runInNewContext({
     engine, canonicalSerial, textureRoll, ape:atlas ? syntheticApe(vram) : require('../ape-escape'),
+    doa:profile === PROFILES.dead_or_alive ? syntheticArena(vram) : null,
     crypto:{ randomInt:(lo,hi) => {
       assert.deepEqual([lo,hi], [1,0x100000000]);
       return ++seed;
@@ -79,6 +116,63 @@ function studio({ atlas=false, profile=PROFILES.ape_escape } = {}) {
   state.run = (id, body={}, stack=false) => run(profile.presets.find(p => p.id === id), stack, body);
   return state;
 }
+
+test('Dead or Alive sends fighter and impact rolls to the right bridge handlers with the locked seed', async () => {
+  const s = studio({profile:PROFILES.dead_or_alive});
+  const fresh = await s.run('doa_p1_fan');
+  assert.deepEqual(s.calls,[1,0].map(checkOnly => ({type:'doa_roll',mode:'p1_fan',seed:1,strength:85,checkOnly})));
+  assert.equal((await s.run('doa_p1_fan',{},true)).variation.seed,2);
+  await s.run('doa_crossover',fresh.variation,true);
+  assert.deepEqual(s.calls.at(-1),{type:'doa_roll',mode:'crossover',seed:1,strength:85,checkOnly:0});
+  await s.run('doa_ring',{seed:9817,strength:64},true);
+  assert.deepEqual(s.calls.at(-1),{type:'spu_glitch',mode:'doa_ring',seed:9817,strength:64,checkOnly:0});
+  assert.deepEqual(s.history,Array(4).fill({snapshot:s.before,stamp:17}));
+});
+
+test('independent arena pages reroll from their own originals and unwind in order', async () => {
+  const s = studio({profile:PROFILES.dead_or_alive});
+  const clean = Buffer.from(s.vram);
+  const changes = [clean];
+  for (const id of ['doa_crosswire','doa_rift','doa_crosswire','doa_rift']) {
+    const { rect, variation, preset } = await s.run(id,{},true);
+    const expected = require('../doa-texture').distortAtlas(preset.action.mode,readRect(clean,rect),variation);
+    assert.ok(expected.equals(readRect(s.vram,rect)));
+    changes.push(Buffer.from(s.vram));
+  }
+  for (let i=3;i>=0;i--) {
+    await s.history[i].restorePixels();
+    assert.ok(s.vram.equals(changes[i]));
+  }
+});
+
+test('an arena roll restored beyond the recent cache still uses the original texture', async () => {
+  const s = studio({profile:PROFILES.dead_or_alive});
+  const clean = Buffer.from(s.vram);
+  const {rect} = await s.run('doa_crosswire',{},true);
+  const first = readRect(s.vram,rect);
+  for (let i=0; i<10; i++) await s.run('doa_crosswire',{},true);
+  for (let i=10; i>0; i--) await s.history[i].restorePixels();
+  assert.ok(first.equals(readRect(s.vram,rect)));
+  const {variation} = await s.run('doa_crosswire',{},true);
+  const expected = require('../doa-texture').distortAtlas('crosswire',readRect(clean,rect),variation);
+  assert.ok(expected.equals(readRect(s.vram,rect)));
+  // A different stage palette invalidates even an exact cached texture.
+  s.vram[(496*1024+256)*2] ^= 1;
+  await assert.rejects(s.run('doa_crosswire',{},true),{status:409});
+  await assert.rejects(s.history.at(-1).restorePixels(),{status:409});
+});
+
+test('a missing stage or mismatched disc leaves a Dead or Alive stack and history untouched', async () => {
+  const s = studio({profile:PROFILES.dead_or_alive});
+  s.gpuInfo.tpages = [];
+  await assert.rejects(s.run('doa_rift'),{status:409});
+  s.engine.discSerial = 'SLPS_012.89';
+  for (const id of ['doa_p2_knot','doa_crosswire','doa_exchange']) {
+    await assert.rejects(s.run(id),{status:409});
+  }
+  assert.deepEqual(s.events,['scan']);
+  assert.deepEqual(s.history,[]);
+});
 
 test('Tomb Raider routes room, model and sound rolls through the bridge with one seed per press', async () => {
   const s = studio({profile:PROFILES.tomb_raider_1});
@@ -235,7 +329,7 @@ test('failed terrain uploads cannot seed the reroll cache or add an undo', async
   const s = studio({atlas:true});
   s.onWrite = () => { throw new Error('Upload failed'); };
   await assert.rejects(s.run('ape_interleave'), /Upload failed/);
-  assert.equal(s.engine.apeAtlas, undefined);
+  assert.equal(s.engine.atlases, undefined);
   assert.deepEqual(s.history, []);
 });
 
@@ -244,6 +338,6 @@ test('a session change during a terrain upload discards both the cache entry and
   s.onWrite = () => { s.engine.sessionId++; };
   await assert.rejects(s.run('ape_interleave'), {status:409});
   assert.ok(s.events.includes('write'));
-  assert.equal(s.engine.apeAtlas, undefined);
+  assert.equal(s.engine.atlases, undefined);
   assert.deepEqual(s.history, []);
 });

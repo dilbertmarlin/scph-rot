@@ -6,13 +6,13 @@ Pick a game to see the effect in motion, repeat it on your disc and get back to 
 | --- | --- | --- | --- |
 | Ape Escape | `SCUS_944.23` | None listed | [Change Spike’s shape](Game-profiles.md#ape-escape) |
 | Tomb Raider | `SLUS_001.52` | `SLES_000.24`, `SLPS_006.17` | [Fold the manor and change Lara’s footsteps](Game-profiles.md#tomb-raider) |
-| Dead or Alive | `SLUS_006.06` | `SLPS_012.89`, `SLES_012.59` | [Isolate one fighter](Game-profiles.md#dead-or-alive) |
+| Dead or Alive | `SLUS_006.06` | `SLPS_012.89`, `SLES_012.59` | [Twist the fighters, scramble the ring and swap impact sounds](Game-profiles.md#dead-or-alive) |
 | Germs: Nerawareta Machi | `SLPS_021.07` | None listed | [Change the street view](Game-profiles.md#germs) |
 | Gran Turismo 2 | `SCUS_944.55` (Arcade), `SCUS_944.88` (Simulation) | None listed | [Deform a car in a replay](Game-profiles.md#gran-turismo-2) |
 
 **Before you start**, choose **Load Game / BIOS → Play**, enter the scene and use **Save Checkpoint**. In **Advanced → Laboratory → Hardware**, compare **Disc serial** with the table. Check **Profile** if the controls look different. Another revision can share a serial but load a different model.
 
-**Try sound in any game.** Turn the volume down, open **Advanced → Studio → Effects → Instant Effects → Sound RAM** and try **Buffer repeat**. Trigger the same action before and after the edit. **Undo** rewinds to the moment before that edit. All four shared methods changed samples and passed byte-for-byte Undo checks in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2 Arcade. The Ape Escape and Tomb Raider clips include recorded sound comparisons. Streamed music can keep playing normally.
+**Try sound in any game.** Turn the volume down, open **Advanced → Studio → Effects → Instant Effects → Sound RAM** and try **Buffer repeat**. Trigger the same action before and after the edit. **Undo** rewinds to the moment before that edit. All four shared methods changed samples and passed byte-for-byte Undo checks in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2 Arcade. The Ape Escape, Tomb Raider and Dead or Alive clips include recorded sound comparisons. Streamed music can keep playing normally.
 
 ## Ape Escape
 
@@ -103,14 +103,34 @@ At the entrance, save a checkpoint and try each method separately at **85%** wit
 
 ## Dead or Alive
 
-**Change one fighter.** Pick Tina for Player 1 and Bass for Player 2. Save a checkpoint with space between them. Pause inside the game while PCSX-Redux keeps running.
+**Play the same combo six ways.** On the US disc, choose Tina for Player 1 and Bass for Player 2 in the indoor arena with portrait screens and a blue floor. Save a checkpoint as the round starts. If you see **Paused P2**, check that the second controller is connected in PCSX-Redux. Turn the volume down before playing the clip. Expect rapid flashes and sharp impact sounds.
 
-[![Tina’s shoulders and boots twist on the left while Bass holds his pose on the right in a paused fight](screenshots/dead-or-alive.gif)](clips/dead-or-alive.mp4)
+[![Tina kicks Bass, then repeats the kick with two different shapes and patterns across the wall](screenshots/dead-or-alive.gif)](clips/dead-or-alive.mp4)
 
-1. Leave **Fighter 2 Warp** off and raise **Fighter 1 Warp** to **45%**. In this US match (`SLUS_006.06`), Tina twists while Bass and the timer stay still.
-2. Choose **Reset DOA**. The original pose returns at about 3.4 seconds. Try **Arena Wave** alone to move the stage.
+1. Open **Advanced → Studio → Effects → Instant Effects**. Leave **Stack** on. Set **Strength** to **65%** and type **9817** in **Seed** to lock it.
+2. In **Corrupt**, press **Wall scramble**, then **P1 • Mesh fan**. Switch to **Sound RAM** and press **Impact swap**. Walk toward Bass and tap **Triangle, Triangle, Circle**. Watch Tina’s leg as she kicks and listen for the hit.
+3. Press **R** and repeat with seed **8314**. The same moves now pull Tina in a different direction. Untick **Lock seed** and press **P1 • Mesh fan** again to change her shape while keeping Bass and the wall as they are.
 
-The profile reads separate fighter models and skeletal joints. Selectable textures include either fighter, the arena sky, floor and hit sparks. There are no built-in chapter warps. On other editions, check whether only one fighter changes across rounds.
+The GIF shows the first three takes. Open the 18-second clip for all six with game audio. Each take starts from the same checkpoint with identical inputs.
+
+| Time | Seed | Strength | Corrupt, in order | Sound RAM |
+| --- | --- | --- | --- | --- |
+| 0s | Original | — | None | Original hits |
+| 3s | 9817 | 65% | Wall scramble, P1 • Mesh fan | Impact swap |
+| 6s | 8314 | 65% | Wall scramble, P1 • Mesh fan | Impact swap |
+| 9s | 49417 | 78% | Floor rift, P2 • Mesh knot | Impact ring |
+| 12s | 41414 | 55% | Wall scramble, Floor rift, P2 • Mesh fan, P1 • Mesh knot | Impact ring |
+| 15s | 8314 | 85% | Wall scramble, Floor rift, Mesh crossover | Impact swap |
+
+### Change the arena without changing the fighters
+
+[![The clean ring and scrambled wall above, torn floor and both textures changed below](screenshots/doa-arena.png)](screenshots/doa-arena.png)
+
+Try seed **9817** at **85%**. The top row shows the original and **Wall scramble**. The bottom row shows **Floor rift** alone and both together. Walk across the ring to see the altered tiles repeat. Press **U** to undo one edit. **Reset DOA** restores fighter geometry. Use **R** to bring back the whole fight, including the arena and sounds.
+
+**What we verified.** We tested the [nine controls](Effects.md#dead-or-alive) in this US match (`SLUS_006.06`). The fighter controls edit the models in game RAM. Wall and floor edits require the matching textures in video RAM. **Impact swap** and **Impact ring** rewrite six strike and knockdown samples in PS1 sound RAM. Restore the checkpoint before comparing sounds because repeated edits build on the current samples.
+
+Other fighters, stages and disc revisions still need testing. If a texture or sound check fails, return to this match or use a [shared method](Effects.md#corrupt-and-sound-ram). The Japanese and European profiles retain the original sliders and shared effects.
 
 ## Germs
 

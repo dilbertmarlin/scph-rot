@@ -45,7 +45,7 @@
 
 </nav>
 <main>
-<section id="Home" data-source-sha256="61b02b5b10b706f39f31cad30d37cb67650c64e8fc3fcb7dbdccdd1bf81940fa">
+<section id="Home" data-source-sha256="7d4a0fe6776596075113ff81474ca37cbd43678da8bfbcaeebb09e0d70a5f5fd">
 <h1 id="Home-scph-rot-illustrated-guide">SCPH-ROT illustrated guide</h1>
 <p>New to the studio? Choose <strong>3D Test Scene</strong>, point the camera at the cabin and try <strong>Wave</strong>. Press <strong>U</strong> to undo it. You can explore most of the studio before loading a disc.</p>
 <h2 id="Home-start-here">Start here</h2>
@@ -56,7 +56,7 @@
 </ul>
 <h2 id="Home-game-profiles">Game profiles</h2>
 <ul>
-<li><a href="#Game-profiles">Game profiles and research</a> — See and hear different seeds change the same run in Tomb Raider and the same jump in Ape Escape. Try the illustrated tests in Dead or Alive, Germs and Gran Turismo 2.</li>
+<li><a href="#Game-profiles">Game profiles and research</a> — Compare different seeds on a fight in Dead or Alive, a run in Tomb Raider and a jump in Ape Escape. Try the illustrated tests in Germs and Gran Turismo 2.</li>
 <li><a href="#Adding-a-game-with-an-LLM">Add a game with an LLM</a> — Use the starter prompts to reverse engineer one effect in a game you know.</li>
 </ul>
 <p><strong>Have a working profile?</strong> <a href="https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md">Send a pull request</a>. Your coding assistant can write up the findings and tests for you.</p>
@@ -265,7 +265,7 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-profiles" data-source-sha256="cc1248a06a588fcd9b173f6b0c96ec0204f1eb5b647403675f6f427c4c56e7b8">
+<section id="Game-profiles" data-source-sha256="65c3df821435f730a163da333948b24693e22d6751679f10b183f3275a07eaac">
 <h1 id="Game-profiles-game-profiles-and-research">Game profiles and research</h1>
 <p>Pick a game to see the effect in motion, repeat it on your disc and get back to a clean picture. Each short clip shows PCSX-Redux running the game. The edits in these clips change PS1 memory. You can leave <strong>Studio video</strong> off.</p>
 <div class="table"><table>
@@ -294,7 +294,7 @@
 <td>Dead or Alive</td>
 <td><code>SLUS_006.06</code></td>
 <td><code>SLPS_012.89</code>, <code>SLES_012.59</code></td>
-<td><a href="#Game-profiles-dead-or-alive">Isolate one fighter</a></td>
+<td><a href="#Game-profiles-dead-or-alive">Twist the fighters, scramble the ring and swap impact sounds</a></td>
 </tr>
 <tr>
 <td>Germs: Nerawareta Machi</td>
@@ -311,7 +311,7 @@
 </tbody>
 </table></div>
 <p><strong>Before you start</strong>, choose <strong>Load Game / BIOS → Play</strong>, enter the scene and use <strong>Save Checkpoint</strong>. In <strong>Advanced → Laboratory → Hardware</strong>, compare <strong>Disc serial</strong> with the table. Check <strong>Profile</strong> if the controls look different. Another revision can share a serial but load a different model.</p>
-<p><strong>Try sound in any game.</strong> Turn the volume down, open <strong>Advanced → Studio → Effects → Instant Effects → Sound RAM</strong> and try <strong>Buffer repeat</strong>. Trigger the same action before and after the edit. <strong>Undo</strong> rewinds to the moment before that edit. All four shared methods changed samples and passed byte-for-byte Undo checks in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2 Arcade. The Ape Escape and Tomb Raider clips include recorded sound comparisons. Streamed music can keep playing normally.</p>
+<p><strong>Try sound in any game.</strong> Turn the volume down, open <strong>Advanced → Studio → Effects → Instant Effects → Sound RAM</strong> and try <strong>Buffer repeat</strong>. Trigger the same action before and after the edit. <strong>Undo</strong> rewinds to the moment before that edit. All four shared methods changed samples and passed byte-for-byte Undo checks in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2 Arcade. The Ape Escape, Tomb Raider and Dead or Alive clips include recorded sound comparisons. Streamed music can keep playing normally.</p>
 <h2 id="Game-profiles-ape-escape">Ape Escape</h2>
 <p>On the US disc, use a dual-stick controller with <strong>Pad 1 → Device type → Analog</strong> in PCSX-Redux. Start a new game and wait for the opening camera to settle behind Spike. Look for a monkey near a waterfall and a tree on the right. Save a checkpoint here.</p>
 <p><strong>Press the same button twice.</strong> In <strong>Advanced → Studio → Effects → Instant Effects → Corrupt</strong>, press <strong>Vertex scatter</strong>, jump with <strong>R1</strong>, then press <strong>Vertex scatter</strong> again. The joints send triangles in different directions each time. <strong>U</strong> brings back the previous shape and rewinds to that moment.</p>
@@ -492,16 +492,77 @@
 <p><strong>Sample scratch</strong> and <strong>Pitch steps</strong> change six movement and impact samples in PS1 sound RAM. We traced them at Lara’s Home by running, jumping, stepping back and hitting a wall. The studio checks for the matching sample bank. If it has changed, return to the checkpoint or try a <a href="#Effects-corrupt-and-sound-ram">shared sound method</a>. Repeated sound edits use the current samples, so restore the checkpoint before comparing seeds.</p>
 <p><strong>Chapter Warp</strong> offers 16 destinations. The <a href="#Walkthrough">illustrated walkthrough</a> shows the original controls and how to record a performance in this room.</p>
 <h2 id="Game-profiles-dead-or-alive">Dead or Alive</h2>
-<p><strong>Change one fighter.</strong> Pick Tina for Player 1 and Bass for Player 2. Save a checkpoint with space between them. Pause inside the game while PCSX-Redux keeps running.</p>
+<p><strong>Play the same combo six ways.</strong> On the US disc, choose Tina for Player 1 and Bass for Player 2 in the indoor arena with portrait screens and a blue floor. Save a checkpoint as the round starts. If you see <strong>Paused P2</strong>, check that the second controller is connected in PCSX-Redux. Turn the volume down before playing the clip. Expect rapid flashes and sharp impact sounds.</p>
 <figure class="clip">
-<video controls playsinline preload="none" poster="docs/screenshots/dead-or-alive.gif" src="docs/clips/dead-or-alive.mp4" aria-label="Tina’s shoulders and boots twist on the left while Bass holds his pose on the right in a paused fight"></video>
-<figcaption>Tina’s shoulders and boots twist on the left while Bass holds his pose on the right in a paused fight · <a href="docs/clips/dead-or-alive.mp4">Open MP4</a></figcaption>
+<video controls playsinline preload="none" poster="docs/screenshots/dead-or-alive.gif" src="docs/clips/dead-or-alive.mp4" aria-label="Tina kicks Bass, then repeats the kick with two different shapes and patterns across the wall"></video>
+<figcaption>Tina kicks Bass, then repeats the kick with two different shapes and patterns across the wall · <a href="docs/clips/dead-or-alive.mp4">Open MP4</a></figcaption>
 </figure>
 <ol>
-<li>Leave <strong>Fighter 2 Warp</strong> off and raise <strong>Fighter 1 Warp</strong> to <strong>45%</strong>. In this US match (<code>SLUS_006.06</code>), Tina twists while Bass and the timer stay still.</li>
-<li>Choose <strong>Reset DOA</strong>. The original pose returns at about 3.4 seconds. Try <strong>Arena Wave</strong> alone to move the stage.</li>
+<li>Open <strong>Advanced → Studio → Effects → Instant Effects</strong>. Leave <strong>Stack</strong> on. Set <strong>Strength</strong> to <strong>65%</strong> and type <strong>9817</strong> in <strong>Seed</strong> to lock it.</li>
+<li>In <strong>Corrupt</strong>, press <strong>Wall scramble</strong>, then <strong>P1 • Mesh fan</strong>. Switch to <strong>Sound RAM</strong> and press <strong>Impact swap</strong>. Walk toward Bass and tap <strong>Triangle, Triangle, Circle</strong>. Watch Tina’s leg as she kicks and listen for the hit.</li>
+<li>Press <strong>R</strong> and repeat with seed <strong>8314</strong>. The same moves now pull Tina in a different direction. Untick <strong>Lock seed</strong> and press <strong>P1 • Mesh fan</strong> again to change her shape while keeping Bass and the wall as they are.</li>
 </ol>
-<p>The profile reads separate fighter models and skeletal joints. Selectable textures include either fighter, the arena sky, floor and hit sparks. There are no built-in chapter warps. On other editions, check whether only one fighter changes across rounds.</p>
+<p>The GIF shows the first three takes. Open the 18-second clip for all six with game audio. Each take starts from the same checkpoint with identical inputs.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Time</th>
+<th>Seed</th>
+<th>Strength</th>
+<th>Corrupt, in order</th>
+<th>Sound RAM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0s</td>
+<td>Original</td>
+<td>—</td>
+<td>None</td>
+<td>Original hits</td>
+</tr>
+<tr>
+<td>3s</td>
+<td>9817</td>
+<td>65%</td>
+<td>Wall scramble, P1 • Mesh fan</td>
+<td>Impact swap</td>
+</tr>
+<tr>
+<td>6s</td>
+<td>8314</td>
+<td>65%</td>
+<td>Wall scramble, P1 • Mesh fan</td>
+<td>Impact swap</td>
+</tr>
+<tr>
+<td>9s</td>
+<td>49417</td>
+<td>78%</td>
+<td>Floor rift, P2 • Mesh knot</td>
+<td>Impact ring</td>
+</tr>
+<tr>
+<td>12s</td>
+<td>41414</td>
+<td>55%</td>
+<td>Wall scramble, Floor rift, P2 • Mesh fan, P1 • Mesh knot</td>
+<td>Impact ring</td>
+</tr>
+<tr>
+<td>15s</td>
+<td>8314</td>
+<td>85%</td>
+<td>Wall scramble, Floor rift, Mesh crossover</td>
+<td>Impact swap</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="Game-profiles-change-the-arena-without-changing-the-fighters">Change the arena without changing the fighters</h3>
+<p><a href="docs/screenshots/doa-arena.png"><img src="docs/screenshots/doa-arena.png" alt="The clean ring and scrambled wall above, torn floor and both textures changed below" /></a></p>
+<p>Try seed <strong>9817</strong> at <strong>85%</strong>. The top row shows the original and <strong>Wall scramble</strong>. The bottom row shows <strong>Floor rift</strong> alone and both together. Walk across the ring to see the altered tiles repeat. Press <strong>U</strong> to undo one edit. <strong>Reset DOA</strong> restores fighter geometry. Use <strong>R</strong> to bring back the whole fight, including the arena and sounds.</p>
+<p><strong>What we verified.</strong> We tested the <a href="#Effects-dead-or-alive">nine controls</a> in this US match (<code>SLUS_006.06</code>). The fighter controls edit the models in game RAM. Wall and floor edits require the matching textures in video RAM. <strong>Impact swap</strong> and <strong>Impact ring</strong> rewrite six strike and knockdown samples in PS1 sound RAM. Restore the checkpoint before comparing sounds because repeated edits build on the current samples.</p>
+<p>Other fighters, stages and disc revisions still need testing. If a texture or sound check fails, return to this match or use a <a href="#Effects-corrupt-and-sound-ram">shared method</a>. The Japanese and European profiles retain the original sliders and shared effects.</p>
 <h2 id="Game-profiles-germs">Germs</h2>
 <p><strong>Zoom in on the storefront.</strong> In <em>Germs: Nerawareta Machi</em>, find the blue car in Downtown Newtown on Day 1. Face the lit windows and save a checkpoint. The clip uses the English v1.2 translation of <code>SLPS_021.07</code>.</p>
 <figure class="clip">
@@ -701,7 +762,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-corruption" data-source-sha256="366703900951d61f6826243d5d8f95a38564143ce7deb3bfaf7c85807fcb7644">
+<section id="Game-corruption" data-source-sha256="5360fd0d8aa79acddc3d460fa81b1996ff193eb1d8b53150f9acc70579e16855">
 <h1 id="Game-corruption-corrupting-games">Corrupting games</h1>
 <p>Start with the part of the game you want to change. The <strong>Apply to</strong> row, the <strong>Memory Target</strong> buttons and the rack address different parts of the PS1.</p>
 <div class="table"><table>
@@ -791,9 +852,9 @@ the draft for review. Do not post it.
 <td><strong>U</strong> undoes one edit. <strong>R</strong> restores the clean checkpoint, including sound.</td>
 </tr>
 <tr>
-<td>Dead or Alive · <code>SLUS_006.06</code></td>
-<td>In a fight, raise <strong>Fighter 1 Warp</strong> while leaving <strong>Fighter 2 Warp</strong> at zero. Toggle <strong>Arena Wave</strong> to move the stage.</td>
-<td><strong>Reset DOA</strong></td>
+<td><a href="#Game-profiles-dead-or-alive">Dead or Alive</a> · <code>SLUS_006.06</code></td>
+<td>In the arena with portrait screens, try <strong>P1 • Mesh fan</strong> and <strong>Floor rift</strong>. Open <strong>Sound RAM → Impact swap</strong> and land a hit at low volume.</td>
+<td><strong>Reset DOA</strong> restores fighter geometry. <strong>R</strong> restores the arena and sound as well.</td>
 </tr>
 <tr>
 <td>Germs · <code>SLPS_021.07</code></td>
@@ -875,7 +936,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Effects" data-source-sha256="a8b078f158f1e435fe43b4c4412956b08aa6de0d09e391542ed4157171453a88">
+<section id="Effects" data-source-sha256="b33a4d1bf7eca6e3d34920587aa004a86e28e492e43868541b34d39c45e733eb">
 <h1 id="Effects-effects">Effects</h1>
 <p>Try <strong>3D Test Scene → Wave</strong> at 55% and watch the edges of the cabin. Click <strong>Clear</strong>. To keep those edges straight while the paint moves, add <strong>Liquid UVs</strong> in Circuit Lab. The first effect moves the corners of polygons. The second moves the texture on them.</p>
 <p>In a game, start in a textured 3D area. Menus and movies may barely respond. <strong>Save Checkpoint</strong> before editing memory. <strong>Undo</strong> reverses the last change and <strong>Reset to Clean</strong> returns to your checkpoint. <strong>Stop All</strong> ends active effects and clears rack history. Some changes to memory can remain.</p>
@@ -1013,6 +1074,35 @@ the draft for review. Do not post it.
 </tbody>
 </table></div>
 <p>The original <strong>Game effects</strong> and sliders remain available. <strong>Reset TR1</strong> restores geometry and lighting. Use <strong>Reset to Clean</strong> for the whole scene, including sound.</p>
+<h3 id="Effects-dead-or-alive">Dead or Alive</h3>
+<p>In the <a href="#Game-profiles-dead-or-alive">Tina versus Bass fight</a>, leave <strong>Stack</strong> on to change each fighter, the wall and the floor independently. The US profile adds seven controls in <strong>Corrupt</strong> and two in <strong>Sound RAM</strong>.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Target</th>
+<th>What to try</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1 or P2</td>
+<td><strong>Mesh fan</strong> spreads sections of one fighter around their joints. <strong>Mesh knot</strong> winds sections into loops. Try one of each at 35% before taking Strength to 85%.</td>
+</tr>
+<tr>
+<td>Both fighters</td>
+<td><strong>Mesh crossover</strong> borrows points from each opponent’s original model. It replaces both shapes. A subsequent P1 or P2 roll changes only that player.</td>
+</tr>
+<tr>
+<td>Arena</td>
+<td><strong>Wall scramble</strong> breaks up the portrait screens. <strong>Floor rift</strong> pulls strips of the danger zone into the ring. These require the matching stage textures.</td>
+</tr>
+<tr>
+<td>Sound RAM</td>
+<td><strong>Impact swap</strong> trades fragments of attack and knockdown sounds. <strong>Impact ring</strong> rewrites the samples so each hit resonates at different pitches. Turn the volume down and land a hit after pressing the button.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Undo</strong> rewinds the game for a fighter or sound edit. For the arena it restores the edited texture if the game still has that data. Use <strong>Reset to Clean</strong> if the round has changed.</p>
 <h3 id="Effects-studio-video">Studio video</h3>
 <p>Choose <strong>Instant Effects → Studio video</strong> in the cabin or any game, including games without a custom profile. Turn <strong>Stack</strong> off and try <strong>Pileup</strong>. Pan the camera to see old frames break into moving blocks. <strong>Strong effects can flash or change color rapidly.</strong> Start with a single layer and press <strong>K</strong> to stop.</p>
 <p><img src="docs/screenshots/studio-video.jpg" alt="Pileup folds a synthetic test signal into a tunnel. The seven Studio video pads are on the right." /></p>
@@ -1827,7 +1917,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Recovery-and-shortcuts" data-source-sha256="00b440e9861b38d970b288a4457199388ec4d841895c9ec218aaa192e3ba5b43">
+<section id="Recovery-and-shortcuts" data-source-sha256="f4bf4a455a6915e0da2e45eb760f51fca91ddde3d7a47de5c9a415d5b7aaf210">
 <h1 id="Recovery-and-shortcuts-recovery-and-shortcuts">Recovery and shortcuts</h1>
 <h2 id="Recovery-and-shortcuts-get-back-to-a-playable-state">Get back to a playable state</h2>
 <div class="table"><table>
@@ -1860,6 +1950,7 @@ the draft for review. Do not post it.
 </tr>
 </tbody>
 </table></div>
+<p><strong>Clean Checkpoint Saved</strong> means you can press <strong>R</strong> while the emulator is still running. <strong>Checkpoint on disk</strong> means a disk copy is available. Moving a slider or applying another effect keeps your existing checkpoint even if only one copy succeeded. To replace it, return to a scene you want to keep and choose <strong>Save Checkpoint</strong>.</p>
 <h2 id="Recovery-and-shortcuts-keyboard-controls">Keyboard controls</h2>
 <p>Change these defaults in <strong>Settings</strong>. Keyboard Play keeps <strong>Z</strong> for the PS1 Square button.</p>
 <div class="table"><table>
@@ -2123,7 +2214,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Development" data-source-sha256="0a6b4812781224ad566eac4a2173b8c52f48553b9aadf008ca281a6c5d368d3b">
+<section id="Development" data-source-sha256="5000b1300db588b8d47a7b655e3b5e70928247737960e0362d209c8a55b643e1">
 <h1 id="Development-architecture-and-development">Architecture and development</h1>
 <ul>
 <li><strong>PS1 graphics.</strong> Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.</li>
@@ -2143,7 +2234,8 @@ Node.js Host Server (server.js)
 <p>For the GT2 profile, run <code>node test-support/demo.js 17333 SCUS_944.55</code> to inspect the controls on a synthetic feed. If you have LuaJIT, run <code>luajit test-support/gt2-geometry.lua</code> from the project root to test deformation, recovery and stale data handling on synthetic PS1 memory. Use a real replay to check the visible result.</p>
 <p>For <a href="#Game-profiles-ape-escape">Ape Escape</a>, run <code>luajit test-support/ape-geometry.lua</code> for model, seed and Undo checks on synthetic RAM. The demo can show the buttons but lacks the matching game data. The Lua bridge checks the skeleton and the clean model or an exact recent result. <code>ape-escape.js</code> checks the opening atlas. <code>texture-roll.js</code> selects an active page outside reported framebuffers for the shared texture methods.</p>
 <p>For <a href="#Game-profiles-tomb-raider">Tomb Raider</a>, run <code>luajit test-support/tr1-geometry.lua</code> for synthetic room, model, lighting and recovery tests. In a game, compare the three coordinate values per model vertex separately from the fourth value, which can change even while Lara stands still. Try another roll after Undo and check it against the same seed from the checkpoint.</p>
-<p>Run <code>luajit test-support/sound-ram.lua</code> for the sound bank checks, including the six movement and impact samples at Lara’s Home. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.</p>
+<p>For <a href="#Game-profiles-dead-or-alive">Dead or Alive</a>, run <code>luajit test-support/doa-geometry.lua</code> to check player isolation, model boundaries, slider interaction and Undo on synthetic RAM. The emulator updates the start of each fighter’s main model. Seeded changes skip the first 32 vertices and stop before any array without a verified end. In <code>doa-texture.js</code>, two palette checks identify the arena. The floor and wall have independent originals for rerolls.</p>
+<p>Run <code>luajit test-support/sound-ram.lua</code> for the sound bank checks, including movement sounds at Lara’s Home and the strike and knockdown samples in Dead or Alive. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.</p>
 <h2 id="Development-rebuilding-the-windows-launcher">Rebuilding the Windows launcher</h2>
 <p>Use Windows x64 with .NET Framework 4.8 and run <code>pwsh -File scripts/build-desktop.ps1</code>. Rebuild <code>SCPH-ROT.exe</code> when changing <code>scripts/Desktop.cs</code> or its icon. The launcher verifies its pinned downloads before use. Check the upstream builds and update the SHA-256 values together when changing those URLs.</p>
 <h2 id="Development-rebuilding-the-ps1-programs-optional">Rebuilding the PS1 programs (optional)</h2>

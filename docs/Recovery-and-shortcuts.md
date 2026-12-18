@@ -10,6 +10,8 @@
 | The game just went wrong | **Rewind 3s** tries a recent game state. Use **Reset to Clean (R)** for the checkpoint or load a named save for a specific location. |
 | The emulator froze or crashed | Give Auto-Rescue time to respond if enabled. If recovery fails, reopen the game and load a known good bookmark. Keep normal game saves backed up. |
 
+**Clean Checkpoint Saved** means you can press **R** while the emulator is still running. **Checkpoint on disk** means a disk copy is available. Moving a slider or applying another effect keeps your existing checkpoint even if only one copy succeeded. To replace it, return to a scene you want to keep and choose **Save Checkpoint**.
+
 ## Keyboard controls
 
 Change these defaults in **Settings**. Keyboard Play keeps **Z** for the PS1 Square button.

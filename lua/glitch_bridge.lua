@@ -482,9 +482,10 @@ local function captureUndoSnapshot()
     if state.health.badPcFrames > 4 then return false end
     local ok, slice = state.gt2.snapshot()
     if not ok or not slice then return false end
-    local tr = state.tr1Cache
+    local tr, doa = state.tr1Cache, state.doaCache
     return { saveState = slice, savedAtFrame = state.frameCount,
-        restoreRolls = tr and tr.saveRolls and tr.saveRolls(tr) }
+        restoreRolls = (tr and tr.saveRolls and tr.saveRolls(tr))
+            or (state.saveDoaRolls and state.saveDoaRolls(doa)) }
 end
 
 local function commitUndoSnapshot(entry)
@@ -1208,6 +1209,10 @@ PCSX.WebServer.Handlers['history_state'] = wrapHandler(function(req)
     if not entry or entry.id ~= id then return fail('That history frame has expired.') end
     local ok, err = state.gt2.loadHistory(entry.saveState)
     if not ok or err == false then return fail('Could not load the saved PS1 frame.') end
+    -- The same fighter descriptors can refer to a different saved variation.
+    -- Rebuild from the loaded frame even when it predates the first roll.
+    state.doaCache.key = ''
+    if entry.restoreRolls then entry.restoreRolls() end
     if op == 'restore' then
         state.live.enabled = false
         state.frozen, state.frozenCount = {}, 0
@@ -2086,6 +2091,10 @@ local function scanDoaFighterTable(mem, u32, i16, tableOff, seenGlobal)
     end
     local nb = #banks
     for i = 1, nb do
+        -- The game animates the first 32 vertices of the main fighter model.
+        -- Sliders, legacy loops, seeded edits and resets must agree on this
+        -- boundary even before the first seeded edit has been applied.
+        banks[i].skip = i == 1 and banks[i].numVerts >= 96 and 32 or 0
         if i == 1 then
             banks[i].role = 'body'
         elseif nb >= 4 and i == nb then
@@ -2150,6 +2159,7 @@ local function ensureDoaCache()
         end
     end
 
+    local previous = state.doaCache
     state.doaCache = {
         key = key,
         p1Banks = p1Banks,
@@ -2159,6 +2169,7 @@ local function ensureDoaCache()
         skelPtr = skelPtr,
         skelBones = skelBones,
     }
+    if previous.recoverRolls then previous.recoverRolls(previous,state.doaCache) end
     return true
 end
 
@@ -2185,29 +2196,37 @@ local function restoreDoaGeometry()
     resetDoaSlidersState()
     local cache = state.doaCache
     if not cache or (cache.p1VertTotal + cache.p2VertTotal == 0) then return false end
+    if cache.validateRolls and not cache.validateRolls(cache) then return false end
     local mem = getMem()
     local i16 = ffi.cast('int16_t*', mem)
     for _, list in ipairs({ cache.p1Banks, cache.p2Banks }) do
         for _, bk in ipairs(list) do
-            if bk.numVerts > 0 then
-                ffi.copy(mem + bk.off, bk.origVerts, bk.numVerts * 8)
+            if bk.numVerts > 0 and (not cache.rollKey or cache.legacyTouched or bk.rolled) then
+                local skip = bk.skip
+                ffi.copy(mem + bk.off + skip*8, bk.origVerts + skip*4, (bk.numVerts-skip)*8)
                 ffi.copy(bk.baseVerts, bk.origVerts, bk.numVerts * 8)
+                bk.rolled = nil
             end
         end
     end
+    if cache.rollKey and not cache.legacyTouched then return true end
     for _, bn in ipairs(cache.skelBones) do
         local bi = bn.off / 2
         i16[bi] = bn.ox; i16[bi + 1] = bn.oy; i16[bi + 2] = bn.oz
         bn.bx = bn.ox; bn.by = bn.oy; bn.bz = bn.oz
     end
+    cache.legacyTouched = nil
     return true
 end
 
 local function applyDoaGlitch(mode, strength, phase, stackMode)
+    local guard = state.doaCache.validateRolls
+    if guard and not guard(state.doaCache) then return false, 'Dead or Alive match changed.' end
     if not ensureDoaCache() then
         return false, 'Dead or Alive fighters not loaded yet (enter a fight or Training arena first!)'
     end
     local cache = state.doaCache
+    cache.legacyTouched = true
     local mem = getMem()
     local i16 = ffi.cast('int16_t*', mem)
     strength = clamp(tonumber(strength) or 58, 1, 100)
@@ -2250,7 +2269,7 @@ local function applyDoaGlitch(mode, strength, phase, stackMode)
                 local vBase = bk.off / 2
                 local src = shouldStack and bk.baseVerts or bk.origVerts
                 local nv = bk.numVerts
-                for v = 0, nv - 1 do
+                for v = bk.skip, nv - 1 do
                     local idx = v * 4
                     local h = bit.band(v * 2654435761 + bIdx * 374761393 + fIdx * 97, 0xFF)
                     if h < math.floor(amp * 215) then
@@ -2337,7 +2356,7 @@ local function applyDoaGlitch(mode, strength, phase, stackMode)
         for bIdx, bk in ipairs(list) do
             local vBase = bk.off / 2
             local src = isLiveLoop and bk.baseVerts or (shouldStack and bk.baseVerts or bk.origVerts)
-            for v = 0, bk.numVerts - 1 do
+            for v = bk.skip, bk.numVerts - 1 do
                 local idx = v * 4
                 local ox, oy, oz = src[idx], src[idx + 1], src[idx + 2]
                 if isWave then
@@ -2362,7 +2381,7 @@ local function applyDoaGlitch(mode, strength, phase, stackMode)
                     if shouldStack then bk.baseVerts[idx] = nx; bk.baseVerts[idx + 1] = ny; bk.baseVerts[idx + 2] = nz end
                 end
             end
-            touched = touched + bk.numVerts
+            touched = touched + bk.numVerts - bk.skip
         end
     end
     return true, touched
@@ -2397,30 +2416,38 @@ function setDoaSliders(p1Warp, p2Warp, skelStretch, bodyScale, limbScale, lightB
     ds.dirty = true
 end
 
-function tickDoaSliders()
+function tickDoaSliders(only)
     local ds = state.doaSliders
     if not ds.active and not ds.dirty then return end
     local geomActive = (ds.p1Warp > 0 or ds.p2Warp > 0 or ds.skelStretch > 0
         or ds.bodyScale ~= 100 or ds.limbScale ~= 100)
     local needsAnim = (ds.p1Warp > 0 or ds.p2Warp > 0 or ds.skelStretch > 0)
-    if not ds.dirty and (not needsAnim or (state.frameCount % 2) ~= 0) then return end
+    if not only and not ds.dirty and (not needsAnim or (state.frameCount % 2) ~= 0) then return end
+    if only and not geomActive then return end
     if not geomActive and not ds.wasGeomActive then
         ds.dirty = false
         return
     end
+    local guard = state.doaCache.validateRolls
+    if guard and not guard(state.doaCache) then return end
     if not ensureDoaCache() then return end
 
     local cache = state.doaCache
+    if not only then cache.legacyTouched = true end
     local mem = getMem()
     local i16 = ffi.cast('int16_t*', mem)
-    if needsAnim then ds.phase = ds.phase + 1 end
+    if needsAnim and not only then ds.phase = ds.phase + 1 end
     local ph = ds.phase
-    ds.dirty = false
+    if not only then ds.dirty = false end
 
     if not geomActive then
         for _, list in ipairs({ cache.p1Banks, cache.p2Banks }) do
             for _, bk in ipairs(list) do
-                if bk.numVerts > 0 then ffi.copy(mem + bk.off, bk.origVerts, bk.numVerts * 8) end
+                if bk.numVerts > 0 then
+                    local skip = bk.skip
+                    local source = bk.rolled and bk.baseVerts or bk.origVerts
+                    ffi.copy(mem + bk.off + skip*8, source + skip*4, (bk.numVerts-skip)*8)
+                end
             end
         end
         for _, bn in ipairs(cache.skelBones) do
@@ -2436,13 +2463,15 @@ function tickDoaSliders()
     local function applyFighterBanks(banks, warpVal, seedOff)
         local wAmp = (warpVal / 100.0) * 145.0
         for bIdx, bk in ipairs(banks) do
+            if only and bIdx == #banks then break end
             local vBase = bk.off / 2
-            local orig = bk.origVerts
+            local orig = bk.rolled and bk.baseVerts or bk.origVerts
+            local skip = bk.skip
             local scale = clamp(bodyMul * ((bk.role == 'limb') and limbMul or 1.0), 0.35, 2.55)
             if scale == 1.0 and wAmp == 0 then
-                ffi.copy(mem + bk.off, orig, bk.numVerts * 8)
+                ffi.copy(mem + bk.off + skip*8, orig + skip*4, (bk.numVerts-skip)*8)
             else
-                for v = 0, bk.numVerts - 1 do
+                for v = skip, bk.numVerts - 1 do
                     local idx = v * 4
                     local ox = orig[idx] * scale
                     local oy = orig[idx + 1] * scale
@@ -2462,8 +2491,9 @@ function tickDoaSliders()
         end
     end
 
-    applyFighterBanks(cache.p1Banks, ds.p1Warp, 0.0)
-    applyFighterBanks(cache.p2Banks, ds.p2Warp, 2.3)
+    if only ~= 2 then applyFighterBanks(cache.p1Banks, ds.p1Warp, 0.0) end
+    if only ~= 1 then applyFighterBanks(cache.p2Banks, ds.p2Warp, 2.3) end
+    if only then return end
 
     local sAmp = (ds.skelStretch / 100.0) * 380.0
     for idx, bn in ipairs(cache.skelBones) do
@@ -3701,7 +3731,10 @@ function clearAllCircuitModules(restore)
     c.hwMods.spuMono = false
     applyHardwareMods()
     state.tr1Cache.key = ''
-    state.doaCache.key = ''
+    -- Replacing the circuit rack leaves independent fighter controls running.
+    -- Re-parsing their animated RAM as a new baseline would compound the warp.
+    -- Actual state loads (restore=false) still invalidate the fighter cache.
+    if not restore or not state.doaCache.legacyTouched then state.doaCache.key = '' end
     state.germsCache.key = ''
     if c.dmaBp then
         pcall(function() c.dmaBp:remove() end)
@@ -5051,7 +5084,7 @@ end
 -- copy of this frame's state, keeping the original slice intact for Undo.
 do
     local sampleModes = { splice=true, ['repeat']=true, reverse=true, texture=true,
-        tr1_scratch='tr1', tr1_chime='tr1' }
+        tr1_scratch='tr1', tr1_chime='tr1', doa_exchange='doa', doa_ring='doa' }
     local bankSize = 0x80000
 
     -- PCSX.getSaveStateProtoSchema(): SaveState.spu (6), SPU.ram (1), SPU.ports (2).
@@ -5136,17 +5169,25 @@ do
         {0x1380, 24, 0x78d0b7b8}, {0x1510, 34, 0x6fa1d359},
         {0x51b0, 34, 0x3656200a}, {0xb050, 127, 0xb8fd9f93},
     }
-    local function movementBank(slice, ram, runs)
+    -- US Tina vs Bass: voice starts during the punches and kick, followed
+    -- by the knockdown. Each run has a loop-start marker in block two.
+    local strikes = {
+        {0xfb90, 123, 0x8673a41d}, {0x1010, 161, 0xfd1d5edf},
+        {0x24e0, 124, 0xa379b155}, {0x13440, 74, 0x8eea333a},
+        {0xdb60, 265, 0x4456888e}, {0xd310, 132, 0x7ef613da},
+    }
+    local function profileBank(slice, ram, runs, layout, marker)
         local original = ffi.cast('const uint8_t*', slice.data)+ram
         local found, targets = {}, {}
         for _, run in ipairs(runs) do found[run.start] = run.blocks end
-        for _, entry in ipairs(movement) do
+        for _, entry in ipairs(layout) do
             local start, size, signature = unpack(entry)
             if found[start] ~= size then return end
             local last = start+16*(size-1)
             if original[last+1] ~= 1 then return end
             for j=0,15 do if original[start+j] ~= 0 then return end end
-            for at=start+16,last-16,16 do
+            if original[start+17] ~= marker then return end
+            for at=start+32,last-16,16 do
                 if original[at+1] ~= 0 then return end
             end
             local hash = 0
@@ -5191,6 +5232,55 @@ do
         end
     end
 
+    local function rewriteStrike(original, data, runs, index, mode, count, cut, random)
+        local run = runs[index]
+        if mode == 'doa_exchange' then
+            -- Trade bursts between the attack and knockdown groups. Read
+            -- only from the unmodified bank and retain the owner's flags.
+            local group = index <= 3 and 4 or 1
+            local burst = 12+random(39)
+            local donor, base
+            for i=0,count-1 do
+                if i%burst == 0 then
+                    donor = runs[group+random(3)]
+                    base = random(donor.blocks)
+                end
+                local source = donor.start+16*((base+i%burst)%donor.blocks)
+                local at = run.start+16*((cut+i)%run.blocks)
+                data[at] = original[source]
+                ffi.copy(data+at+2, original+source+2, 14)
+            end
+            return
+        end
+
+        -- Each strike excites two short feedback delays. Pack their ringing
+        -- response back into the sample itself, with no predictor or new loop.
+        local function delay(period, feedback)
+            local taps, pos = {}, 0
+            return function(x)
+                local y = math.max(-12,math.min(12,x+feedback*(taps[pos] or 0)))
+                taps[pos] = y
+                pos = (pos+1)%period
+                return y
+            end
+        end
+        local a, b = delay(9+random(43),0.985), delay(7+random(61),-0.975)
+        local function ring(n)
+            local x = n < 8 and n or n-16
+            local y = math.floor((a(x)+b(x))*0.38+0.5)
+            return math.max(-7,math.min(7,y))%16
+        end
+        for i=0,count-1 do
+            local at = run.start+16*((cut+i)%run.blocks)
+            data[at] = 1
+            for j=2,15 do
+                local byte = original[at+j]
+                local low = ring(byte%16)
+                data[at+j] = low+16*ring(math.floor(byte/16))
+            end
+        end
+    end
+
     local function rewrite(slice, ram, runs, mode, seed, strength)
         local original = ffi.cast('const uint8_t*', slice.data)+ram
         local data = ffi.new('uint8_t[?]', bankSize)
@@ -5208,10 +5298,14 @@ do
             return bit.band(seed,0x7fffffff)%n
         end
         local changed = 0
-        if sampleModes[mode] == 'tr1' then
-            for _, run in ipairs(runs) do
+        if sampleModes[mode] == 'tr1' or sampleModes[mode] == 'doa' then
+            for index, run in ipairs(runs) do
                 local count = math.max(1, math.floor(run.blocks*strength/100))
-                rewriteMovement(original, data, run, mode, count, random(run.blocks), random)
+                if sampleModes[mode] == 'doa' then
+                    rewriteStrike(original, data, runs, index, mode, count, random(run.blocks), random)
+                else
+                    rewriteMovement(original, data, run, mode, count, random(run.blocks), random)
+                end
                 changed = changed+count
             end
             if slice.data then return ffi.string(data,bankSize), changed end
@@ -5272,6 +5366,10 @@ do
             return jsonResponse('{"ok":false,"error":"Invalid sound RAM edit."}', '400 Bad Request')
         end
         local tomb = sampleModes[p.mode] == 'tr1'
+        local doa = sampleModes[p.mode] == 'doa'
+        if doa and detectDiscSerial() ~= 'SLUS_006.06' then
+            return jsonResponse('{"ok":false,"error":"Requires Dead or Alive (USA), SLUS_006.06."}', '409 Conflict')
+        end
         if tomb and detectDiscSerial() ~= 'SLUS_001.52' then
             return jsonResponse('{"ok":false,"error":"Requires Tomb Raider (USA), SLUS_001.52."}', '409 Conflict')
         end
@@ -5284,8 +5382,13 @@ do
         if not ram then
             return jsonResponse('{"ok":false,"error":"No compatible sound bank. Trigger a sound in the game and try again."}', '409 Conflict')
         end
-        if tomb then
-            runs = movementBank(slice, ram, runs)
+        if doa then
+            runs = profileBank(slice, ram, runs, strikes, 4)
+            if not runs then
+                return jsonResponse('{"ok":false,"error":"Strike samples do not match. Try Tina vs Bass in Dead or Alive (USA)."}', '409 Conflict')
+            end
+        elseif tomb then
+            runs = profileBank(slice, ram, runs, movement, 0)
             if not runs then
                 return jsonResponse('{"ok":false,"error":"Movement samples do not match. Try Lara\'s Home in Tomb Raider (USA) v1.1."}', '409 Conflict')
             end
@@ -6673,6 +6776,270 @@ PCSX.WebServer.Handlers['tr1_sliders'] = wrapHandler(function(req)
         ts.wallMelt, ts.worldWave, ts.lightBias, ts.laraWarp, ts.headScale, ts.propWarp, ts.lightPulse
     ))
 end)
+
+do
+    local doaModes = {p1_fan=1, p2_fan=2, p1_knot=1, p2_knot=2, crossover=3}
+    local bankKeys = {'p1Banks','p2Banks'}
+
+    -- Each row points into a 0x42 model. The model's third word gives the
+    -- relative vertex address; the next header supplies the exact end. The
+    -- terminal bank lacks that boundary, so leave it out of seeded edits.
+    local function layout(mem, cache)
+        if detectDiscSerial() ~= 'SLUS_006.06' then return end
+        local u32, i16 = ffi.cast('uint32_t*',mem), ffi.cast('int16_t*',mem)
+        local function ptr(off) return u32[off/4] - 0x80000000 end
+        local rig = ptr(0x5dcc8)
+        if rig < 0x80000 or rig+2048 > 0x100000 or rig%4 ~= 0
+            or rig ~= cache.skelPtr-0x80000000 or #cache.skelBones < 16 then return end
+        local signature = {ffi.string(mem+0x5dcc8,4)}
+        for player,t in ipairs({0x102868,0x102da0}) do
+            local banks = cache[bankKeys[player]]
+            local low = player == 1 and 0x110000 or ptr(0x102da0+16)
+            local high = player == 1 and ptr(0x102da0+16) or RAM_SIZE
+            if low < 0x110000 or high > RAM_SIZE or low >= high then return end
+            local head, vertices, index, nextGroup, groups = 0,0,0,0,0
+            for i=0,20 do
+                local row = t+i*24
+                local h, group = ptr(row+16),ptr(row+20)
+                if h < low or h%4 ~= 0 or h+16 > high or u32[h/4] ~= 0x42 then return end
+                local descriptors = u32[h/4+1]
+                if descriptors < 24 or descriptors > 1024 or h+descriptors > high then return end
+                if h ~= head then
+                    if index > 0 then
+                        local b = banks[index]
+                        if not b or b.off ~= vertices or b.numVerts < 6 or b.numVerts > 480
+                            or h ~= vertices+b.numVerts*8 or nextGroup ~= head+u32[head/4+1]
+                            or groups ~= u32[head/4+3] then return end
+                        for k=0,b.numVerts-1 do
+                            if i16[vertices/2+k*4+3] ~= 0 then return end
+                        end
+                    end
+                    head, vertices, index = h, h+u32[h/4+2], index+1
+                    if vertices%4 ~= 0 or vertices < h+descriptors or vertices+48 > high then return end
+                    nextGroup, groups = h+16,0
+                    -- The first model has an extra root group before slot zero.
+                    if i == 0 then
+                        nextGroup = nextGroup+4+4*u32[nextGroup/4]
+                        groups = 1
+                    end
+                    signature[#signature+1] = ffi.string(mem+h,descriptors)
+                end
+                if group ~= nextGroup or group+8 > h+descriptors or ptr(row+24) ~= vertices
+                    or (i == 0 and ptr(row) ~= vertices) then return end
+                local count = u32[group/4]
+                if count < 1 or count > 32 then return end
+                nextGroup = group+4+count*4
+                groups = groups+1
+                if nextGroup > h+descriptors then return end
+            end
+            if index < 3 or not banks[1] or banks[1].numVerts < 96 or #banks ~= index
+                or banks[index].off ~= vertices or vertices+banks[index].numVerts*8 > high
+                or nextGroup ~= head+u32[head/4+1] or groups ~= u32[head/4+3]
+                or u32[t/4+21*6+4] ~= 0 then return end
+            signature[#signature+1] = ffi.string(mem+t,28*24)
+        end
+        return table.concat(signature)
+    end
+
+    local function validateRolls(c)
+        return c.rollKey == layout(ffi.cast('uint8_t*',getMem()),c)
+    end
+    local function sameBank(b,other)
+        local skip = b.skip
+        local n = (b.numVerts-skip)*8
+        return ffi.string(b.baseVerts+skip*4,n) == ffi.string(other+skip*4,n)
+    end
+    local function recoverRolls(old,c)
+        if old.rollKey ~= layout(ffi.cast('uint8_t*',getMem()),c) then return end
+        for _,k in ipairs(bankKeys) do
+            for i,b in ipairs(c[k]) do
+                local prior = old[k][i]
+                if prior and prior.rolled and prior.off == b.off and prior.numVerts == b.numVerts
+                    and sameBank(prior,b.origVerts) then
+                    b.origVerts, b.rolled = prior.origVerts, true
+                    c.rollKey, c.validateRolls = old.rollKey, validateRolls
+                    c.recoverRolls = recoverRolls
+                end
+            end
+        end
+    end
+    -- Legacy controls can already be animating when the first roll takes
+    -- its Undo snapshot. Capture their source before installing the roll.
+    function state.saveDoaRolls(c)
+        if not c.rollKey and not c.legacyTouched then return end
+        local key = layout(ffi.cast('uint8_t*',getMem()),c)
+        if not key or (c.rollKey and c.rollKey ~= key) then return end
+        local saved = {}
+        for _,k in ipairs(bankKeys) do
+            for i,b in ipairs(c[k]) do
+                if b.rolled or c.legacyTouched then
+                    saved[#saved+1] = {key=k,index=i,off=b.off,rolled=b.rolled,
+                        clean=ffi.string(b.origVerts,b.numVerts*8), base=ffi.string(b.baseVerts,b.numVerts*8)}
+                end
+            end
+        end
+        if #saved == 0 then return end
+        -- Active sliders also alter the unrolled banks and skeleton. The
+        -- emulator snapshot contains the animation frame, not its baseline.
+        local bones
+        if c.legacyTouched then
+            bones = {}
+            for i,b in ipairs(c.skelBones) do
+                bones[i] = {off=b.off,ox=b.ox,oy=b.oy,oz=b.oz,bx=b.bx,by=b.by,bz=b.bz}
+            end
+        end
+        return function()
+            state.doaCache.key = ''
+            if not ensureDoaCache() then return end
+            local fresh = state.doaCache
+            if layout(ffi.cast('uint8_t*',getMem()),fresh) ~= key then return end
+            if bones then
+                if #bones ~= #fresh.skelBones then return end
+                for i,b in ipairs(bones) do if b.off ~= fresh.skelBones[i].off then return end end
+            end
+            for _,slot in ipairs(saved) do
+                local b = fresh[slot.key][slot.index]
+                if not b or b.off ~= slot.off or b.numVerts*8 ~= #slot.base then return end
+            end
+            for _,slot in ipairs(saved) do
+                local b = fresh[slot.key][slot.index]
+                ffi.copy(b.origVerts,slot.clean,#slot.clean)
+                ffi.copy(b.baseVerts,slot.base,#slot.base)
+                b.rolled = slot.rolled
+            end
+            if bones then
+                -- History frames can be revisited. Keep the captured bone
+                -- coordinates independent of the mutable, live skeleton.
+                for i,b in ipairs(bones) do
+                    local live = fresh.skelBones[i]
+                    live.ox, live.oy, live.oz = b.ox, b.oy, b.oz
+                    live.bx, live.by, live.bz = b.bx, b.by, b.bz
+                end
+                fresh.legacyTouched = true
+            end
+            fresh.rollKey, fresh.validateRolls = key, validateRolls
+            fresh.recoverRolls = recoverRolls
+        end
+    end
+
+    local function shape(mode, b, skip, donors, random, amp, active)
+        local out = ffi.new('int16_t[?]',b.numVerts*4)
+        local src = b.origVerts
+        ffi.copy(out,src,b.numVerts*8)
+        if not active then return out end
+        local axis = random(3)
+        local phase = random(6283)/1000
+        local pitch = (random(2)*2-1)*(2+random(4))
+        local width = 9+random(27)
+        local radius = 210+random(280)
+        local split = 2+random(4)
+        local shift = random(width*split)
+        local donor = donors[1+random(#donors-1)]
+        local start = donor.skip
+        local pivot = random(donor.numVerts-start)
+        local function coord(x) return clamp(math.floor(x+0.5),-2200,2200) end
+        for v=skip,b.numVerts-1 do
+            local i=v*4
+            local a,d,e = i+axis,i+(axis+1)%3,i+(axis+2)%3
+            local x,y,z = src[a],src[d],src[e]
+            local u,w,q = x,y,z
+            local strip = math.floor((v+shift)/width)
+            if mode == 'crossover' then
+                -- Interleave strips of the opponent's pristine local mesh.
+                -- Use both clean banks even when both are about to change.
+                if strip%3 ~= 1 then
+                    local at = (start+(pivot+v*pitch)%(donor.numVerts-start))*4
+                    local other = donor.origVerts
+                    local reach = strip%3 == 0 and 3.8 or -2.4
+                    u,w,q = other[at]*reach,other[at+1]*reach,other[at+2]*reach
+                end
+            elseif mode == 'p1_fan' or mode == 'p2_fan' then
+                -- Spread linked sections around the joint. Faces crossing a
+                -- section boundary stretch between the displaced fragments.
+                local part = strip%split
+                local angle = phase+part*6.283185/split
+                local r = radius*(part%2 == 0 and 2.4 or 1.3)
+                local co,si = math.cos(angle),math.sin(angle)
+                u = (x+r)*co-z*si
+                w = y+(part-(split-1)/2)*pitch*64
+                q = (x+r)*si+z*co
+            else
+                -- Bend coordinates around a torus knot, with the fighter's
+                -- own section depth controlling turns and tube thickness.
+                local angle = phase+y*0.006+(strip%split)*0.72
+                local r = radius+(x+radius*0.72)*math.cos(pitch*angle)
+                u = r*math.cos(2*angle)
+                w = (radius+z)*math.sin(pitch*angle)
+                q = r*math.sin(2*angle)
+            end
+            out[a],out[d],out[e] = coord(x+(u-x)*amp),coord(y+(w-y)*amp),coord(z+(q-z)*amp)
+        end
+        return out
+    end
+
+    PCSX.WebServer.Handlers['doa_roll'] = wrapHandler(function(req)
+        local p = parseParams(req)
+        local target, seed, strength = doaModes[p.mode], tonumber(p.seed), tonumber(p.strength)
+        if not target or not seed or seed%1 ~= 0 or seed < 1 or seed > 4294967295
+            or not strength or strength%1 ~= 0 or strength < 1 or strength > 100 then
+            return jsonResponse('{"ok":false,"error":"Invalid fighter mode, seed or strength."}', '400 Bad Request')
+        end
+        local function unavailable()
+            return jsonResponse('{"ok":false,"error":"Enter a live Dead or Alive match on the US disc first."}', '409 Conflict')
+        end
+        if detectDiscSerial() ~= 'SLUS_006.06' then return unavailable() end
+        local ss = PCSX.GPU.takeScreenShot()
+        if not ss or ss.width ~= 512 or ss.height ~= 480 or tonumber(ss.bpp) ~= 0
+            or not ensureDoaCache() then return unavailable() end
+        local mem = ffi.cast('uint8_t*', getMem())
+        local c = state.doaCache
+        local key = layout(mem,c)
+        if not key or (c.rollKey and key ~= c.rollKey) then return unavailable() end
+        local function random(n)
+            seed = bit.bxor(seed,bit.lshift(seed,13))
+            seed = bit.bxor(seed,bit.rshift(seed,17))
+            seed = bit.bxor(seed,bit.lshift(seed,5))
+            return (seed%4294967296)%n
+        end
+        local plans, affected = {}, 0
+        for player,k in ipairs(bankKeys) do
+            if target == 3 or target == player then
+                local banks = c[k]
+                local other = c[bankKeys[3-player]]
+                for index=1,#banks-1 do
+                    local b = banks[index]
+                    local skip = b.skip
+                    local active = index == 1 or random(4) ~= 0
+                    local out = shape(p.mode,b,skip,other,random,strength/100,active)
+                    if not sameBank(b,out) then
+                        plans[#plans+1] = {bank=b,skip=skip,out=out}
+                        affected = affected+b.numVerts-skip
+                    end
+                end
+            end
+        end
+        if affected == 0 then
+            return jsonResponse('{"ok":false,"error":"That fighter variation is active. Change seed or strength."}', '409 Conflict')
+        end
+        if parseBool(p.checkOnly,false) then return jsonResponse('{"ok":true}') end
+        local before = captureUndoSnapshot()
+        if not before then
+            return jsonResponse('{"ok":false,"error":"Could not save an undo point. Wait for gameplay to resume."}', '409 Conflict')
+        end
+        c.rollKey, c.validateRolls = key, validateRolls
+        c.recoverRolls = recoverRolls
+        for _,item in ipairs(plans) do
+            local b, skip = item.bank, item.skip
+            local n = (b.numVerts-skip)*8
+            ffi.copy(b.baseVerts+skip*4,item.out+skip*4,n)
+            ffi.copy(mem+b.off+skip*8,item.out+skip*4,n)
+            b.rolled = true
+        end
+        if state.doaSliders.active then tickDoaSliders(target) end
+        commitUndoSnapshot(before)
+        return jsonResponse(string.format('{"ok":true,"affected":%d,"undoStamp":%d}',affected,state.undoStamp))
+    end)
+end
 
 PCSX.WebServer.Handlers['doa_status'] = wrapHandler(function()
     local ok = ensureDoaCache()

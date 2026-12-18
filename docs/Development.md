@@ -25,7 +25,9 @@ For [Ape Escape](Game-profiles.md#ape-escape), run `luajit test-support/ape-geom
 
 For [Tomb Raider](Game-profiles.md#tomb-raider), run `luajit test-support/tr1-geometry.lua` for synthetic room, model, lighting and recovery tests. In a game, compare the three coordinate values per model vertex separately from the fourth value, which can change even while Lara stands still. Try another roll after Undo and check it against the same seed from the checkpoint.
 
-Run `luajit test-support/sound-ram.lua` for the sound bank checks, including the six movement and impact samples at Lara’s Home. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.
+For [Dead or Alive](Game-profiles.md#dead-or-alive), run `luajit test-support/doa-geometry.lua` to check player isolation, model boundaries, slider interaction and Undo on synthetic RAM. The emulator updates the start of each fighter’s main model. Seeded changes skip the first 32 vertices and stop before any array without a verified end. In `doa-texture.js`, two palette checks identify the arena. The floor and wall have independent originals for rerolls.
+
+Run `luajit test-support/sound-ram.lua` for the sound bank checks, including movement sounds at Lara’s Home and the strike and knockdown samples in Dead or Alive. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.
 
 ## Rebuilding the Windows launcher
 

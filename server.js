@@ -26,6 +26,7 @@ const QuickEffects = require('./public/quick-effects');
 const ChaosEffects = require('./public/chaos-effects');
 const GT2Signal = require('./public/gt2-signal');
 const ape = require('./ape-escape');
+const doa = require('./doa-texture');
 const textureRoll = require('./texture-roll');
 const studioSignal = GT2Signal.create();
 const buildAtStartup = require('./studio-build').studioBuild();
@@ -719,7 +720,9 @@ async function saveFullCheckpoint(slot = 0) {
 }
 
 async function ensureCheckpoint() {
-  if (engine.hasCheckpoint && engine.hasDiskCheckpoint) return false;
+  // Either copy can restore the starting scene. Retrying a partial save on
+  // a later slider change would replace the good copy with corrupted RAM.
+  if (engine.hasCheckpoint || engine.hasDiskCheckpoint) return false;
   try {
     const result = await saveFullCheckpoint(0);
     return result.ok || result.diskSaved;
@@ -2969,6 +2972,10 @@ const server = http.createServer(async (req, res) => {
 async function runMemoryPreset(preset, stack, body) {
   const session = engine.sessionId, profile = engine.activeProfile.id, serial = engine.discSerial;
   const { type, mode, variable } = preset.action;
+  const atlas = type === 'doa_texture' ? doa : type.startsWith('ape_') ? ape : null;
+  // Ape Escape shares a terrain sheet. DOA's floor and video wall occupy
+  // separate pages and can be rerolled independently in the same match.
+  const atlasKey = type === 'doa_texture' ? mode : 'terrain';
   const variation = variable ? {
     seed: body.seed === undefined ? crypto.randomInt(1, 0x100000000) : body.seed,
     strength: body.strength === undefined ? 85 : body.strength,
@@ -2990,8 +2997,8 @@ async function runMemoryPreset(preset, stack, body) {
     const { freshScan, gpuInfo } = await refreshGameProfileAndVram(true);
     verify();
     const frame = engine.latestFrame;
-    if (type !== 'texture_roll') {
-      ape.checkScene(frame, freshScan && gpuInfo);
+    if (atlas) {
+      atlas.checkScene(frame, freshScan && gpuInfo);
       return gpuInfo;
     }
     if (!freshScan || frame?.bpp !== 0 || frame.width !== gpuInfo.dispW || frame.height !== gpuInfo.dispH ||
@@ -3000,7 +3007,7 @@ async function runMemoryPreset(preset, stack, body) {
     }
     return { ...gpuInfo, framebuffers:[...gpuInfo.framebuffers, ...getScreenFbRects()] };
   }
-  const native = type === 'ape_glitch' || type === 'tr1_roll' || type === 'spu_glitch';
+  const native = ['ape_glitch', 'tr1_roll', 'doa_roll', 'spu_glitch'].includes(type);
   async function bridge(checkOnly) {
     verify();
     const result = await pcsxLua(type, { mode, ...variation, checkOnly:checkOnly ? 1 : 0 });
@@ -3015,7 +3022,8 @@ async function runMemoryPreset(preset, stack, body) {
     const vram = await getRawVram();
     verify();
     if (type === 'texture_roll') return textureRoll.prepare(mode, gpu, vram, undo, variation);
-    return ape.prepare(mode, gpu, vram, undo, variation, engine.apeAtlas?.session === session ? engine.apeAtlas : null);
+    const cache = engine.atlases?.session === session ? engine.atlases.targets.get(atlasKey) : null;
+    return atlas.prepare(mode, gpu, vram, undo, variation, cache);
   }
   // A failed preflight must not clear live layers or save a new checkpoint.
   if (type === 'ape_glitch') await scan();
@@ -3038,15 +3046,16 @@ async function runMemoryPreset(preset, stack, body) {
     const { x, y, width, height } = change.rect;
     await postVramRect(x, y, width, height, change.data);
     verify();
-    if (type === 'ape_texture' && variable) {
-      if (!engine.apeAtlas || engine.apeAtlas.session !== session) engine.apeAtlas = {session, recent:[]};
-      const cache = engine.apeAtlas;
-      // Accept a new roll only on the exact bytes we previously wrote.
-      if (!undo) {
-        cache.clean = change.clean;
-        cache.recent.unshift(change.data);
-        cache.recent.length = Math.min(cache.recent.length, 8);
-      }
+    if (atlas && variable) {
+      if (engine.atlases?.session !== session) engine.atlases = { session, targets:new Map() };
+      const targets = engine.atlases.targets;
+      const cache = targets.get(atlasKey) || { recent:[] };
+      // Undo can bring back a roll older than the eight recent uploads.
+      // Restore its source too, once the emulator accepts the exact bytes.
+      cache.clean = undo ? undo.clean : change.clean;
+      cache.recent.unshift(change.data);
+      cache.recent.length = Math.min(cache.recent.length, 8);
+      targets.set(atlasKey, cache);
     }
     return change;
   }

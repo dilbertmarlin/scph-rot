@@ -29,7 +29,7 @@ To change a texture in the game, open **Advanced → Studio → Effects → Surf
 
 **[Chaos mode](https://github.com/dilbertmarlin/scph-rot/wiki/Effects#chaos-mode)** mixes effects on a timer or to music. Open **Studio → Chaos**, choose **Roll once** and lock a favorite video layer. Its trails keep moving as you reroll the others. Strong effects can flash. Press **K** to stop.
 
-**Want a different result every time?** Save a checkpoint and open **Advanced → Studio → Effects → Instant Effects**. Each press in **Corrupt** or **Sound RAM** rolls a new seed. In [Tomb Raider (US)](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles#tomb-raider), combine **Room fold** and **Pitch steps** at Lara’s Home. Turn the volume down and run across the room. [Watch all five game profiles in action](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles).
+**Want a different result every time?** Save a checkpoint and open **Advanced → Studio → Effects → Instant Effects**. Each press in **Corrupt** or **Sound RAM** rolls a new seed unless you lock it. Turn down the volume. Try **Room fold** with **Pitch steps** in [Tomb Raider](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles#tomb-raider) or **Mesh crossover** with **Impact ring** in [Dead or Alive](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles#dead-or-alive) on the US discs. [Watch all five game profiles in action](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles).
 
 ## Help us map more PS1 games
 

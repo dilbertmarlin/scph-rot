@@ -45,7 +45,7 @@ A recognized game adds controls below the monitor and named memory targets. Othe
 | --- | --- | --- |
 | [Ape Escape](Game-profiles.md#ape-escape) · `SCUS_944.23` | Save a checkpoint by the first waterfall. Choose **Corrupt → Mesh stretch**, jump and press **Mesh stretch** again. Try **Sound RAM → Reverse grains** at low volume. | **Undo** the sound first. Another **Undo** restores the previous mesh and moment. |
 | [Tomb Raider](Game-profiles.md#tomb-raider) · `SLUS_001.52` | At Lara’s Home, try **Corrupt → Room fold**, then **Mesh coil**. Roll the room again while Lara runs. Add **Sound RAM → Pitch steps** at low volume. | **U** undoes one edit. **R** restores the clean checkpoint, including sound. |
-| Dead or Alive · `SLUS_006.06` | In a fight, raise **Fighter 1 Warp** while leaving **Fighter 2 Warp** at zero. Toggle **Arena Wave** to move the stage. | **Reset DOA** |
+| [Dead or Alive](Game-profiles.md#dead-or-alive) · `SLUS_006.06` | In the arena with portrait screens, try **P1 • Mesh fan** and **Floor rift**. Open **Sound RAM → Impact swap** and land a hit at low volume. | **Reset DOA** restores fighter geometry. **R** restores the arena and sound as well. |
 | Germs · `SLPS_021.07` | On a street, try **TPage / VRAM Bleed** and **CLUT Palette Rot** separately. Change **Camera FOV** to stretch the view. | **Reset Germs** |
 | Gran Turismo 2 · `SCUS_944.55`, `SCUS_944.88` | Save a checkpoint. In the Shelby replay on either disc, try **Instant Effects → PS1 geometry → Fault Line**. Compare the buckled road with **Studio video → Asphalt Rift**. [Explore all three groups](Effects.md#gran-turismo-2). | **Stop All** for geometry and video. For **VRAM**, use **Undo** immediately or **Reset to Clean**. |
 

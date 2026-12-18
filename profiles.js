@@ -318,14 +318,31 @@ const PROFILES = {
       },
     ],
     ramTargets: [
-      { id: 'doa_fighters', label: 'Both Fighters (3D)', desc: 'Safely warps both fighters\' live 3D body & limb meshes (0% crash risk)' },
-      { id: 'doa_p1', label: 'Fighter 1 (P1)', desc: 'Safely warps only Player 1\'s 3D skeletal vertex banks (0% crash risk)' },
-      { id: 'doa_p2', label: 'Fighter 2 (P2)', desc: 'Safely warps only Player 2\'s 3D skeletal vertex banks (0% crash risk)' },
-      { id: 'doa_skeleton', label: 'Skeleton / Rubber Limbs', desc: 'Warps the live skeletal joint proportions for giraffe necks & pretzel limbs (0% crash risk)' },
+      { id: 'doa_fighters', label: 'Both Fighters (3D)', desc: 'Warp the live body and limb meshes of both fighters.' },
+      { id: 'doa_p1', label: 'Fighter 1 (P1)', desc: 'Warp the first fighter’s model.' },
+      { id: 'doa_p2', label: 'Fighter 2 (P2)', desc: 'Warp the second fighter’s model.' },
+      { id: 'doa_skeleton', label: 'Skeleton / Rubber Limbs', desc: 'Shift the joints that connect moving body parts.' },
       { id: 'safe', label: 'Upper RAM (Auto)', desc: 'General upper PS1 game memory (skips code & stack)' },
     ],
     defaultRamTarget: 'doa_fighters',
     presets: [
+      ...[
+        ['doa_roll', 'p1_fan', 'P1 • Mesh fan', 'Pull sections of the first fighter apart. Throw a punch to see the triangles spread.'],
+        ['doa_roll', 'p2_fan', 'P2 • Mesh fan', 'Spread the second fighter into jagged fans. Each roll changes the direction of the splits.'],
+        ['doa_roll', 'p1_knot', 'P1 • Mesh knot', 'Wind sections of the first fighter into knots. Try a kick to see the coils move.'],
+        ['doa_roll', 'p2_knot', 'P2 • Mesh knot', 'Wind sections of the second fighter into knots. Roll again to move the twists.'],
+        ['doa_roll', 'crossover', 'Mesh crossover', 'Mix points from the two fighters into both models. Roll again to swap different sections.'],
+        ['doa_texture', 'crosswire', 'Wall scramble', 'Split the arena’s portrait screens into strips and tiles. Each roll changes their source and spacing.'],
+        ['doa_texture', 'rift', 'Floor rift', 'Tear up the arena floor. Move across the ring to see the pattern repeat.'],
+        ['spu_glitch', 'exchange', 'Impact swap', 'Trade fragments between strikes and knockdowns. Try a short combo and listen for the landing.'],
+        ['spu_glitch', 'ring', 'Impact ring', 'Make each hit ring at different pitches by rewriting the game’s impact samples.'],
+      ].map(([type, mode, name, desc], preview) => {
+        const id = 'doa_' + mode;
+        return {
+          id, name, desc, preview, sheet: 'dead-or-alive.png', discSerial: 'SLUS_006.06',
+          action: { type, mode: type === 'spu_glitch' ? id : mode, variable: true },
+        };
+      }),
       {
         id: 'doa_tpage_hijack',
         name: 'TPage VRAM Hijack',

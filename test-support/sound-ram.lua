@@ -185,15 +185,22 @@ reject(save(blank,ports))
 reject(save(ram,replace(ports,6,u16(0)))) -- No voice refers to this bank.
 reject(save(ram,replace(ports,0x1a2,u16(0x200)))) -- Entire bank in reverb area.
 
--- Artificial movement samples, with no game assets. Each zero-filled second
--- block and end block has the required fingerprint via seven base-33 digits.
+-- Artificial samples, with no game assets. Use seven base-33 digits to
+-- satisfy the fingerprint over the marker block and end block.
 local movement = {
     {0x1010, 23, 0xbb525e09}, {0x1190, 30, 0x7ec09e91},
     {0x1380, 24, 0x78d0b7b8}, {0x1510, 34, 0x6fa1d359},
     {0x51b0, 34, 0x3656200a}, {0xb050, 127, 0xb8fd9f93},
 }
-local function ending(signature)
-    local hash = 1
+local strikes = {
+    {0xfb90, 123, 0x8673a41d}, {0x1010, 161, 0xfd1d5edf},
+    {0x24e0, 124, 0xa379b155}, {0x13440, 74, 0x8eea333a},
+    {0xdb60, 265, 0x4456888e}, {0xd310, 132, 0x7ef613da},
+}
+local function ending(signature,marker)
+    local hash = marker
+    for i=1,15 do hash = (hash*33)%4294967296 end
+    hash = (hash*33+1)%4294967296
     for i=1,14 do hash = (hash*33)%4294967296 end
     local n, digits = (signature-hash)%4294967296, ''
     for i=1,7 do
@@ -202,23 +209,26 @@ local function ending(signature)
     end
     return '\0\1'..string.rep('\0',7)..digits
 end
-local home = replace(blank, 0x2000, bank) -- Extra valid samples must survive.
-local editable = {}
-for i, entry in ipairs(movement) do
-    local start, size, signature = unpack(entry)
-    local bytes = string.rep('\0',32)
-    local donor = sample(i,false)
-    for j=2,size-2 do
-        local pos = (j%47)*16
-        bytes = bytes..donor:sub(pos+1,pos+16)
-        editable[start+j*16] = true
+local function fixture(layout,marker)
+    local audio = replace(blank, 0x9000, bank) -- Extra valid samples must survive.
+    local editable = {}
+    for i, entry in ipairs(layout) do
+        local start, size, signature = unpack(entry)
+        local bytes = string.rep('\0',17)..string.char(marker)..string.rep('\0',14)
+        local donor = sample(i,false)
+        for j=2,size-2 do
+            local pos = (j%47)*16
+            bytes = bytes..donor:sub(pos+1,pos+16)
+            editable[start+j*16] = i
+        end
+        audio = replace(audio,start,bytes..ending(signature,marker))
     end
-    home = replace(home,start,bytes..ending(signature))
+    return audio,editable,replace(ports,6,u16(layout[1][1]/8))
 end
-local voice = replace(ports,6,u16(0x1380/8))
+local home,editable,voice = fixture(movement,0)
 local manor = save(home,voice)
 local function press(mode,seed,strength,data)
-    source = data or manor
+    source = data or save(home,voice)
     local previous = state.undoStamp
     local p = {mode=mode, seed=seed, strength=strength, checkOnly='1'}
     local ready, message = handlers.spu_glitch(p)
@@ -227,14 +237,23 @@ local function press(mode,seed,strength,data)
     local status, body = handlers.spu_glitch(p)
     assert(status == '200 OK' and body:find('"samples":6,',1,true), body)
     assert(snapshots[previous+1].source == source)
-    local offset = assert(manor:find(home,1,true))
+    local offset = assert(save(home,voice):find(home,1,true))
+    local prior = source:sub(offset,offset+#home-1)
     local edited = sound:sub(offset,offset+#home-1)
-    assert(save(edited,voice) == sound and edited ~= home)
+    assert(save(edited,voice) == sound and edited ~= prior)
     local count = 0
     for at=0,#home-16,16 do
-        if edited:sub(at+1,at+16) ~= home:sub(at+1,at+16) then
+        if edited:sub(at+1,at+16) ~= prior:sub(at+1,at+16) then
             assert(editable[at] and edited:byte(at+2) == 0)
-            assert(edited:byte(at+1) >= 1 and edited:byte(at+1) <= 3)
+            if mode == 'doa_exchange' then
+                local block = edited:sub(at+1,at+16)
+                local donor = assert(prior:find(block,1,true))-1
+                assert(editable[donor] and (editable[donor] <= 3) ~= (editable[at] <= 3))
+            elseif mode == 'doa_ring' then
+                assert(edited:byte(at+1) == 1)
+            else
+                assert(edited:byte(at+1) >= 1 and edited:byte(at+1) <= 3)
+            end
             count = count+1
         end
     end
@@ -259,6 +278,28 @@ for _, mode in ipairs({'tr1_scratch','tr1_chime'}) do
     local _,min = press(mode,4294967295,1)
     assert(min == 6)
     assert(full ~= press(mode,88,100,full)) -- re-roll with the same guards
+end
+home,editable,voice = fixture(strikes,4)
+local fight = save(home,voice)
+for _,mode in ipairs({'doa_exchange','doa_ring'}) do
+    disc = 'SLUS_001.52'
+    reject(fight,mode)
+    disc = 'SLUS_006.06'
+    reject(manor,mode)
+    reject(save(replace(home,0x1021,'\0'),voice),mode) -- missing loop start
+    reject(save(replace(home,0xdb72,'\5'),voice),mode) -- wrong fingerprint
+    reject(save(replace(home,0xd351,'\1'),voice),mode) -- truncated strike
+    reject(save(home,replace(voice,0x1a2,u16(0x13440/8))),mode)
+    local full,max = press(mode,13,100)
+    assert(max == 861 and full ~= first)
+    first = full
+    assert(full == press(mode,13,100))
+    assert(full ~= press(mode,9817,100))
+    local _,min = press(mode,4294967295,1)
+    assert(min == 7)
+    local _,typical = press(mode,9817,85)
+    assert(typical == 729)
+    assert(full ~= press(mode,9817,100,full))
 end
 source = original
 graphics = slice('short')

@@ -660,7 +660,9 @@ function applyProfileToUI(profile) {
         ? 'Save a checkpoint at Lara’s Home. Try Room fold, then roll it again while running.'
         : 'Tomb Raider profile loaded with VRAM pages, CLUT palettes and 3D presets.');
     } else if (profile.id === 'dead_or_alive') {
-      notify('Dead or Alive Profile loaded — exact 512x480 VRAM pages, fighter/skeleton 3D sliders & arena presets ready!');
+      notify(profile.presets.some(p => p.id === 'doa_p1_fan')
+        ? 'Save a checkpoint in a fight. Try P1 • Mesh fan, then roll the other fighter separately.'
+        : 'Dead or Alive loaded. Try the fighter sliders during a match.');
     }
   }
 }

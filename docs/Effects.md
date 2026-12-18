@@ -64,6 +64,19 @@ Play the [Croft Manor comparison](Game-profiles.md#tomb-raider) on the US disc. 
 
 The original **Game effects** and sliders remain available. **Reset TR1** restores geometry and lighting. Use **Reset to Clean** for the whole scene, including sound.
 
+### Dead or Alive
+
+In the [Tina versus Bass fight](Game-profiles.md#dead-or-alive), leave **Stack** on to change each fighter, the wall and the floor independently. The US profile adds seven controls in **Corrupt** and two in **Sound RAM**.
+
+| Target | What to try |
+| --- | --- |
+| P1 or P2 | **Mesh fan** spreads sections of one fighter around their joints. **Mesh knot** winds sections into loops. Try one of each at 35% before taking Strength to 85%. |
+| Both fighters | **Mesh crossover** borrows points from each opponent’s original model. It replaces both shapes. A subsequent P1 or P2 roll changes only that player. |
+| Arena | **Wall scramble** breaks up the portrait screens. **Floor rift** pulls strips of the danger zone into the ring. These require the matching stage textures. |
+| Sound RAM | **Impact swap** trades fragments of attack and knockdown sounds. **Impact ring** rewrites the samples so each hit resonates at different pitches. Turn the volume down and land a hit after pressing the button. |
+
+**Undo** rewinds the game for a fighter or sound edit. For the arena it restores the edited texture if the game still has that data. Use **Reset to Clean** if the round has changed.
+
 ### Studio video
 
 Choose **Instant Effects → Studio video** in the cabin or any game, including games without a custom profile. Turn **Stack** off and try **Pileup**. Pan the camera to see old frames break into moving blocks. **Strong effects can flash or change color rapidly.** Start with a single layer and press **K** to stop.
