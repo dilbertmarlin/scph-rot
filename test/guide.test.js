@@ -63,14 +63,39 @@ test('the offline guide includes each chapter and resolves all local links and i
     assert.ok(ids.includes(page) && guide.includes('href="#' + page + '"'), file);
     for (const [, image] of read('docs/' + file).matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) {
       const src = path.posix.join('docs', image);
-      assert.ok(guide.includes('src="' + src + '"'), src);
+      assert.ok(guide.includes('src="' + src + '"') || guide.includes('poster="' + src + '"'), src);
     }
   }
-  for (const [, attr, target] of guide.matchAll(/ (href|src)="([^"]+)"/g)) {
+  for (const [, attr, target] of guide.matchAll(/ (href|src|poster)="([^"]+)"/g)) {
     if (target.startsWith('#')) assert.ok(ids.includes(target.slice(1)), target);
     else if (attr !== 'href' || !/^https?:/.test(target)) {
       assert.ok(fs.statSync(path.join(root, target)).isFile(), target);
     }
+  }
+});
+
+test('game profile clips have local players, labeled previews and visible MP4 links', () => {
+  const source = read('docs/Game-profiles.md');
+  const chapter = guide.split('<section id="Game-profiles"')[1].split('</section>')[0];
+  const clips = [...source.matchAll(/\[!\[[^\]]+\]\((screenshots\/[^)]+)\)\]\((clips\/[^)]+\.mp4)\)/g)];
+  assert.ok(clips.length, 'Expected a game profile clip');
+  const figures = [...chapter.matchAll(/<figure class="clip">([\s\S]*?)<\/figure>/g)];
+  assert.equal(figures.length, clips.length);
+  function header(file) {
+    const fd = fs.openSync(path.join(root, 'docs', file), 'r');
+    const bytes = Buffer.alloc(8);
+    try { fs.readSync(fd, bytes); } finally { fs.closeSync(fd); }
+    return bytes.toString('ascii');
+  }
+  for (const [i, [, poster, movie]] of clips.entries()) {
+    const figure = figures[i][1];
+    assert.ok(figure.includes('poster="docs/' + poster + '"'), poster);
+    assert.ok(figure.includes('src="docs/' + movie + '"'), movie);
+    assert.match(figure, /<video controls [^>]*aria-label="[^"]+"/);
+    assert.doesNotMatch(figure, /<video [^>]*\bautoplay\b/);
+    assert.ok(figure.includes('<a href="docs/' + movie + '">Open MP4</a>'), movie);
+    assert.equal(header(movie).slice(4), 'ftyp', movie);
+    if (poster.endsWith('.gif')) assert.match(header(poster), /^GIF8[79]a/, poster);
   }
 });
 

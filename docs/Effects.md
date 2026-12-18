@@ -21,6 +21,35 @@ In **Simple**, click a picture and drag **Strength**. Each choice replaces the p
 
 Open **Advanced → Studio → Effects**. The badge identifies the active game profile. Each preset chooses its own targets. Turn **Stack** off to try presets separately. Leave it on to combine them. In **Circuit Lab → Active Signal Rack**, click **ON** to bypass a module and **BYP** to hear or see it again.
 
+### Corrupt and Sound RAM
+
+These two tabs work in disc games, including games without their own profile. **Save Checkpoint** in a moving scene. Choose a method and press it a few times. Each press generates a new **Seed**. **Strength** controls how much data changes or how far vertices move. The pictures and waveforms are examples.
+
+To repeat a find, note the method, seed and strength. Tick **Lock seed** to keep the displayed number or type a number to lock it. Restore the same checkpoint and repeat the steps in the same order. A seed repeats the decisions. The result still depends on the loaded data, camera and timing. Timeline recordings keep each roll’s seed and strength.
+
+| Under Corrupt | What changes in PS1 video memory |
+| --- | --- |
+| Texture splice | Copies chunks between different parts of a live texture page. |
+| Row slip | Reads bands with a different row length, scattering or shearing patterns. |
+| Bitplane swap | Moves selected bits between tiles. Objects can share a palette, so colors may change across a scene. |
+
+The studio looks for textured polygons and excludes pages overlapping reported display buffers. A page can be off camera, shared by several objects or overwritten by the game. Try turning, changing seeds or entering another room. A movie or a mostly 2D scene may have no eligible page.
+
+**Start at low volume.** Open **Sound RAM** and trigger an in-game sound after the edit. These methods change compressed samples used by the PS1 sound processor (SPU). Some games stream dialogue or music directly from the disc. You may hear only impacts, instruments or footsteps change.
+
+| Under Sound RAM | What to listen for |
+| --- | --- |
+| Sample splice | Fragments of other instruments and effects interrupt a familiar sound. |
+| Buffer repeat | A different short slice repeats inside each sample. Hits can turn into buzzes or pitched notes. |
+| Reverse grains | Fragments change order and their encoded waveform runs backwards. Listen to the start of a sound. |
+| Texture bleed | Video memory supplies new data to the game’s own samples. Change the scene before the next roll. |
+
+**Undo** reverses one edit. Sound and model Undo also rewind the game. Texture Undo needs the same edited data to still be present. **Stack** controls live layers. Switching it off or choosing **Stop All** can leave one-time edits in memory. Use **Reset to Clean** to start over.
+
+### Ape Escape
+
+At the [opening waterfall](Game-profiles.md#ape-escape), try **Mesh stretch** and **Page interleave** together. You can reroll the model while the terrain stays broken. The separate **Manual targets** tab has precise edits for checking a single part or palette on the original data.
+
 ### Studio video
 
 Choose **Instant Effects → Studio video** in the cabin or any game, including games without a custom profile. Turn **Stack** off and try **Pileup**. Pan the camera to see old frames break into moving blocks. **Strong effects can flash or change color rapidly.** Start with a single layer and press **K** to stop.

@@ -68,6 +68,13 @@ function checkFiles(root, entries) {
     const stat = fs.lstatSync(path.join(root, file), { throwIfNoEntry: false });
     if (!entries.has(file) || !stat?.isFile() || !stat.size) throw new Error('Missing or empty ' + file);
   }
+  // An untracked clip or poster can work locally but be absent from git archive.
+  const guide = fs.readFileSync(path.join(root, 'Guide.html'), 'utf8');
+  for (const [tag] of guide.matchAll(/<(?:img|video)\b[^>]*>/g)) {
+    for (const [, file] of tag.matchAll(/ (?:src|poster)="([^"]+)"/g)) {
+      if (!entries.has(file)) throw new Error('Guide media missing from ZIP: ' + file);
+    }
+  }
   for (const file of ['homebrew/scene3d.exe', 'homebrew/synth.exe']) {
     const bytes = fs.readFileSync(path.join(root, file));
     if (bytes.length <= 2048 || bytes.toString('latin1', 0, 8) !== 'PS-X EXE' ||

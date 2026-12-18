@@ -33,7 +33,7 @@ for (const name of require('../studio-build').hostModules) {
   fs.copyFileSync(path.join(src, name), path.join(dir, name));
 }
 fs.mkdirSync(path.join(dir, 'docs'));
-for (const name of ['Guide.html', 'docs/guide.css', 'docs/screenshots']) {
+for (const name of ['Guide.html', 'docs/guide.css', 'docs/screenshots', 'docs/clips']) {
   fs.cpSync(path.join(src, name), path.join(dir, name), { recursive: true });
 }
 function copyPublic(name) {

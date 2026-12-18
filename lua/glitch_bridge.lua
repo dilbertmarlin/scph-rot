@@ -4991,6 +4991,184 @@ local function tickPatchbayAndVramFx()
     end
 end
 
+-- Change the samples played by the game's own SPU voices. Work on an in-memory
+-- copy of this frame's state, keeping the original slice intact for Undo.
+do
+    local sampleModes = { splice=true, ['repeat']=true, reverse=true, texture=true }
+    local bankSize = 0x80000
+
+    -- PCSX.getSaveStateProtoSchema(): SaveState.spu (6), SPU.ram (1), SPU.ports (2).
+    -- Walk length-delimited fields, never search for a byte signature in RAM.
+    local function field(bytes, pos, limit, wanted)
+        local function varint()
+            local n, scale = 0, 1
+            for i=1,10 do
+                if pos >= limit then return nil end
+                local b = bytes[pos]
+                pos = pos + 1
+                n = n + (b%128)*scale
+                if b < 128 then return n end
+                scale = scale * 128
+            end
+        end
+        local found, length
+        while pos < limit do
+            local tag = varint()
+            if not tag or tag < 8 or tag > 0xffffffff then return end
+            local kind, id = tag%8, math.floor(tag/8)
+            if kind == 2 then
+                local size = varint()
+                if not size or size > limit-pos then return end
+                if id == wanted then
+                    if found then return end
+                    found, length = pos, size
+                end
+                pos = pos+size
+            elseif id == wanted then return
+            elseif kind == 0 then
+                if not varint() then return end
+            elseif kind == 1 then pos = pos+8
+            elseif kind == 5 then pos = pos+4
+            else return end
+        end
+        if pos == limit then return found, length end
+    end
+
+    local function sampleBank(slice)
+        local bytes = ffi.cast('const uint8_t*', slice.data)
+        local spu, size = field(bytes, 0, tonumber(slice.size), 6)
+        if not spu then return end
+        local ram, count = field(bytes, spu, spu+size, 1)
+        local ports, length = field(bytes, spu, spu+size, 2)
+        if count ~= bankSize or length ~= 512 then return end
+        local function addr(at) return 8*(bytes[ports+at]+256*bytes[ports+at+1]) end
+        -- Stay above the capture buffers and below the reverb work area.
+        local limit = addr(0x1a2)
+        if limit == 0 then limit = bankSize end
+        local starts = {}
+        for v=0,23 do
+            local start = addr(v*16+6)
+            starts[start-start%16] = true
+        end
+        local runs, first, used, matched = {}, nil, false, false
+        for at=0x1000,limit-16,16 do
+            local header, flag = bytes[ram+at], bytes[ram+at+1]
+            if header > 0x4c or header%16 > 12 or flag > 7 then
+                first, used = nil, false
+            else
+                if not first then first = at end
+                if starts[at] then used = true end
+                if flag%2 == 1 then
+                    local blocks = (at-first)/16+1
+                    if blocks >= 4 then
+                        runs[#runs+1] = { start=first, blocks=blocks }
+                        matched = matched or used
+                    end
+                    first, used = nil, false
+                end
+            end
+        end
+        if matched then return ram, runs end
+    end
+
+    local function rewrite(slice, ram, runs, mode, seed, strength)
+        local original = ffi.cast('const uint8_t*', slice.data)+ram
+        local data = ffi.new('uint8_t[?]', bankSize)
+        ffi.copy(data, original, bankSize)
+        local texture
+        if mode == 'texture' then
+            texture = PCSX.GPU.getVRAM()
+            if not texture or not texture.data or (tonumber(texture.size) or 0) < 1048576 then return end
+        end
+        local pixels = texture and ffi.cast('const uint8_t*', texture.data)
+        local function random(n)
+            seed = bit.bxor(seed, bit.lshift(seed,13))
+            seed = bit.bxor(seed, bit.rshift(seed,17))
+            seed = bit.bxor(seed, bit.lshift(seed,5))
+            return bit.band(seed,0x7fffffff)%n
+        end
+        local changed = 0
+        for index, run in ipairs(runs) do
+            local count = math.max(1, math.floor(run.blocks*strength/100))
+            local cut = random(run.blocks)
+            local donor = runs[(index+random(math.max(1,#runs-1)))%#runs+1]
+            local base, period = random(run.blocks), 1+random(math.min(20,run.blocks))
+            local stripe, stride = random(1048576), 1+random(64)
+            local grain = 2+random(30)
+            for i=0,count-1 do
+                local at = run.start+16*((cut+i)%run.blocks)
+                local source = run.start
+                if mode == 'texture' then
+                    -- Feed texel nibbles to the *existing* sample, with no
+                    -- feedback filter and attenuated deltas for raw pixel data.
+                    data[at] = 3+random(3)
+                    for j=2,15 do data[at+j] = pixels[(stripe+j+i*stride)%1048576] end
+                else
+                    if mode == 'splice' then
+                        if i%grain == 0 then base = random(donor.blocks) end
+                        source = donor.start+16*((base+i%grain)%donor.blocks)
+                    elseif mode == 'repeat' then
+                        source = source+16*((base+i%period)%run.blocks)
+                    else
+                        -- Reverse both the block order and the two signed
+                        -- prediction deltas in each byte, in shuffled grains.
+                        if i%grain == 0 then base = random(run.blocks) end
+                        source = source+16*((base-i%grain)%run.blocks)
+                    end
+                    local header = original[source]
+                    data[at] = header-header%16+math.min(12,header%16+1)
+                    if mode == 'reverse' then
+                        for j=2,15 do
+                            local b = original[source+17-j]
+                            data[at+j] = (b%16)*16+math.floor(b/16)
+                        end
+                    else
+                        ffi.copy(data+at+2, original+source+2, 14)
+                    end
+                end
+                -- Byte 1 belongs to the destination. Never move end/loop flags.
+                changed = changed+1
+            end
+        end
+        -- Keep the owners of both ffi pointers alive through the last read.
+        if not slice.data or (texture and not texture.data) then return end
+        return ffi.string(data,bankSize), changed
+    end
+
+    PCSX.WebServer.Handlers['spu_glitch'] = wrapHandler(function(req)
+        local p = parseParams(req)
+        local seed, strength = tonumber(p.seed or 1), tonumber(p.strength or 85)
+        if not sampleModes[p.mode] or not seed or seed < 1 or seed > 4294967295 or seed%1 ~= 0
+            or not strength or strength < 1 or strength > 100 or strength%1 ~= 0 then
+            return jsonResponse('{"ok":false,"error":"Invalid sound RAM edit."}', '400 Bad Request')
+        end
+        local before = captureUndoSnapshot()
+        if not before then
+            return jsonResponse('{"ok":false,"error":"Wait for gameplay to resume before editing sound RAM."}', '409 Conflict')
+        end
+        local slice = before.saveState
+        local ram, runs = sampleBank(slice)
+        if not ram then
+            return jsonResponse('{"ok":false,"error":"No compatible sound bank. Trigger a sound in the game and try again."}', '409 Conflict')
+        end
+        local bytes, count = rewrite(slice, ram, runs, p.mode, seed, strength)
+        if not bytes or bytes == ffi.string(ffi.cast('const uint8_t*',slice.data)+ram,bankSize) then
+            return jsonResponse('{"ok":false,"error":"No sound samples changed. Try another scene or seed."}', '409 Conflict')
+        end
+        if parseBool(p.checkOnly, false) then return jsonResponse('{"ok":true}') end
+        local copy = Support.File.buffer()
+        if tonumber(copy:write(slice)) ~= tonumber(slice.size) or tonumber(copy:writeAt(bytes,ram)) ~= bankSize then
+            return jsonResponse('{"ok":false,"error":"Could not stage the sound bank."}', '409 Conflict')
+        end
+        local ok, loaded = state.gt2.loadHistory(copy)
+        if not ok or loaded == false then
+            return jsonResponse('{"ok":false,"error":"The emulator declined the sound bank."}', '409 Conflict')
+        end
+        commitUndoSnapshot(before)
+        return jsonResponse(string.format('{"ok":true,"blocks":%d,"samples":%d,"undoStamp":%d}', count,#runs,state.undoStamp))
+    end)
+end
+
 -- ---- ENGINE 5: REAL PLAYSTATION 1 SPU SOUND-CHIP CIRCUIT BENDER & ADPCM SYNESTHESIA ----
 local function tickSpuCircuitEngine()
     local c = state.circuit
@@ -5758,6 +5936,198 @@ end)
 PCSX.WebServer.Handlers['gpu_analyze'] = wrapHandler(function()
     return jsonResponse(analyzeGpuState())
 end)
+
+-- Ape Escape (US). Spike's model data can remain resident on the title
+-- screen. Require the live five-pointer table as well as the mesh itself.
+do
+    local apeGroups = {
+        -- CRC-32 of each clean group of padded XYZ vertices, in PS1 byte order.
+        head = { first=50, count=70, scale=3, crc=0xb853445f, bone=3,
+            records={0x00320046, 0x41, 0x00020000} },
+        arms = { first=120, count=58, scale=3, crc=0x0988b3db, bone=4,
+            records={0x0078001d, 0x32, 0x0002001d, 0x0095001d, 0x32, 0x0002ffe3} },
+        boots = { first=266, count=38, scale=4, crc=0x669c3999, bone=12,
+            records={0x010a0013, 0x24, 0x000b0000, 0x011d0013, 0x24, 0x000c0000} },
+    }
+    local model = {0x801030bc, 0x801030c8, 0x80104748, 0x80103208, 0x801032c8}
+    local header = {0x0168001c, 0x01480010, 0x00010050}
+    -- Preserve the four root vertices. The remaining 15 groups rotate with
+    -- Spike's skeleton, so a single edit moves with the game's animation.
+    local body = {first=4, count=324, crc=0xd3cefb04, bonesCrc=0x6be08636}
+    local boneEnds = {28, 50, 120, 149, 178, 187, 196, 208, 220, 243, 266, 285, 304, 316, 328}
+    -- Private xorshift32 stream. Warm it up so neighboring seeds give
+    -- different poses without touching the random state of other effects.
+    local function apeRandom(seed)
+        local function roll()
+            seed = bit.bxor(seed, bit.lshift(seed, 13))
+            seed = bit.bxor(seed, bit.rshift(seed, 17))
+            seed = bit.bxor(seed, bit.lshift(seed, 5))
+            return 0.5 + seed/4294967296
+        end
+        for _ = 1, 4 do roll() end
+        return roll
+    end
+
+    -- Roll a different transformation for each joint, then move all of
+    -- its vertices together. Changing strength keeps the same pattern.
+    local distort = {}
+    local turn = 2*math.pi
+    function distort.burst(roll)
+        -- Vary which points become needles, their reach and their direction.
+        local spacing, offset = 4 + math.floor(roll()*4), math.floor(roll()*7)
+        return function(i, x, y, z)
+            if (i+offset) % spacing ~= 0 then return x*2, y*2, z*2 end
+            local angle, length = turn*roll(), 310 + 175*roll()
+            return x + length*math.sin(angle), y + length*math.cos(angle), z + (roll()-0.5)*870
+        end
+    end
+    function distort.ribbons(roll, bone)
+        if bone <= 3 then return function(i, x, y, z) return x, y*2, z end end
+        -- Pull alternate strips of a limb to opposite sides of a tilted plane.
+        local angle, width = turn*roll(), 2 + math.floor(roll()*3)
+        local dx, dy, dz = math.sin(angle), roll()-0.5, math.cos(angle)
+        local length = 290 + roll()*115
+        return function(i, x, y, z)
+            local arm = (i % (2*width) < width and 1 or -1)*(length + x*2)
+            return x*2 + dx*arm, y + dy*arm, z + dz*arm
+        end
+    end
+    function distort.scatter(roll)
+        -- Separate intact joints in their own frames of reference.
+        local angle, radius = turn*roll(), 145 + roll()*120
+        local dx, dy, dz = radius*math.sin(angle), (roll()-0.5)*360, radius*math.cos(angle)
+        return function(i, x, y, z) return x*2 + dx, y*2 + dy, z*2 + dz end
+    end
+    function distort.twist(roll)
+        -- Vary the axis, pitch and winding direction of each coil.
+        local upright, phase = roll() < 0.5, turn*roll()
+        local pitch = (0.04 + roll()*0.12)*(roll() < 0.5 and 1 or -1)
+        return function(i, x, y, z)
+            local angle = phase + (upright and y or x)*pitch
+            local c, s = math.cos(angle)*4, math.sin(angle)*4
+            if upright then return x*c-z*s, y*3, x*s+z*c end
+            return x*3, y*c-z*s, y*s+z*c
+        end
+    end
+    for mode in pairs(distort) do apeGroups[mode] = body end
+
+    -- Keep only the verified clean mesh, the current roll and enough exact
+    -- results to recognize an Undo. Never use a distorted mesh as the source.
+    local cleanBody, recent = nil, {}
+    local function knownBody(bytes)
+        if bytes == cleanBody then return true end
+        for _, previous in ipairs(recent) do
+            if bytes == previous then return true end
+        end
+        return false
+    end
+    local function remember(bytes)
+        if bytes == cleanBody then return end
+        for i, previous in ipairs(recent) do
+            if previous == bytes then table.remove(recent, i); break end
+        end
+        recent[#recent+1] = bytes
+        if #recent > MAX_UNDO+1 then table.remove(recent, 1) end
+    end
+    local function rollBody(mode, seed, strength, original)
+        local vertices = ffi.new('int16_t[?]', body.count*4)
+        ffi.copy(vertices, original, #original)
+        local roll, warp, bone, deform = apeRandom(seed), distort[mode], 0, nil
+        for i = 0, body.count-1 do
+            if i == 0 or body.first+i == boneEnds[bone] then
+                bone = bone+1
+                deform = warp(roll, bone)
+            end
+            local j = i*4
+            local x, y, z = vertices[j], vertices[j+1], vertices[j+2]
+            local a, b, c = deform(i, x, y, z)
+            vertices[j] = x + math.floor((a-x)*strength/100 + 0.5)
+            vertices[j+1] = y + math.floor((b-y)*strength/100 + 0.5)
+            vertices[j+2] = z + math.floor((c-z)*strength/100 + 0.5)
+        end
+        return ffi.string(vertices, #original)
+    end
+
+    local function crc32(bytes, size)
+        local crc = -1
+        for i = 0, size-1 do
+            crc = bit.bxor(crc, bytes[i])
+            for j = 1, 8 do
+                crc = bit.bxor(bit.rshift(crc, 1), bit.band(crc, 1) == 1 and 0xedb88320 or 0)
+            end
+        end
+        return bit.bnot(crc)
+    end
+    local function matches(words, offset, expected)
+        for i, value in ipairs(expected) do
+            if words[offset/4+i-1] ~= value then return false end
+        end
+        return true
+    end
+    local function apeVertices(group)
+        if detectDiscSerial() ~= 'SCUS_944.23' then return end
+        local ss = PCSX.GPU.takeScreenShot()
+        if not ss or ss.width ~= 384 or ss.height ~= 240 or tonumber(ss.bpp) ~= 0 then return end
+        local mem = ffi.cast('uint8_t*', getMem())
+        local words = ffi.cast('uint32_t*', mem)
+        if not matches(words, 0xec1e0, model) or not matches(words, 0x1030bc, header) then return end
+        if group == body then
+            -- All bone records except the animated root must match.
+            if crc32(mem + 0x103214, 15*12) ~= bit.tobit(body.bonesCrc) then return end
+        elseif not matches(words, 0x103208 + group.bone*12, group.records) then return end
+        local bytes = mem + 0x1032c8 + group.first*8
+        local current
+        if group == body then current = ffi.string(bytes, group.count*8) end
+        if current and cleanBody then
+            -- Every byte must match, including padding. A stray edit from
+            -- another tool or a different model must not be overwritten.
+            if not knownBody(current) then return end
+        elseif crc32(bytes, group.count*8) ~= bit.tobit(group.crc) then return end
+        return ffi.cast('int16_t*', bytes), current
+    end
+
+    PCSX.WebServer.Handlers['ape_glitch'] = wrapHandler(function(req)
+        local p = parseParams(req)
+        local group = apeGroups[p.mode]
+        if not group then
+            return jsonResponse('{"ok":false,"error":"Unknown Ape Escape geometry effect."}', '400 Bad Request')
+        end
+        local seed, strength = tonumber(p.seed or 1), tonumber(p.strength or 100)
+        if group == body and (not seed or seed%1 ~= 0 or seed < 1 or seed > 4294967295
+            or not strength or strength%1 ~= 0 or strength < 1 or strength > 100) then
+            return jsonResponse('{"ok":false,"error":"Invalid geometry seed or strength."}', '400 Bad Request')
+        end
+        local vertices, current = apeVertices(group)
+        if not vertices then
+            return jsonResponse('{"ok":false,"error":"Spike\'s model is unavailable or already edited. Enter the first level on the US disc or undo the previous edit."}', '409 Conflict')
+        end
+        local replacement
+        if group == body then
+            replacement = rollBody(p.mode, seed, strength, cleanBody or current)
+            if replacement == current then
+                return jsonResponse('{"ok":false,"error":"That shape is already active. Change the seed or strength."}', '409 Conflict')
+            end
+        end
+        if parseBool(p.checkOnly, false) then return jsonResponse('{"ok":true}') end
+        local before = captureUndoSnapshot()
+        if not before then
+            return jsonResponse('{"ok":false,"error":"Could not save an undo point. Wait for gameplay to resume."}', '409 Conflict')
+        end
+        if replacement then
+            cleanBody = cleanBody or current
+            remember(current)
+            remember(replacement)
+            ffi.copy(vertices, replacement, #replacement)
+        else
+            -- Each vertex is three signed 16-bit coordinates plus padding.
+            for i = 0, group.count-1 do
+                for k = i*4, i*4+2 do vertices[k] = vertices[k] * group.scale end
+            end
+        end
+        commitUndoSnapshot(before)
+        return jsonResponse(string.format('{"ok":true,"affected":%d,"undoStamp":%d}', group.count, state.undoStamp))
+    end)
+end
 
 PCSX.WebServer.Handlers['tr1_status'] = wrapHandler(function()
     local ok = ensureTr1Cache()

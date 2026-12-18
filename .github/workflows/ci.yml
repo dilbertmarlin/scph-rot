@@ -30,9 +30,11 @@ jobs:
       - name: Check Windows release ZIP
         if: matrix.os == 'windows-latest'
         run: npm run release:check
-      - name: Test GT2 geometry with LuaJIT
+      - name: Test game geometry with LuaJIT
         if: matrix.os == 'ubuntu-latest'
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y luajit
           luajit test-support/gt2-geometry.lua
+          luajit test-support/ape-geometry.lua
+          luajit test-support/sound-ram.lua

@@ -597,6 +597,56 @@ const PROFILES = {
     ],
   },
 
+  ape_escape: {
+    id: 'ape_escape',
+    name: 'Ape Escape (PS1)',
+    badge: 'Ape Escape Profile Active',
+    ...discEditions(['SCUS_944.23']),
+    defaultTarget: 'textures',
+    vramTargets: [],
+    manualVramTargets: require('./ape-escape').targets,
+    ramTargets: genericRamTargets(),
+    defaultRamTarget: 'safe',
+    presets: [
+      ...[
+        ['burst', 'Vertex scatter', 'Break up the mesh with clusters of displaced vertices. The seed chooses which way each cluster tears.'],
+        ['ribbons', 'Mesh stretch', 'Pull alternating bands of the model apart along different axes as Spike moves.'],
+        ['scatter', 'Joint offsets', 'Shift whole body parts in different directions while keeping the connecting triangles.'],
+        ['twist', 'Mesh twist', 'Wind sections of the mesh around a changing axis. Jump to see the joints fold.'],
+        ['interleave', 'Page interleave', 'Cross terrain and water tiles, then rewire colors across the clearing.'],
+        ['dropout', 'Terrain dropout', 'Punch irregular holes through the ground and water by corrupting transparency.'],
+        ['smear', 'Terrain smear', 'Drag texel strips through the landscape and shift the palette channels.'],
+      ].map(([mode,name,desc], i) => ({
+        id:'ape_'+mode, name, desc, preview:8+i,
+        action:{type:i < 4 ? 'ape_glitch' : 'ape_texture', mode, variable:true},
+      })),
+      { id: 'ape_head', name: 'Head ×3', preview: 0,
+        desc: 'Enlarge Spike’s head and hair. Jump to see the model move. Undo returns to the moment before the edit.',
+        action: { type: 'ape_glitch', mode: 'head' } },
+      { id: 'ape_arms', name: 'Upper Arms ×3', preview: 1,
+        desc: 'Enlarge both upper arms. The hands and gadget keep their original size.',
+        action: { type: 'ape_glitch', mode: 'arms' } },
+      { id: 'ape_boots', name: 'Shoes ×4', preview: 2,
+        desc: 'Expand the shoe geometry on both feet. Watch the soles as Spike jumps.',
+        action: { type: 'ape_glitch', mode: 'boots' } },
+      { id: 'ape_grass', name: 'Net on Grass', preview: 3,
+        desc: 'Replace a repeating grass tile with the mesh from the Time Net. Look across the opening clearing.',
+        action: { type: 'ape_texture', mode: 'grass' } },
+      { id: 'ape_falls', name: 'Net on Waterfall', preview: 4,
+        desc: 'Tile the Time Net across the waterfall. The water keeps its own colors and motion.',
+        action: { type: 'ape_texture', mode: 'falls' } },
+      { id: 'ape_red', name: 'Red Waterfall', preview: 5,
+        desc: 'Give the waterfall Spike’s jacket palette. Combine with Net on Waterfall to change the pattern too.',
+        action: { type: 'ape_texture', mode: 'red' } },
+      { id: 'ape_jacket', name: 'Blue Jacket', preview: 6,
+        desc: 'Copy the Time Net palette onto Spike’s jacket. Watch his back as he turns.',
+        action: { type: 'ape_texture', mode: 'jacket' } },
+      { id: 'ape_sort', name: 'Pixel Sort Net', preview: 7,
+        desc: 'Sort the net’s 4-bit pixels into streaks. Equip the Time Net first.',
+        action: { type: 'ape_texture', mode: 'sort' } },
+    ],
+  },
+
   gt2: {
     id: 'gt2',
     name: 'Gran Turismo 2 (PS1)',
@@ -743,11 +793,24 @@ const PROFILES = {
   },
 };
 
-// Every game and the test scene get the same video rack after their own pads.
-// GT2 already has its video bank between the geometry and VRAM banks.
+// The host picks the seed at execution time. Profiles describe the operation,
+// never a predetermined address or a sound supplied by the studio.
+const variations = [
+  ['texture_roll','splice','Texture splice','Transplant blocks across a live texture page. Each roll chooses the page, sources and cuts.'],
+  ['texture_roll','stride','Row slip','Change the row length in bands of a texture page. Edges shear, drift or repeat.'],
+  ['texture_roll','planes','Bitplane swap','Replace selected bits with data from other tiles. The original shapes bleed through.'],
+  ['spu_glitch','splice','Sample splice','Cut grains from other instruments and sounds into each sample. Trigger a sound to hear it.'],
+  ['spu_glitch','repeat','Buffer repeat','Loop different fragments inside each sample. Short loops turn hits into pitched buzzes.'],
+  ['spu_glitch','reverse','Reverse grains','Reorder fragments and flip their encoded waveform deltas. Listen for fractured attacks.'],
+  ['spu_glitch','texture','Texture bleed','Replace sample data with bytes from video memory. Moving the camera can change the sound.'],
+].map(([type,mode,name,desc], i) => ({
+  id:type+'_'+mode, name, desc, preview:i < 3 ? 15+i : i-3, action:{type,mode,variable:true},
+}));
+
 for (const profile of Object.values(PROFILES)) {
-  if (profile === PROFILES.synth || profile === PROFILES.gt2) continue;
-  profile.presets = [...(profile.presets || []), ...studioVideoPresets('alpine')];
+  if (profile === PROFILES.synth) continue;
+  if (profile !== PROFILES.scene3d) profile.presets = [...(profile.presets || []), ...variations];
+  if (profile !== PROFILES.gt2) profile.presets = [...profile.presets, ...studioVideoPresets('alpine')];
 }
 
 function resolveProfile({ synthActive, scene3dActive, discSerial }) {

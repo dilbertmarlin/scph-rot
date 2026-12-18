@@ -72,6 +72,7 @@ test('bypassed geometry retains spread and partial GPU layers still expose it', 
 test('preset groups distinguish Studio video from ordinary presets, geometry and texture stamps', () => {
   assert.deepEqual(PROFILES.gt2.presets.map(p => gpu.presetGroup(p.action)), [
     ...Array(7).fill('geometry'), ...Array(7).fill('video'), 'vram', 'vram',
+    ...Array(3).fill('corrupt'), ...Array(4).fill('sound'),
   ]);
   const bends = [{ fx: 'gt2_chrome' }, { fx: 'gt2_car' }];
   assert.equal(gpu.presetGroup({ type: 'circuit_gpu_combo', bends }), 'video');

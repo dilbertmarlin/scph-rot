@@ -25,6 +25,8 @@ const { createSynthBridge } = require('./synth-bridge');
 const QuickEffects = require('./public/quick-effects');
 const ChaosEffects = require('./public/chaos-effects');
 const GT2Signal = require('./public/gt2-signal');
+const ape = require('./ape-escape');
+const textureRoll = require('./texture-roll');
 const studioSignal = GT2Signal.create();
 const buildAtStartup = require('./studio-build').studioBuild();
 
@@ -232,6 +234,8 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.mp4': 'video/mp4',
   '.svg': 'image/svg+xml',
 };
 
@@ -2961,6 +2965,95 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// Runs inside the same serial queue as disc launches, checkpoints and Undo.
+async function runMemoryPreset(preset, stack, body) {
+  const session = engine.sessionId, profile = engine.activeProfile.id, serial = engine.discSerial;
+  const { type, mode, variable } = preset.action;
+  const variation = variable ? {
+    seed: body.seed === undefined ? crypto.randomInt(1, 0x100000000) : body.seed,
+    strength: body.strength === undefined ? 85 : body.strength,
+  } : undefined;
+  if (variable && (!Number.isInteger(variation.seed) || variation.seed < 1 || variation.seed > 0xffffffff ||
+      !Number.isInteger(variation.strength) || variation.strength < 1 || variation.strength > 100)) {
+    throw Object.assign(new Error('Use a seed from 1 to 4294967295 and strength from 1 to 100.'), { status:400 });
+  }
+  const verify = () => {
+    if (engine.sessionId !== session || engine.activeProfile.id !== profile || engine.discSerial !== serial ||
+        engine.recovering || engine.synth || engine.legacySynth || engine.scene3d.legacySynth ||
+        (type.startsWith('ape_') && (profile !== 'ape_escape' || serial !== 'SCUS_944.23'))) {
+      throw Object.assign(new Error('The PS1 session changed.'), { status:409 });
+    }
+  };
+  async function scan() {
+    verify();
+    const { freshScan, gpuInfo } = await refreshGameProfileAndVram(true);
+    verify();
+    const frame = engine.latestFrame;
+    if (type !== 'texture_roll') {
+      ape.checkScene(frame, freshScan && gpuInfo);
+      return gpuInfo;
+    }
+    if (!freshScan || frame?.bpp !== 0 || frame.width !== gpuInfo.dispW || frame.height !== gpuInfo.dispH ||
+        !gpuInfo.framebuffers?.length || (serial && gpuInfo.discSerial && canonicalSerial(gpuInfo.discSerial) !== serial)) {
+      throw Object.assign(new Error('Wait for a live game scene with visible textures.'), { status:409 });
+    }
+    return { ...gpuInfo, framebuffers:[...gpuInfo.framebuffers, ...getScreenFbRects()] };
+  }
+  const native = type === 'ape_glitch' || type === 'spu_glitch';
+  async function bridge(checkOnly) {
+    verify();
+    const result = await pcsxLua(type, { mode, ...variation, checkOnly:checkOnly ? 1 : 0 });
+    verify();
+    if (!result.ok || !result.data?.ok) {
+      throw Object.assign(new Error(result.data?.error || 'Restart the studio and emulator to update the Lua bridge.'), { status:409 });
+    }
+    return result.data;
+  }
+  async function prepare(undo) {
+    const gpu = await scan();
+    const vram = await getRawVram();
+    verify();
+    if (type === 'texture_roll') return textureRoll.prepare(mode, gpu, vram, undo, variation);
+    return ape.prepare(mode, gpu, vram, undo, variation, engine.apeAtlas?.session === session ? engine.apeAtlas : null);
+  }
+  // A failed preflight must not clear live layers or save a new checkpoint.
+  if (type === 'ape_glitch') await scan();
+  const hasAnchor = () => engine.hasCheckpoint || engine.hasDiskCheckpoint;
+  if (!native) await prepare();
+  else if (!stack || !hasAnchor() || type === 'ape_glitch') await bridge(true);
+  verify();
+  if (!hasAnchor()) await ensureCheckpoint();
+  if (!hasAnchor()) throw Object.assign(new Error('Save a checkpoint before editing game memory.'), { status:409 });
+  const before = await rackController.capture();
+  verify();
+  if (!stack) await stopAllEffects();
+  if (native) {
+    const result = await bridge(false);
+    rackController.recordMemory(before, result.undoStamp);
+    return { ok:true, preset, stacked:stack, variation, result };
+  }
+  async function write(undo) {
+    const change = await prepare(undo);
+    const { x, y, width, height } = change.rect;
+    await postVramRect(x, y, width, height, change.data);
+    verify();
+    if (type === 'ape_texture' && variable) {
+      if (!engine.apeAtlas || engine.apeAtlas.session !== session) engine.apeAtlas = {session, recent:[]};
+      const cache = engine.apeAtlas;
+      // Accept a new roll only on the exact bytes we previously wrote.
+      if (!undo) {
+        cache.clean = change.clean;
+        cache.recent.unshift(change.data);
+        cache.recent.length = Math.min(cache.recent.length, 8);
+      }
+    }
+    return change;
+  }
+  const change = await write();
+  rackController.record({ ...before, restorePixels: () => write(change) });
+  return { ok:true, preset, stacked:stack, variation, rect:change.rect };
+}
+
 async function handleRequest(req, res, pathname, query, sendJson) {
     if (pathname.startsWith('/api/surfaces/')) return surfaceRoute(req, res, pathname, query);
     if (pathname === '/api/synth/material' && req.method === 'GET') {
@@ -3645,6 +3738,9 @@ async function handleRequest(req, res, pathname, query, sendJson) {
       if (!preset) return sendJson(res, { ok: false, error: 'Preset not found for active game profile' }, 404);
 
       const act = preset.action;
+      if (act.variable || act.type === 'ape_glitch' || act.type === 'ape_texture') {
+        return sendJson(res, await runMemoryPreset(preset, stack, body));
+      }
       if (act.type === 'circuit_gpu' || act.type === 'circuit_gpu_combo') {
         const modules = (act.bends || [act]).map(b => {
           const layer = act.bends && profile.presets.find(p => p.id === b.fx);
@@ -4081,18 +4177,48 @@ async function handleRequest(req, res, pathname, query, sendJson) {
     let filePath = pathname === '/' ? '/index.html' : pathname;
     const safeRel = path.normalize(filePath).replace(/^(\.\.[/\\])+/, '');
     // Keep Guide.html usable both from disk and in Help without exposing the project root.
-    const guideAsset = pathname === '/Guide.html' || pathname === '/docs/guide.css' ||
-      /^\/docs\/screenshots\/[\w-]+\.(?:jpg|png)$/.test(pathname) ||
+    const guideClip = (req.method === 'GET' || req.method === 'HEAD') && /^\/docs\/clips\/[\w-]+\.mp4$/.test(pathname);
+    const guideAsset = guideClip || pathname === '/Guide.html' || pathname === '/docs/guide.css' ||
+      /^\/docs\/screenshots\/[\w-]+\.(?:jpg|png|gif)$/.test(pathname) ||
       /^\/public\/(?:alpine-(?:dusk|rot)|synth-(?:[1-9]|1[01]))\.png$/.test(pathname);
     const fullPath = path.join(guideAsset ? ROOT_DIR : PUBLIC_DIR, safeRel);
-    if ((guideAsset || fullPath.startsWith(PUBLIC_DIR + path.sep)) && fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+    const file = (guideAsset || fullPath.startsWith(PUBLIC_DIR + path.sep)) && fs.existsSync(fullPath) && fs.statSync(fullPath);
+    if (file && file.isFile()) {
       const ext = path.extname(fullPath).toLowerCase();
-      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-      fs.createReadStream(fullPath).pipe(res);
+      const headers = { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
+      let range;
+      if (guideClip) {
+        headers['Accept-Ranges'] = 'bytes';
+        headers['Content-Length'] = file.size;
+        if (req.method === 'GET' && req.headers.range !== undefined) {
+          range = clipRange(req.headers.range, file.size);
+          if (!range) {
+            res.writeHead(416, { 'Content-Range': 'bytes */' + file.size, 'Content-Length': 0 });
+            return res.end();
+          }
+          headers['Content-Range'] = `bytes ${range.start}-${range.end}/${file.size}`;
+          headers['Content-Length'] = range.end - range.start + 1;
+        }
+      }
+      res.writeHead(range ? 206 : 200, headers);
+      if (req.method === 'HEAD') return res.end();
+      const stream = fs.createReadStream(fullPath, range);
+      res.on('close', () => stream.destroy());
+      stream.on('error', () => res.destroy());
+      stream.pipe(res);
       return;
     }
 
     sendJson(res, { ok: false, error: 'Not found' }, 404);
+}
+
+// Media players seek with one inclusive byte range, sometimes counting back from the end.
+function clipRange(value, size) {
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(value);
+  if (!match || !Number.isSafeInteger(Number(match[1])) || !Number.isSafeInteger(Number(match[2]))) return null;
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  return start <= end ? { start, end } : null;
 }
 
 // Native RFC 6455 WebSocket upgrade at /ws/video

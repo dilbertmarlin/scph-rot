@@ -555,7 +555,7 @@ window.Studio = (() => {
       if(url==='/api/ram/blast') push('blast',body);
       if(url==='/api/vram/glitch' && body.continuous===undefined) push('pulse',body);
       if(url==='/api/vram/ram-feed' && body.continuous===undefined) push('paint',body);
-      if(url==='/api/preset/run' && !res.liveKind) push('preset',{presetId:body.presetId,stack:body.stack});
+      if(url==='/api/preset/run' && !res.liveKind) push('preset',{presetId:body.presetId,stack:body.stack,...res.variation});
       if(url==='/api/seed') push('seed',{seed:body.seed});
     }
     function stop() {

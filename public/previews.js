@@ -294,7 +294,24 @@ window.Previews = (() => {
   }
 
   const previews = new Map();
+  // Examples taken from the emulator, including the stereo waveforms. These
+  // are illustrations. Pressing the button generates a fresh variation.
+  const sheets = new Map();
   function preset(p) {
+    if (p.action?.variable || p.action?.type === 'ape_texture' || p.action?.type === 'ape_glitch') {
+      const canvas = make(128,80);
+      const file = p.action.type === 'spu_glitch' ? 'sound-ram.png' : 'ape-escape.png';
+      if (!sheets.has(file)) {
+        const sheet = new Image();
+        sheets.set(file,sheet);
+        sheet.src = file;
+      }
+      const sheet = sheets.get(file);
+      const draw = () => canvas.getContext('2d').drawImage(sheet, 128*p.preview, 0, 128, 80, 0, 0, 128, 80);
+      if (sheet.naturalWidth) draw();
+      else sheet.addEventListener('load', draw, { once:true });
+      return canvas;
+    }
     const group = p.action && GpuEffects.presetGroup(p.action);
     if (!group || group === 'ordinary') {
       return study((p.id+' '+p.name).toLowerCase(),

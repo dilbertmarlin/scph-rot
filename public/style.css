@@ -847,11 +847,30 @@ body[data-workspace=lab] .studio { --dock-min: 440px; }
 }
 .preset-views {
   display: flex;
+  flex-wrap: wrap;
   grid-column: 1 / -1;
   gap: 2px;
   padding-bottom: 3px;
 }
 .preset-views button { flex: 1 1 auto; }
+#variationPanel {
+  grid-column: 1 / -1;
+  background: #132039;
+  padding: 5px 6px;
+  border-bottom: 1px solid #455678;
+  font: 12px/1.35 var(--sans);
+}
+.roll-power, .roll-seed, .roll-seed label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.roll-power input { flex: 1; min-width: 0; }
+.roll-power output { color: var(--amber); width: 4ch; text-align: right; }
+.roll-seed { margin-top: 4px; }
+.roll-seed label { white-space: nowrap; }
+#rollSeed { flex: 1; min-width: 7em; width: 10em; font: 12px var(--mono); }
+#sampleWarning { margin-top: 5px; color: var(--amber); }
 .preset-tile {
   position: relative;
   border-bottom: 1px solid #2b3a55;
