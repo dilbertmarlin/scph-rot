@@ -10,7 +10,7 @@ New to the studio? Choose **3D Test Scene**, point the camera at the cabin and t
 
 ## Game profiles
 
-- [Game profiles and research](Game-profiles.md) — Compare different seeds on a fight in Dead or Alive, a run in Tomb Raider and a jump in Ape Escape. Try the illustrated tests in Germs and Gran Turismo 2.
+- [Game profiles and research](Game-profiles.md) — Watch and hear five games change with different seeds. Recreate a race in Gran Turismo 2, a walk through Germs, a fight in Dead or Alive, a run in Tomb Raider or a jump in Ape Escape.
 - [Add a game with an LLM](Adding-a-game-with-an-LLM.md) — Use the starter prompts to reverse engineer one effect in a game you know.
 
 **Have a working profile?** [Send a pull request](https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md). Your coding assistant can write up the findings and tests for you.

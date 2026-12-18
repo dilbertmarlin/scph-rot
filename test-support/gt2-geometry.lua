@@ -6,14 +6,30 @@ local ram = ffi.new('uint8_t[?]', size)
 local words, shorts = ffi.cast('uint32_t*', ram), ffi.cast('int16_t*', ram)
 local screen = {width=320, height=240, bpp=0}
 local state = {frameCount=42, circuit={gpuBends={}}}
-local pcsx = {GPU={takeScreenShot=function() return screen end}}
+local handlers = {}
+local pcsx = {GPU={takeScreenShot=function() return screen end}, WebServer={Handlers=handlers}}
+local serial = 'SCUS_944.55'
+state.health, state.undoStack, state.undoStamp = {badPcFrames=0}, {}, 0
+state.live, state.tr1Live, state.doaLive, state.doaCache, state.germsLive, state.germsCache = {},{},{},{},{},{}
 local file = assert(io.open('lua/glitch_bridge.lua', 'r'))
-local block = file:read('*a'):match('\n(state%.gt2 = %(function%(%)%s.-\nend%)%(%))')
+local src = file:read('*a')
 file:close()
+local block = src:match('\n(state%.gt2 = %(function%(%)%s.-\nend%)%(%))')
+local undo = assert(src:match('(local function captureUndoSnapshot.-)\nlocal function loadRewindSnapshot'))
 assert(block, 'Cannot find state.gt2 in the bridge')
-setfenv(assert(loadstring(block, '@state.gt2')), setmetatable({
+local pop = setfenv(assert(loadstring(undo..block..'\nreturn popUndoSnapshot', '@state.gt2')), setmetatable({
     state=state, RAM_SIZE=size, ffi=ffi, bit=require('bit'),
-    PCSX=pcsx,
+    PCSX=pcsx, MAX_UNDO=6,
+    safeResume=function() end, safeInvalidateCache=function() end,
+    clearAllCircuitModules=function(restore)
+        state.gt2.clear(restore)
+        state.circuit.gpuBends = {}
+    end,
+    wrapHandler=function(fn) return fn end,
+    parseParams=function(req) return req end,
+    parseBool=function(v) return v=='1' end,
+    detectDiscSerial=function() return serial end,
+    jsonResponse=function(body,status) return status or '200 OK',body end,
     getMem=function() return ram end,
     clamp=function(x, lo, hi) return math.max(lo, math.min(x, hi)) end,
 }, {__index=_G}))()
@@ -280,4 +296,152 @@ word(course+16,0)
 local replaced = snapshot()
 gt.tick(true)
 assert(not m.enabled and not gt.active() and snapshot() == replaced)
+
+-- Seeded edits are the model baseline beneath animated layers. Compare the
+-- entire address space to detect writes to normals, padding and other banks.
+ffi.copy(ram,clean,size)
+state.circuit.gpuBends = {}
+local captures = 0
+pcsx.createSaveState = function()
+    captures = captures+1
+    return snapshot()
+end
+pcsx.loadSaveState = function(slice) ffi.copy(ram,slice,size) return true end
+local function roll(mode, seed, strength, check)
+    return handlers.gt2_roll({mode=mode,seed=tostring(seed or 9817),strength=tostring(strength or 85),checkOnly=check})
+end
+local function refuse(mode, seed, strength, expected)
+    local initial, stamp, saves = snapshot(), state.undoStamp, captures
+    local status = roll(mode,seed,strength)
+    assert(status == (expected or '409 Conflict'), mode..' '..status)
+    assert(snapshot()==initial and state.undoStamp==stamp and captures==saves)
+end
+local function apply(mode, seed, strength)
+    local stamp = state.undoStamp
+    local status,body = roll(mode,seed,strength)
+    assert(status=='200 OK',body)
+    assert(state.undoStamp==stamp+1 and body:find('"undoStamp":'..state.undoStamp,1,true))
+    assert(tonumber(body:match('"affected":(%d+)')) > 0)
+    assert(#state.undoStack<=6)
+    return snapshot()
+end
+refuse('bad',1,50,'400 Bad Request')
+assert(handlers.gt2_roll({mode='faults'}) == '400 Bad Request')
+for _, s in ipairs({0,-1,'bad',1.2,4294967296}) do refuse('shred',s,50,'400 Bad Request') end
+for _, v in ipairs({0,101,2.2,'bad'}) do refuse('rims',1,v,'400 Bad Request') end
+serial='SCUS_944.23'
+refuse('shred')
+serial='SCUS_944.88'
+screen.height=480
+refuse('faults')
+screen.height=240
+state.health.badPcFrames=5
+refuse('sprawl')
+state.health.badPcFrames=0
+word(car2+0x70,18)
+refuse('rims')
+word(car2+0x70,17)
+local seeded = {shred='gt2_car',torsion='gt2_car',rims='gt2_wheels',faults='gt2_road',sprawl='gt2_scenery'}
+for _, mode in ipairs({'shred','torsion','rims','faults','sprawl'}) do
+    local fx, saves = seeded[mode], captures
+    assert(roll(mode,1,100,'1')=='200 OK')
+    assert(captures==saves and snapshot()==clean and not gt.active())
+    local a = apply(mode,1,100)
+    assert(a~=clean and state.undoStack[#state.undoStack].saveState==clean)
+    for i=0,size-1 do
+        if ram[i]~=clean:byte(i+1) then assert(allowed[i]==fx,'Unexpected field in '..mode) end
+    end
+    refuse(mode,1,100)
+    local b = apply(mode,4294967295,100)
+    assert(a~=b and apply(mode,1,1)~=a)
+    assert(apply(mode,1,100)==a)
+    local live = layer(fx)
+    gt.tick(false)
+    assert(snapshot()~=a)
+    gt.hold(true)
+    assert(snapshot()==a)
+    refuse(mode,1,20)
+    gt.hold(false)
+    local animated = apply(mode,4294967295,100)
+    assert(state.undoStack[#state.undoStack].saveState==a)
+    live.enabled=false
+    gt.tick(false)
+    assert(snapshot()==b,'Bypass lost roll '..mode)
+    live.enabled=true
+    gt.tick(false)
+    assert(snapshot()==animated)
+    gt.clear(true)
+    assert(snapshot()==b and pop() and snapshot()==a)
+    assert(apply(mode,4294967295,100)==b and pop() and snapshot()==a)
+    ffi.copy(ram,clean,size)
+end
+
+serial='SCUS_944.55'
+local single=apply('shred')
+local tandem=apply('rims')
+assert(single~=tandem and apply('torsion')~=tandem)
+assert(pop() and snapshot()==tandem)
+assert(pop() and snapshot()==single)
+shorts[vertex+2]=123
+refuse('torsion')
+shorts[vertex+2]=-700
+shorts[vertex]=shorts[vertex]+1
+refuse('torsion')
+ffi.copy(ram,single,size)
+local live=layer('gt2_car')
+gt.tick(false)
+shorts[vertex]=shorts[vertex]+1
+refuse('shred',1,100)
+assert(live.enabled)
+gt.clear(true)
+
+-- A saved History frame can predate all of Undo's recent seeds. Restoring
+-- it with a live layer must not bake that layer in or switch it off.
+state.circuit.gpuBends = {}
+ffi.copy(ram,clean,size)
+local oldRoll=apply('shred',123,91)
+local active=layer('gt2_car')
+gt.tick(false)
+local oldLive=snapshot()
+local saved,frame=gt.snapshot()
+assert(saved and frame==oldRoll)
+for seed=101,110 do apply('torsion',seed,80) end
+assert(gt.loadHistory(frame))
+refuse('shred',20,80)
+state.frameCount=state.frameCount+2
+gt.tick(false)
+assert(active.enabled and snapshot()==oldLive)
+active.enabled=false
+gt.tick(false)
+assert(snapshot()==oldRoll)
+active.enabled=true
+gt.tick(false)
+assert(snapshot()==oldLive)
+
+-- The SPU editor loads a separate copy with identical model bytes. This
+-- must preserve animation, phases, unrelated RAM and the seeded baseline.
+local staged=oldRoll:sub(1,17)..'x'..oldRoll:sub(19)
+assert(gt.loadHistory(staged))
+state.frameCount=state.frameCount+2
+gt.tick(false)
+assert(active.enabled and snapshot():sub(19)==oldLive:sub(19))
+gt.clear(true)
+assert(snapshot()==staged)
+state.circuit.gpuBends = {}
+assert(gt.loadHistory(frame))
+state.frameCount=state.frameCount+2
+gt.tick(false)
+local newer=apply('torsion',45,86)
+assert(newer~=oldRoll)
+-- Reset to Clean reloads the checkpoint saved before the first roll.
+ffi.copy(ram,clean,size)
+assert(apply('torsion',45,86)==newer)
+-- A manual checkpoint can deliberately contain a previous roll. Reloading
+-- it must still allow a deterministic reroll after the Undo window expires.
+local anchor=ffi.new('uint8_t[?]',size)
+ffi.copy(anchor,ram,size)
+state.anchors={[0]={ramCopy=anchor}}
+for seed=201,210 do apply('shred',seed,50) end
+ffi.copy(ram,anchor,size)
+assert(apply('shred',123,91)==oldRoll)
 print('GT2 geometry passed with synthetic RAM')

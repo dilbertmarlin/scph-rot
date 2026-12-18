@@ -654,7 +654,9 @@ function applyProfileToUI(profile) {
     if (profile.id === 'ape_escape') {
       notify('Ape Escape loaded. Save a checkpoint near the first waterfall. Try a mesh edit, then roll it again.');
     } else if (profile.id === 'gt2') {
-      notify('Gran Turismo 2 loaded. In a race replay, save a clean checkpoint and try Total Wreck.');
+      notify('Gran Turismo 2 loaded. Save a checkpoint in the Shelby replay and try Body splits, then Engine misfire.');
+    } else if (profile.id === 'germs') {
+      notify('Germs loaded. Save a checkpoint by the blue car and try Building twist, then Street palettes.');
     } else if (profile.id === 'tomb_raider_1') {
       notify(profile.presets.some(p => p.id === 'tr1_fold')
         ? 'Save a checkpoint at Lara’s Home. Try Room fold, then roll it again while running.'

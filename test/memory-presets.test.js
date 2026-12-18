@@ -57,6 +57,18 @@ function syntheticArena(vram) {
   return context.module.exports;
 }
 
+function syntheticTrackOrTown(vram) {
+  const file = require.resolve('../profile-textures');
+  const context = { require:createRequire(file), module:{}, Buffer };
+  const { targets, digest } = vm.runInNewContext(
+    readFileSync(file,'utf8') + '\n({targets, digest})',context);
+  for (const t of targets.values()) {
+    t.signature = digest(readRect(vram,t.rect));
+    t.scene.signature = digest(readRect(vram,t.scene.marker));
+  }
+  return context.module.exports;
+}
+
 function studio({ atlas=false, profile=PROFILES.ape_escape } = {}) {
   const engine = {
     sessionId:7, activeProfile:profile, discSerial:profile.researchSerials[0], scene3d:{},
@@ -72,6 +84,14 @@ function studio({ atlas=false, profile=PROFILES.ape_escape } = {}) {
   const vram = Buffer.alloc(1024 * 512 * 2);
   for (let i=0; i<vram.length; i+=2) vram.writeUInt16LE((i/2 * 1337) & 0xffff, i);
   const state = { engine, gpuInfo, vram, history, events, calls, before };
+  if (profile === PROFILES.gt2 || profile === PROFILES.germs) {
+    engine.latestFrame = {width:320,height:240,bpp:0};
+    Object.assign(gpuInfo, {
+      dispW:320, dispH:240,
+      framebuffers:[0,240].map(y => ({x:0,y,width:320,height:240})),
+      tpages:[[512,256],[768,0],[512,0],[448,256]].map(([x,y]) => ({x,y,bpp:0,count:10})),
+    });
+  }
   if (profile === PROFILES.dead_or_alive) {
     engine.latestFrame = {width:512,height:480,bpp:0};
     Object.assign(gpuInfo, {
@@ -83,6 +103,7 @@ function studio({ atlas=false, profile=PROFILES.ape_escape } = {}) {
   const run = runPreset.runInNewContext({
     engine, canonicalSerial, textureRoll, ape:atlas ? syntheticApe(vram) : require('../ape-escape'),
     doa:profile === PROFILES.dead_or_alive ? syntheticArena(vram) : null,
+    profileTextures:['gt2','germs'].includes(profile.id) ? syntheticTrackOrTown(vram) : null,
     crypto:{ randomInt:(lo,hi) => {
       assert.deepEqual([lo,hi], [1,0x100000000]);
       return ++seed;
@@ -115,6 +136,52 @@ function studio({ atlas=false, profile=PROFILES.ape_escape } = {}) {
   });
   state.run = (id, body={}, stack=false) => run(profile.presets.find(p => p.id === id), stack, body);
   return state;
+}
+
+for (const profile of [PROFILES.gt2, PROFILES.germs]) {
+  test(profile.id+' routes all model and sample operations only on the intended discs', async () => {
+    const pads = profile.presets.filter(p => p.game);
+    assert.equal(pads.length,profile.id === 'gt2' ? 9 : 10);
+    for (const serial of profile.researchSerials) {
+      const s = studio({profile});
+      s.engine.discSerial = serial;
+      const params = {seed:9817,strength:65};
+      for (const p of pads.filter(p => p.action.type !== 'profile_texture')) {
+        await s.run(p.id,params);
+        const type = p.action.type === 'spu_glitch' ? 'spu_glitch' : profile.id+'_roll';
+        const mode = type === 'spu_glitch' ? p.id : p.id.slice(profile.id.length+1);
+        assert.deepEqual(s.calls.slice(-2),[1,0].map(checkOnly => ({type,mode,...params,checkOnly})));
+        assert.equal(s.history.at(-1).stamp,17);
+      }
+    }
+    const stale = studio({profile});
+    stale.engine.discSerial = 'SLUS_006.06';
+    for (const p of pads) await assert.rejects(stale.run(p.id),{status:409});
+    assert.deepEqual(stale.events,[]);
+  });
+
+  test(profile.id+' rolls independent textures, preserves clean sources and refuses stale Undo', async () => {
+    const s = studio({profile});
+    const clean = Buffer.from(s.vram);
+    const pads = profile.presets.filter(p => p.action.type === 'profile_texture');
+    const steps = [];
+    for (const p of [...pads,pads[0]]) {
+      steps.push(Buffer.from(s.vram));
+      const {rect,variation} = await s.run(p.id,{},true);
+      const expected = require('../profile-textures').distortAtlas(p.action.mode,readRect(clean,rect),variation);
+      assert.ok(expected.equals(readRect(s.vram,rect)));
+    }
+    for (let i=steps.length-1; i>=0; i--) {
+      await s.history[i].restorePixels();
+      assert.ok(steps[i].equals(s.vram));
+    }
+    const {rect} = await s.run(pads[0].id);
+    s.vram[(rect.y*1024+rect.x)*2] ^= 1;
+    await assert.rejects(s.history.at(-1).restorePixels(),{status:409});
+    await assert.rejects(s.run(pads[0].id),{status:409});
+    s.engine.sessionId++;
+    await assert.rejects(s.history.at(-1).restorePixels(),{status:409});
+  });
 }
 
 test('Dead or Alive sends fighter and impact rolls to the right bridge handlers with the locked seed', async () => {

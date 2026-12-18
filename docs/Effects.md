@@ -77,6 +77,20 @@ In the [Tina versus Bass fight](Game-profiles.md#dead-or-alive), leave **Stack**
 
 **Undo** rewinds the game for a fighter or sound edit. For the arena it restores the edited texture if the game still has that data. Use **Reset to Clean** if the round has changed.
 
+### Germs
+
+At the [blue car in Downtown Newtown](Game-profiles.md#germs), turn on **Stack**. Try one edit at a time and move between presses.
+
+| Target | What to try |
+| --- | --- |
+| Buildings | **Building twist** turns each building around its base. **Building folds** moves neighboring strips in opposite directions. The latest roll replaces the previous building shape. |
+| Street and car | **Street collapse** raises and sinks sections of the road. **Car spines** pulls points out of the parked car. Reroll either without changing the buildings. |
+| Receptionist | Inside [Chiropr.](Game-profiles.md#pull-the-receptionist-apart), use **Joint pull** to stretch and separate moving parts of the character. Each seed pulls the parts in different directions. |
+| Textures | **Window splice** exchanges strips of walls and windows. **Pavement slip** repeats and reverses pieces of the ground. **Street palettes** changes the colors used by both. |
+| Sound RAM | **Street echo** repeats fragments at falling volume. **Street wobble** varies playback speed and reverses short sections within the samples. Walk to trigger the sounds. |
+
+Use the shop scene for outdoor edits and the reception desk for **Joint pull**. **U** undoes one edit. **R** restores the checkpoint, including sound.
+
 ### Studio video
 
 Choose **Instant Effects → Studio video** in the cabin or any game, including games without a custom profile. Turn **Stack** off and try **Pileup**. Pan the camera to see old frames break into moving blocks. **Strong effects can flash or change color rapidly.** Start with a single layer and press **K** to stop.
@@ -138,7 +152,14 @@ The presets depend on the disc. Try these after the level or fight has loaded.
 
 ### Gran Turismo 2
 
-On either North American disc, wait at the title screen for the Shelby GT350 ’66 replay. Choose **Save Checkpoint** and open **Advanced → Studio → Effects → Instant Effects**. The three buttons here select **PS1 geometry** (the default), **Studio video** or **VRAM**.
+On either North American disc, wait at the title screen for the [Shelby GT350 ’66 replay](Game-profiles.md#gran-turismo-2). Choose **Save Checkpoint** and open **Advanced → Studio → Effects → Instant Effects**. In **Corrupt**, leave **Stack** on and try 30–55% Strength. Lower the volume before switching to **Sound RAM**.
+
+| Target | What to try |
+| --- | --- |
+| Cars | **Body splits** separates diagonal strips. **Body twist** winds each body around a different axis. **Wheel spikes** displaces and stretches the wheels separately. |
+| Track | **Track fractures** moves sections of road and barriers. **Scenery folds** distorts trackside objects. If a wall fills the view, undo and lower Strength. |
+| Textures | **Paint exchange** trades strips between three car texture pages. **Asphalt slip** repeats and reverses sections of the road and barriers. Try these when the cars are in view. |
+| Sound RAM | **Engine misfire** breaks the engine loops into uneven bursts. **Engine whine** changes how fast short sections play. Restore the checkpoint before comparing seeds. |
 
 **Expect intense motion and rapid color changes.** Start with **Stack** off and try one preset at a time. Press **K** for **Stop All** or **R** for **Reset to Clean** to reload the checkpoint.
 
@@ -169,7 +190,7 @@ Try raising **3** to enlarge the wheels, then move **4** to change how quickly t
 
 For a chaotic mix, turn on **Stack** and add **Studio video → Overdrive**. Each PS1 geometry layer uses **Strength** and **Speed**. Studio video layers also use **Spread**, called **Coverage from bottom** in **Circuit Lab → Active Signal Rack**.
 
-Use **Undo** for the last edit or **Stop All** to restore the geometry. Checkpoints and bookmarks save the original geometry while the effects keep running. If anything remains distorted, choose **Reset to Clean**. The two camera controls need a supported 320 × 240 replay shot. [See what we tested](Game-profiles.md#gran-turismo-2).
+**Stop All** removes the live geometry and camera layers. One-time **Corrupt** and **Sound RAM** edits stay in the game and can be included in new saves. Use **Undo** for one edit or **Reset to Clean** to reload your earlier checkpoint. The two camera controls need a supported 320 × 240 replay shot. [See what we tested](Game-profiles.md#gran-turismo-2).
 
 The [seven Studio video presets](Effects.md#studio-video) also work in this replay. Try **Asphalt Rift** to curl the road into strips without changing the car models.
 

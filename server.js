@@ -27,6 +27,7 @@ const ChaosEffects = require('./public/chaos-effects');
 const GT2Signal = require('./public/gt2-signal');
 const ape = require('./ape-escape');
 const doa = require('./doa-texture');
+const profileTextures = require('./profile-textures');
 const textureRoll = require('./texture-roll');
 const studioSignal = GT2Signal.create();
 const buildAtStartup = require('./studio-build').studioBuild();
@@ -2972,10 +2973,10 @@ const server = http.createServer(async (req, res) => {
 async function runMemoryPreset(preset, stack, body) {
   const session = engine.sessionId, profile = engine.activeProfile.id, serial = engine.discSerial;
   const { type, mode, variable } = preset.action;
-  const atlas = type === 'doa_texture' ? doa : type.startsWith('ape_') ? ape : null;
-  // Ape Escape shares a terrain sheet. DOA's floor and video wall occupy
-  // separate pages and can be rerolled independently in the same match.
-  const atlasKey = type === 'doa_texture' ? mode : 'terrain';
+  const atlas = type === 'profile_texture' ? profileTextures :
+    type === 'doa_texture' ? doa : type.startsWith('ape_') ? ape : null;
+  // Ape Escape shares one terrain sheet. Other targets reroll independently.
+  const atlasKey = type.startsWith('ape_') ? 'terrain' : mode;
   const variation = variable ? {
     seed: body.seed === undefined ? crypto.randomInt(1, 0x100000000) : body.seed,
     strength: body.strength === undefined ? 85 : body.strength,
@@ -2988,6 +2989,7 @@ async function runMemoryPreset(preset, stack, body) {
     if (engine.sessionId !== session || engine.activeProfile.id !== profile || engine.discSerial !== serial ||
         engine.recovering || engine.synth || engine.legacySynth || engine.scene3d.legacySynth ||
         (preset.discSerial && serial !== preset.discSerial) ||
+        (preset.game && (profile !== preset.game || !engine.activeProfile.researchSerials.includes(serial))) ||
         (type.startsWith('ape_') && (profile !== 'ape_escape' || serial !== 'SCUS_944.23'))) {
       throw Object.assign(new Error('The PS1 session changed.'), { status:409 });
     }
@@ -2998,7 +3000,7 @@ async function runMemoryPreset(preset, stack, body) {
     verify();
     const frame = engine.latestFrame;
     if (atlas) {
-      atlas.checkScene(frame, freshScan && gpuInfo);
+      atlas.checkScene(frame, freshScan && gpuInfo, mode);
       return gpuInfo;
     }
     if (!freshScan || frame?.bpp !== 0 || frame.width !== gpuInfo.dispW || frame.height !== gpuInfo.dispH ||
@@ -3007,7 +3009,7 @@ async function runMemoryPreset(preset, stack, body) {
     }
     return { ...gpuInfo, framebuffers:[...gpuInfo.framebuffers, ...getScreenFbRects()] };
   }
-  const native = ['ape_glitch', 'tr1_roll', 'doa_roll', 'spu_glitch'].includes(type);
+  const native = ['ape_glitch', 'tr1_roll', 'doa_roll', 'gt2_roll', 'germs_roll', 'spu_glitch'].includes(type);
   async function bridge(checkOnly) {
     verify();
     const result = await pcsxLua(type, { mode, ...variation, checkOnly:checkOnly ? 1 : 0 });

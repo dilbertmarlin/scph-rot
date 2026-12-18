@@ -12,6 +12,17 @@ function discEditions(researchSerials, ...otherSerials) {
   return { researchSerials, serials: [...researchSerials, ...otherSerials] };
 }
 
+// The order is also the column order of the gameplay and waveform previews.
+function profileRolls(game, rows) {
+  return rows.map(([type, mode, name, desc], preview) => {
+    const id = game+'_'+mode;
+    return {
+      id, game, name, desc, preview, sheet:game+'.png',
+      action:{ type, mode:type === 'spu_glitch' ? id : mode, variable:true },
+    };
+  });
+}
+
 function genericRamTargets() {
   return [
     { id: 'safe', label: 'Upper RAM (Safest)', desc: 'Mutates upper heap & 3D data while skipping executable code & stack' },
@@ -493,6 +504,18 @@ const PROFILES = {
     ],
     defaultRamTarget: 'germs_town',
     presets: [
+      ...profileRolls('germs', [
+        ['germs_roll','corkscrew','Building twist','Twist the town around different axes. Turn toward the shop windows to follow the bends.'],
+        ['germs_roll','concertina','Building folds','Pull strips of buildings into overlapping folds. Each roll changes their spacing and direction.'],
+        ['germs_roll','subsidence','Street collapse','Split sections of the street and displace them above or below the original ground.'],
+        ['germs_roll','quills','Car spines','Pull different points of the parked blue car into long spines. Try a low Strength first.'],
+        ['germs_roll','marionette','Joint pull','Inside the Chiropr. office, displace sections of the receptionist’s moving model. Walk toward the desk.'],
+        ['profile_texture','facade','Window splice','Exchange strips between the shop, windows and neighboring walls.'],
+        ['profile_texture','paving','Pavement slip','Stretch and reverse strips of pavement. Walk past the car to see them repeat.'],
+        ['profile_texture','phosphor','Street palettes','Scramble the PS1 colors used by the road and buildings while keeping the clock and map intact.'],
+        ['spu_glitch','echo','Street echo','Break the street sounds into repeating fragments. Move around the blue car to hear them.'],
+        ['spu_glitch','wobble','Street wobble','Bend the pitch of the street samples. Try walking, then changing direction.'],
+      ]),
       {
         id: 'germs_tpage_hijack',
         name: 'TPage VRAM Hijack',
@@ -746,6 +769,17 @@ const PROFILES = {
           { fx: 'gt2_scenery', strength: 70, speed: 39, spread: 100 },
         ] },
       },
+      ...profileRolls('gt2', [
+        ['gt2_roll','shred','Body splits','Pull diagonal sections of each car in different directions. Start at 40% for a clear view.'],
+        ['gt2_roll','torsion','Body twist','Twist each car around a different axis. Roll again as the next car approaches.'],
+        ['gt2_roll','rims','Wheel spikes','Stretch wheels into offset lobes and spikes. Watch the tires in a close pass.'],
+        ['gt2_roll','faults','Track fractures','Break the road and barriers into slabs. Cars keep driving along the original course.'],
+        ['gt2_roll','sprawl','Scenery folds','Fold trackside objects into fins. Change the seed to move the folds.'],
+        ['profile_texture','livery','Paint exchange','Swap strips of bodywork textures between three cars in the Shelby replay.'],
+        ['profile_texture','asphalt','Asphalt slip','Stretch, reverse and repeat lanes of road and barrier textures in the Shelby replay.'],
+        ['spu_glitch','misfire','Engine misfire','Cut the engine loops into uneven bursts. Listen as the cars pass.'],
+        ['spu_glitch','whine','Engine whine','Speed up and slow down tiny sections of the engine samples. Each roll changes their pitch.'],
+      ]),
       ...studioVideoPresets('road'),
       // One-shot writes observed in the Shelby GT350 '66 demo on both US discs.
       // The texture occupying a page can change between cars and tracks.
@@ -853,7 +887,8 @@ function resolveProfile({ synthActive, scene3dActive, discSerial }) {
   const serial = canonicalSerial(discSerial);
   const profile = Object.values(PROFILES).find(p => p.serials.includes(serial)) || PROFILES.generic;
   // Other editions can still use the original controls and shared rolls.
-  const presets = profile.presets.filter(p => !p.discSerial || p.discSerial === serial);
+  const presets = profile.presets.filter(p => (!p.discSerial || p.discSerial === serial) &&
+    (!p.game || profile.researchSerials.includes(serial)));
   return presets.length === profile.presets.length ? profile : { ...profile, presets };
 }
 

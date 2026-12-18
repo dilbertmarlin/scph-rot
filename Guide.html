@@ -45,7 +45,7 @@
 
 </nav>
 <main>
-<section id="Home" data-source-sha256="7d4a0fe6776596075113ff81474ca37cbd43678da8bfbcaeebb09e0d70a5f5fd">
+<section id="Home" data-source-sha256="d1d59ab60ef066655ede6a6216be403093f2c9640eb16fc3bbe4a1ff74fdcca3">
 <h1 id="Home-scph-rot-illustrated-guide">SCPH-ROT illustrated guide</h1>
 <p>New to the studio? Choose <strong>3D Test Scene</strong>, point the camera at the cabin and try <strong>Wave</strong>. Press <strong>U</strong> to undo it. You can explore most of the studio before loading a disc.</p>
 <h2 id="Home-start-here">Start here</h2>
@@ -56,7 +56,7 @@
 </ul>
 <h2 id="Home-game-profiles">Game profiles</h2>
 <ul>
-<li><a href="#Game-profiles">Game profiles and research</a> — Compare different seeds on a fight in Dead or Alive, a run in Tomb Raider and a jump in Ape Escape. Try the illustrated tests in Germs and Gran Turismo 2.</li>
+<li><a href="#Game-profiles">Game profiles and research</a> — Watch and hear five games change with different seeds. Recreate a race in Gran Turismo 2, a walk through Germs, a fight in Dead or Alive, a run in Tomb Raider or a jump in Ape Escape.</li>
 <li><a href="#Adding-a-game-with-an-LLM">Add a game with an LLM</a> — Use the starter prompts to reverse engineer one effect in a game you know.</li>
 </ul>
 <p><strong>Have a working profile?</strong> <a href="https://github.com/dilbertmarlin/scph-rot/blob/main/CONTRIBUTING.md">Send a pull request</a>. Your coding assistant can write up the findings and tests for you.</p>
@@ -265,7 +265,7 @@
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-profiles" data-source-sha256="65c3df821435f730a163da333948b24693e22d6751679f10b183f3275a07eaac">
+<section id="Game-profiles" data-source-sha256="4477e40df7a5224ea2520762d6aa32d9e5dff2d28d842e8e50074999643902fe">
 <h1 id="Game-profiles-game-profiles-and-research">Game profiles and research</h1>
 <p>Pick a game to see the effect in motion, repeat it on your disc and get back to a clean picture. Each short clip shows PCSX-Redux running the game. The edits in these clips change PS1 memory. You can leave <strong>Studio video</strong> off.</p>
 <div class="table"><table>
@@ -300,18 +300,18 @@
 <td>Germs: Nerawareta Machi</td>
 <td><code>SLPS_021.07</code></td>
 <td>None listed</td>
-<td><a href="#Game-profiles-germs">Change the street view</a></td>
+<td><a href="#Game-profiles-germs">Fold the street and change the sounds</a></td>
 </tr>
 <tr>
 <td>Gran Turismo 2</td>
 <td><code>SCUS_944.55</code> (Arcade), <code>SCUS_944.88</code> (Simulation)</td>
 <td>None listed</td>
-<td><a href="#Game-profiles-gran-turismo-2">Deform a car in a replay</a></td>
+<td><a href="#Game-profiles-gran-turismo-2">Split the cars and scramble the engines</a></td>
 </tr>
 </tbody>
 </table></div>
 <p><strong>Before you start</strong>, choose <strong>Load Game / BIOS → Play</strong>, enter the scene and use <strong>Save Checkpoint</strong>. In <strong>Advanced → Laboratory → Hardware</strong>, compare <strong>Disc serial</strong> with the table. Check <strong>Profile</strong> if the controls look different. Another revision can share a serial but load a different model.</p>
-<p><strong>Try sound in any game.</strong> Turn the volume down, open <strong>Advanced → Studio → Effects → Instant Effects → Sound RAM</strong> and try <strong>Buffer repeat</strong>. Trigger the same action before and after the edit. <strong>Undo</strong> rewinds to the moment before that edit. All four shared methods changed samples and passed byte-for-byte Undo checks in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2 Arcade. The Ape Escape, Tomb Raider and Dead or Alive clips include recorded sound comparisons. Streamed music can keep playing normally.</p>
+<p><strong>Try sound in any game.</strong> Turn the volume down, open <strong>Advanced → Studio → Effects → Instant Effects → Sound RAM</strong> and try <strong>Buffer repeat</strong>. Trigger the same action before and after the edit. <strong>Undo</strong> rewinds to the moment before that edit. All four shared methods changed samples and passed byte-for-byte Undo checks in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2 Arcade. All five games include clips with recorded game audio. Repeated edits build on the current samples. Restore the checkpoint before comparing seeds. Streamed music can keep playing normally.</p>
 <h2 id="Game-profiles-ape-escape">Ape Escape</h2>
 <p>On the US disc, use a dual-stick controller with <strong>Pad 1 → Device type → Analog</strong> in PCSX-Redux. Start a new game and wait for the opening camera to settle behind Spike. Look for a monkey near a waterfall and a tree on the right. Save a checkpoint here.</p>
 <p><strong>Press the same button twice.</strong> In <strong>Advanced → Studio → Effects → Instant Effects → Corrupt</strong>, press <strong>Vertex scatter</strong>, jump with <strong>R1</strong>, then press <strong>Vertex scatter</strong> again. The joints send triangles in different directions each time. <strong>U</strong> brings back the previous shape and rewinds to that moment.</p>
@@ -564,28 +564,160 @@
 <p><strong>What we verified.</strong> We tested the <a href="#Effects-dead-or-alive">nine controls</a> in this US match (<code>SLUS_006.06</code>). The fighter controls edit the models in game RAM. Wall and floor edits require the matching textures in video RAM. <strong>Impact swap</strong> and <strong>Impact ring</strong> rewrite six strike and knockdown samples in PS1 sound RAM. Restore the checkpoint before comparing sounds because repeated edits build on the current samples.</p>
 <p>Other fighters, stages and disc revisions still need testing. If a texture or sound check fails, return to this match or use a <a href="#Effects-corrupt-and-sound-ram">shared method</a>. The Japanese and European profiles retain the original sliders and shared effects.</p>
 <h2 id="Game-profiles-germs">Germs</h2>
-<p><strong>Zoom in on the storefront.</strong> In <em>Germs: Nerawareta Machi</em>, find the blue car in Downtown Newtown on Day 1. Face the lit windows and save a checkpoint. The clip uses the English v1.2 translation of <code>SLPS_021.07</code>.</p>
+<p><strong>Walk through a different version of the same street.</strong> In <em>Germs: Nerawareta Machi</em>, find the blue car in Downtown Newtown on Day 1. Face the lit windows and save a checkpoint. The capture uses the English v1.2 translation of the Japanese disc (<code>SLPS_021.07</code>). Turn down the volume before playing. The scene can flash and sound changes can be abrupt.</p>
 <figure class="clip">
-<video controls playsinline preload="none" poster="docs/screenshots/germs.gif" src="docs/clips/germs.mp4" aria-label="The storefront fills the view and the blue car disappears off the left edge while the clock and compass stay in place"></video>
-<figcaption>The storefront fills the view and the blue car disappears off the left edge while the clock and compass stay in place · <a href="docs/clips/germs.mp4">Open MP4</a></figcaption>
+<video controls playsinline preload="none" poster="docs/screenshots/germs.gif" src="docs/clips/germs.mp4" aria-label="The blue car and illuminated shop in their original positions, then two seeds that twist the buildings around the car"></video>
+<figcaption>The blue car and illuminated shop in their original positions, then two seeds that twist the buildings around the car · <a href="docs/clips/germs.mp4">Open MP4</a></figcaption>
 </figure>
 <ol>
-<li>Set <strong>Camera FOV</strong> to <strong>Tunnel +50%</strong>. The PS1 projection distance rose from 228 to 447 here. The car disappears while the clock and compass stay fixed.</li>
-<li>Choose <strong>Reset Germs</strong>. At about 3.4 seconds, the distance returns to 228 and the car reappears. Try <strong>TPage / VRAM Bleed</strong> to compare textures with perspective.</li>
+<li>Open <strong>Advanced → Studio → Effects → Instant Effects</strong>. Leave <strong>Stack</strong> on and set <strong>Strength</strong> to <strong>65%</strong>. Enter seed <strong>9817</strong>.</li>
+<li>Under <strong>Corrupt</strong>, press <strong>Window splice</strong>, <strong>Building twist</strong> and <strong>Car spines</strong> in order. Under <strong>Sound RAM</strong>, press <strong>Street echo</strong>. Hold <strong>Cross</strong> for about a second, then <strong>Triangle</strong> for a second. Listen for the sounds that repeat as you move.</li>
+<li>Press <strong>R</strong> and try <strong>8314</strong>. Watch which way the roof bends and where the car’s points go. To keep the buildings and change only the car, clear <strong>Lock seed</strong> and press <strong>Car spines</strong> again.</li>
 </ol>
-<p>The studio scans loaded PlayStation models (TMDs) and groups them into town geometry, props and sky. Texture targets include buildings, streets, signs, mutants, the clock and the map. <strong>Chapter Warp</strong> offers 12 destinations. Repeat the test indoors to see which targets still work.</p>
+<p>Open the 18-second clip for all six takes with audio. Each starts at the same spot. The GIF shows the first three.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Time</th>
+<th>Seed</th>
+<th>Strength</th>
+<th>Corrupt, in order</th>
+<th>Sound RAM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0s</td>
+<td>Original</td>
+<td>—</td>
+<td>None</td>
+<td>Original street</td>
+</tr>
+<tr>
+<td>3s</td>
+<td>9817</td>
+<td>65%</td>
+<td>Window splice, Building twist, Car spines</td>
+<td>Street echo</td>
+</tr>
+<tr>
+<td>6s</td>
+<td>8314</td>
+<td>65%</td>
+<td>Window splice, Building twist, Car spines</td>
+<td>Street echo</td>
+</tr>
+<tr>
+<td>9s</td>
+<td>49417</td>
+<td>78%</td>
+<td>Street palettes, Building folds</td>
+<td>Street wobble</td>
+</tr>
+<tr>
+<td>12s</td>
+<td>8314</td>
+<td>85%</td>
+<td>Pavement slip, Street palettes, Street collapse, Car spines</td>
+<td>Street echo</td>
+</tr>
+<tr>
+<td>15s</td>
+<td>7</td>
+<td>90%</td>
+<td>Window splice, Pavement slip, Street palettes, Building folds, Car spines, Street collapse</td>
+<td>Street wobble</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="Game-profiles-separate-the-windows-from-their-colors">Separate the windows from their colors</h3>
+<p><a href="docs/screenshots/germs-shop.png"><img src="docs/screenshots/germs-shop.png" alt="The original store and spliced windows above, altered street palettes and a stack of all three texture edits below" /></a></p>
+<p>Compare the top row with seed <strong>8314</strong> at <strong>85%</strong>. <strong>Window splice</strong> moves strips of the window and wall textures. At bottom left, <strong>Street palettes</strong> with <strong>49417</strong> at <strong>85%</strong> replaces colors in six PS1 palettes. At bottom right, all three texture controls use <strong>8314</strong> at <strong>85%</strong>. The clock and map still use their usual colors.</p>
+<p><strong>What we verified.</strong> The four outdoor <a href="#Effects-germs">geometry controls</a> worked by day on Day 1 and at night on Day 4. The studio follows the car model when the game moves it in RAM. Texture and sound checks used the Day 1 street. The sound methods change three samples heard here or triggered by movement. No mutant model or music track was identified in these tests. Other translations need testing.</p>
+<h3 id="Game-profiles-pull-the-receptionist-apart">Pull the receptionist apart</h3>
+<figure class="clip">
+<video controls playsinline preload="none" poster="docs/screenshots/germs-reception.png" src="docs/clips/germs-reception.mp4" aria-label="The same walk toward the receptionist with the original model and two rolls of Joint pull"></video>
+<figcaption>The same walk toward the receptionist with the original model and two rolls of Joint pull · <a href="docs/clips/germs-reception.mp4">Open MP4</a></figcaption>
+</figure>
+<ol>
+<li>Start by the blue car on Day 1. Turn right to face east and walk toward the blue doorway near the shop with <strong>Triangle</strong>. Press <strong>Circle</strong> when the <strong>Chiropr.</strong> prompt appears.</li>
+<li>Once inside, face the receptionist and save a new checkpoint. Under <strong>Corrupt</strong>, set <strong>Strength</strong> to <strong>85%</strong>, type <strong>9817</strong> and press <strong>Joint pull</strong>. Walk toward the desk with <strong>Triangle</strong>.</li>
+<li>Press <strong>R</strong> and repeat with <strong>8314</strong>. The nine-second clip shows the original at 0s and the two rolls at 3s and 6s. Watch the moving arm as the receptionist starts talking.</li>
+</ol>
+<p>The studio checks for this character’s model. It pulls 11 sections in different directions while the desk, monitor and room stay in place. The street controls target the outdoor scene. Other interiors and characters still need testing.</p>
+<p><strong>Reset Germs</strong> restores geometry. Press <strong>U</strong> for one edit or <strong>R</strong> for the full checkpoint, including textures and sound. The original Camera FOV slider and 12 <strong>Chapter Warp</strong> destinations remain available.</p>
 <h2 id="Game-profiles-gran-turismo-2">Gran Turismo 2</h2>
-<p><strong>Separate the wheels from the bodywork.</strong> Wait at the title screen for the Shelby GT350 ’66 replay. Choose <strong>Save Checkpoint</strong>, open <a href="#Effects-gran-turismo-2">Advanced → Studio → Effects → Instant Effects</a> and select <strong>PS1 geometry</strong>. Turn <strong>Stack</strong> off.</p>
+<p><strong>Compare the same pass on two seeds.</strong> On either North American disc, wait at the title screen for the Shelby GT350 ’66 replay. Save a checkpoint while the camera looks down the straight at approaching traffic. The clip starts near 0:03.7 on the lap timer. Lower the volume first. At high Strength, cars or road surfaces can fill the view.</p>
 <figure class="clip">
-<video controls playsinline preload="none" poster="docs/screenshots/gran-turismo-2.gif" src="docs/clips/gran-turismo-2.mp4" aria-label="Wheels swell on passing cars, return to normal, then the green Shelby’s body folds as it passes the camera"></video>
-<figcaption>Wheels swell on passing cars, return to normal, then the green Shelby’s body folds as it passes the camera · <a href="docs/clips/gran-turismo-2.mp4">Open MP4</a></figcaption>
+<video controls playsinline preload="none" poster="docs/screenshots/gran-turismo-2.gif" src="docs/clips/gran-turismo-2.mp4" aria-label="The approaching race cars, followed by two different ways the same cars split into strips on the straight"></video>
+<figcaption>The approaching race cars, followed by two different ways the same cars split into strips on the straight · <a href="docs/clips/gran-turismo-2.mp4">Open MP4</a></figcaption>
 </figure>
 <ol>
-<li>Choose <strong>Wheel Bloom</strong> at its default <strong>72%</strong> strength. Watch the tires grow past the wheel arches. Choose <strong>Stop All</strong>.</li>
-<li>Choose <strong>Accordion Body</strong> at <strong>74%</strong>. Watch the bodywork twist independently of the wheels, then choose <strong>Stop All</strong> again. In this six-second Arcade clip (<code>SCUS_944.55</code>), the wheels change first and the body starts bending around 3.3 seconds.</li>
+<li>Choose <strong>Advanced → Studio → Effects → Instant Effects</strong>. Turn <strong>Stack</strong> on, set <strong>Strength</strong> to <strong>55%</strong> and enter seed <strong>9817</strong>.</li>
+<li>In <strong>Corrupt</strong>, choose <strong>Paint exchange</strong>, <strong>Asphalt slip</strong> and <strong>Body splits</strong>. Open <strong>Sound RAM</strong> and press <strong>Engine misfire</strong>. Watch the blue car pass and listen to the engine pulses.</li>
+<li>Press <strong>R</strong> and repeat with <strong>8314</strong>. For a different experiment, restore the checkpoint and try <strong>Track fractures</strong> at just <strong>30%</strong> with <strong>49417</strong>. Watch where the road goes as the orange car crosses it.</li>
 </ol>
-<p>We verified both controls on the North American Arcade and Simulation (<code>SCUS_944.88</code>) discs. <strong>Fault Line</strong> buckled the road and barriers. <strong>Skyline Melt</strong> made repeated scenery lean. In supported 320 × 240 replay shots, <strong>Crane Drop</strong> raised the camera above the cars and <strong>Fisheye</strong> changed the projected zoom. A tree blocked the raised camera after one cut. Other cars, tracks, revisions and shots still need testing.</p>
-<p>All seven <strong>Studio video</strong> presets also worked in the Shelby replay on both discs. These affect the studio monitor. <strong>Stop All</strong> cleared them.</p>
+<p>The GIF shows the first three takes. The 18-second Arcade clip includes the engine audio and all six combinations.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Time</th>
+<th>Seed</th>
+<th>Strength</th>
+<th>Corrupt, in order</th>
+<th>Sound RAM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0s</td>
+<td>Original</td>
+<td>—</td>
+<td>None</td>
+<td>Original engines</td>
+</tr>
+<tr>
+<td>3s</td>
+<td>9817</td>
+<td>55%</td>
+<td>Paint exchange, Asphalt slip, Body splits</td>
+<td>Engine misfire</td>
+</tr>
+<tr>
+<td>6s</td>
+<td>8314</td>
+<td>55%</td>
+<td>Paint exchange, Asphalt slip, Body splits</td>
+<td>Engine misfire</td>
+</tr>
+<tr>
+<td>9s</td>
+<td>49417</td>
+<td>77%</td>
+<td>Body twist, Wheel spikes, Scenery folds</td>
+<td>Engine whine</td>
+</tr>
+<tr>
+<td>12s</td>
+<td>49417</td>
+<td>30%</td>
+<td>Asphalt slip, Track fractures, Scenery folds</td>
+<td>Engine misfire</td>
+</tr>
+<tr>
+<td>15s</td>
+<td>41414</td>
+<td>85%</td>
+<td>Paint exchange, Asphalt slip, Body twist, Wheel spikes, Scenery folds</td>
+<td>Engine whine</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="Game-profiles-watch-the-shelby-up-close">Watch the Shelby up close</h3>
+<p><a href="docs/screenshots/gt2-shelby.png"><img src="docs/screenshots/gt2-shelby.png" alt="A green Shelby on the Simulation disc, then exchanged paint, stretched wheels and both edits together" /></a></p>
+<p>At about 0:08.3 on the Simulation replay’s lap timer, compare the original with <strong>Paint exchange</strong> using seed <strong>9817</strong> at <strong>87%</strong>. The lower row shows <strong>Wheel spikes</strong> with <strong>13</strong> at <strong>86%</strong>, then <strong>Paint exchange</strong>, <strong>Asphalt slip</strong> and <strong>Wheel spikes</strong> with <strong>13</strong> at <strong>68%</strong>. If the car textures are off camera, wait until the cars enter the shot.</p>
+<p><strong>What we verified.</strong> All <a href="#Effects-gran-turismo-2">nine controls</a> worked in this replay on US Arcade v1.1 (<code>SCUS_944.55</code>) and Simulation v1.2 (<code>SCUS_944.88</code>). <strong>Engine misfire</strong> and <strong>Engine whine</strong> rewrite five engine loops in PS1 sound RAM. We haven’t isolated tire or collision sounds. Other cars, tracks and revisions need testing.</p>
+<p><strong>U</strong> undoes one edit. <strong>K</strong> stops the animated layers and leaves any one-time edits in place. <strong>R</strong> reloads the entire checkpoint. The original <strong>PS1 geometry</strong> controls still work over a roll. Try <strong>Wheel Bloom</strong> over <strong>Body splits</strong>, then stop the live layer to see the split body again. The <strong>Crane Drop</strong> and <strong>Fisheye</strong> camera controls need a supported 320 × 240 shot. A tree can block the raised camera after a cut.</p>
 <h3 id="Game-profiles-find-a-car-or-the-road-in-video-memory">Find a car or the road in video memory</h3>
 <p>Each region below spans <strong>64 VRAM words × 224 rows</strong>. The first two are <strong>VRAM</strong> presets. We tried temporary stripes at several camera angles on both discs and verified that restoring the textures returned the original bytes. The other two are manual targets. Check which textures occupy them in your race.</p>
 <div class="table"><table>
@@ -762,7 +894,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Game-corruption" data-source-sha256="5360fd0d8aa79acddc3d460fa81b1996ff193eb1d8b53150f9acc70579e16855">
+<section id="Game-corruption" data-source-sha256="20e0754c3c58a381462dcdb00045d6af01fd66dfc904a9b3d21d8d4ed704f3af">
 <h1 id="Game-corruption-corrupting-games">Corrupting games</h1>
 <p>Start with the part of the game you want to change. The <strong>Apply to</strong> row, the <strong>Memory Target</strong> buttons and the rack address different parts of the PS1.</p>
 <div class="table"><table>
@@ -857,14 +989,14 @@ the draft for review. Do not post it.
 <td><strong>Reset DOA</strong> restores fighter geometry. <strong>R</strong> restores the arena and sound as well.</td>
 </tr>
 <tr>
-<td>Germs · <code>SLPS_021.07</code></td>
-<td>On a street, try <strong>TPage / VRAM Bleed</strong> and <strong>CLUT Palette Rot</strong> separately. Change <strong>Camera FOV</strong> to stretch the view.</td>
-<td><strong>Reset Germs</strong></td>
+<td><a href="#Game-profiles-germs">Germs</a> · <code>SLPS_021.07</code></td>
+<td>By the blue car, try <strong>Building twist</strong>, <strong>Street palettes</strong> and <strong>Sound RAM → Street echo</strong>. Move to trigger the sounds.</td>
+<td><strong>Reset Germs</strong> restores geometry. <strong>R</strong> restores the whole street and its sounds.</td>
 </tr>
 <tr>
-<td>Gran Turismo 2 · <code>SCUS_944.55</code>, <code>SCUS_944.88</code></td>
-<td>Save a checkpoint. In the Shelby replay on either disc, try <strong>Instant Effects → PS1 geometry → Fault Line</strong>. Compare the buckled road with <strong>Studio video → Asphalt Rift</strong>. <a href="#Effects-gran-turismo-2">Explore all three groups</a>.</td>
-<td><strong>Stop All</strong> for geometry and video. For <strong>VRAM</strong>, use <strong>Undo</strong> immediately or <strong>Reset to Clean</strong>.</td>
+<td><a href="#Game-profiles-gran-turismo-2">Gran Turismo 2</a> · <code>SCUS_944.55</code>, <code>SCUS_944.88</code></td>
+<td>Save a checkpoint in the Shelby replay on either disc. Try <strong>Body splits</strong> with <strong>Sound RAM → Engine misfire</strong>. <a href="#Effects-gran-turismo-2">Add a live geometry layer</a>.</td>
+<td><strong>Stop All</strong> ends live effects. <strong>U</strong> undoes one edit. <strong>R</strong> restores the checkpoint.</td>
 </tr>
 </tbody>
 </table></div>
@@ -936,7 +1068,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Effects" data-source-sha256="b33a4d1bf7eca6e3d34920587aa004a86e28e492e43868541b34d39c45e733eb">
+<section id="Effects" data-source-sha256="cb37bb609d13971fccd7f57799da395462fd7bd14fef0c60e2ab95c069f420ad">
 <h1 id="Effects-effects">Effects</h1>
 <p>Try <strong>3D Test Scene → Wave</strong> at 55% and watch the edges of the cabin. Click <strong>Clear</strong>. To keep those edges straight while the paint moves, add <strong>Liquid UVs</strong> in Circuit Lab. The first effect moves the corners of polygons. The second moves the texture on them.</p>
 <p>In a game, start in a textured 3D area. Menus and movies may barely respond. <strong>Save Checkpoint</strong> before editing memory. <strong>Undo</strong> reverses the last change and <strong>Reset to Clean</strong> returns to your checkpoint. <strong>Stop All</strong> ends active effects and clears rack history. Some changes to memory can remain.</p>
@@ -1103,6 +1235,39 @@ the draft for review. Do not post it.
 </tbody>
 </table></div>
 <p><strong>Undo</strong> rewinds the game for a fighter or sound edit. For the arena it restores the edited texture if the game still has that data. Use <strong>Reset to Clean</strong> if the round has changed.</p>
+<h3 id="Effects-germs">Germs</h3>
+<p>At the <a href="#Game-profiles-germs">blue car in Downtown Newtown</a>, turn on <strong>Stack</strong>. Try one edit at a time and move between presses.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Target</th>
+<th>What to try</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buildings</td>
+<td><strong>Building twist</strong> turns each building around its base. <strong>Building folds</strong> moves neighboring strips in opposite directions. The latest roll replaces the previous building shape.</td>
+</tr>
+<tr>
+<td>Street and car</td>
+<td><strong>Street collapse</strong> raises and sinks sections of the road. <strong>Car spines</strong> pulls points out of the parked car. Reroll either without changing the buildings.</td>
+</tr>
+<tr>
+<td>Receptionist</td>
+<td>Inside <a href="#Game-profiles-pull-the-receptionist-apart">Chiropr.</a>, use <strong>Joint pull</strong> to stretch and separate moving parts of the character. Each seed pulls the parts in different directions.</td>
+</tr>
+<tr>
+<td>Textures</td>
+<td><strong>Window splice</strong> exchanges strips of walls and windows. <strong>Pavement slip</strong> repeats and reverses pieces of the ground. <strong>Street palettes</strong> changes the colors used by both.</td>
+</tr>
+<tr>
+<td>Sound RAM</td>
+<td><strong>Street echo</strong> repeats fragments at falling volume. <strong>Street wobble</strong> varies playback speed and reverses short sections within the samples. Walk to trigger the sounds.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use the shop scene for outdoor edits and the reception desk for <strong>Joint pull</strong>. <strong>U</strong> undoes one edit. <strong>R</strong> restores the checkpoint, including sound.</p>
 <h3 id="Effects-studio-video">Studio video</h3>
 <p>Choose <strong>Instant Effects → Studio video</strong> in the cabin or any game, including games without a custom profile. Turn <strong>Stack</strong> off and try <strong>Pileup</strong>. Pan the camera to see old frames break into moving blocks. <strong>Strong effects can flash or change color rapidly.</strong> Start with a single layer and press <strong>K</strong> to stop.</p>
 <p><img src="docs/screenshots/studio-video.jpg" alt="Pileup folds a synthetic test signal into a tunnel. The seven Studio video pads are on the right." /></p>
@@ -1257,7 +1422,33 @@ the draft for review. Do not post it.
 </tbody>
 </table></div>
 <h3 id="Effects-gran-turismo-2">Gran Turismo 2</h3>
-<p>On either North American disc, wait at the title screen for the Shelby GT350 ’66 replay. Choose <strong>Save Checkpoint</strong> and open <strong>Advanced → Studio → Effects → Instant Effects</strong>. The three buttons here select <strong>PS1 geometry</strong> (the default), <strong>Studio video</strong> or <strong>VRAM</strong>.</p>
+<p>On either North American disc, wait at the title screen for the <a href="#Game-profiles-gran-turismo-2">Shelby GT350 ’66 replay</a>. Choose <strong>Save Checkpoint</strong> and open <strong>Advanced → Studio → Effects → Instant Effects</strong>. In <strong>Corrupt</strong>, leave <strong>Stack</strong> on and try 30–55% Strength. Lower the volume before switching to <strong>Sound RAM</strong>.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Target</th>
+<th>What to try</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cars</td>
+<td><strong>Body splits</strong> separates diagonal strips. <strong>Body twist</strong> winds each body around a different axis. <strong>Wheel spikes</strong> displaces and stretches the wheels separately.</td>
+</tr>
+<tr>
+<td>Track</td>
+<td><strong>Track fractures</strong> moves sections of road and barriers. <strong>Scenery folds</strong> distorts trackside objects. If a wall fills the view, undo and lower Strength.</td>
+</tr>
+<tr>
+<td>Textures</td>
+<td><strong>Paint exchange</strong> trades strips between three car texture pages. <strong>Asphalt slip</strong> repeats and reverses sections of the road and barriers. Try these when the cars are in view.</td>
+</tr>
+<tr>
+<td>Sound RAM</td>
+<td><strong>Engine misfire</strong> breaks the engine loops into uneven bursts. <strong>Engine whine</strong> changes how fast short sections play. Restore the checkpoint before comparing seeds.</td>
+</tr>
+</tbody>
+</table></div>
 <p><strong>Expect intense motion and rapid color changes.</strong> Start with <strong>Stack</strong> off and try one preset at a time. Press <strong>K</strong> for <strong>Stop All</strong> or <strong>R</strong> for <strong>Reset to Clean</strong> to reload the checkpoint.</p>
 <p><strong>PS1 geometry</strong> changes the models and replay camera in emulated RAM. Watch the result in both PCSX-Redux and the studio.</p>
 <p><img src="docs/screenshots/gt2-geometry.png" alt="Illustrated comparison of the clean view, stretching bodywork, enlarged wheels, buckled road, leaning scenery, two camera views and Total Wreck." /></p>
@@ -1333,7 +1524,7 @@ the draft for review. Do not post it.
 </table></div>
 <p>Try raising <strong>3</strong> to enlarge the wheels, then move <strong>4</strong> to change how quickly they pulse. If the road hides the cars, lower <strong>5</strong>. In <strong>Studio → Evolution</strong>, choose <strong>Capture parent</strong> and open <strong>Lock parameters</strong>. The same eight rack controls appear there. Lock both <strong>Wheel Bloom</strong> controls to keep the wheels consistent while you vary the other layers.</p>
 <p>For a chaotic mix, turn on <strong>Stack</strong> and add <strong>Studio video → Overdrive</strong>. Each PS1 geometry layer uses <strong>Strength</strong> and <strong>Speed</strong>. Studio video layers also use <strong>Spread</strong>, called <strong>Coverage from bottom</strong> in <strong>Circuit Lab → Active Signal Rack</strong>.</p>
-<p>Use <strong>Undo</strong> for the last edit or <strong>Stop All</strong> to restore the geometry. Checkpoints and bookmarks save the original geometry while the effects keep running. If anything remains distorted, choose <strong>Reset to Clean</strong>. The two camera controls need a supported 320 × 240 replay shot. <a href="#Game-profiles-gran-turismo-2">See what we tested</a>.</p>
+<p><strong>Stop All</strong> removes the live geometry and camera layers. One-time <strong>Corrupt</strong> and <strong>Sound RAM</strong> edits stay in the game and can be included in new saves. Use <strong>Undo</strong> for one edit or <strong>Reset to Clean</strong> to reload your earlier checkpoint. The two camera controls need a supported 320 × 240 replay shot. <a href="#Game-profiles-gran-turismo-2">See what we tested</a>.</p>
 <p>The <a href="#Effects-studio-video">seven Studio video presets</a> also work in this replay. Try <strong>Asphalt Rift</strong> to curl the road into strips without changing the car models.</p>
 <p><img src="docs/screenshots/gt2-presets.png" alt="Illustrations of seven Studio video presets followed by Body Static and Zebra Road, the two VRAM edits." /></p>
 <p><strong>VRAM</strong> writes directly to the game’s textures once, outside the rack. In a 320 × 240 race or replay in 15-bit color, choose <strong>Stop All</strong>, then <strong>Save Checkpoint</strong>. Select <strong>VRAM</strong> and try <strong>Body Static</strong> on the green Shelby or <strong>Zebra Road</strong> on the track. Use <strong>Undo</strong> immediately after a write or <strong>Reset to Clean</strong> to reload the checkpoint. <strong>Stop All</strong> clears the undo history and leaves texture edits in place.</p>
@@ -2214,7 +2405,7 @@ the draft for review. Do not post it.
 
 <a class="back" href="#contents">↑ Contents</a>
 </section>
-<section id="Development" data-source-sha256="5000b1300db588b8d47a7b655e3b5e70928247737960e0362d209c8a55b643e1">
+<section id="Development" data-source-sha256="7fcb655de4f8f696653e2d494608bc7716b87d7fa280333e158e71e635275270">
 <h1 id="Development-architecture-and-development">Architecture and development</h1>
 <ul>
 <li><strong>PS1 graphics.</strong> Stream the live display over WebSocket at up to 60 FPS and inspect all 1024 × 512 VRAM words. The GPU tools intercept drawing commands for texture pages, palettes, texture coordinates, vertex positions, draw order and blending.</li>
@@ -2231,11 +2422,13 @@ Node.js Host Server (server.js)
 </code></pre>
 <h2 id="Development-local-data-and-testing">Local data and testing</h2>
 <p>See <a href="#Updating-and-backups">Updating and backups</a> for saved data. Run <code>npm test</code> for the automated suite. For an isolated UI session without a BIOS or disc, run <code>node test-support/demo.js 17333</code>, open <a href="http://127.0.0.1:17333">the demo</a> and press <strong>Enter</strong> in the terminal when finished. The demo simulates the emulator bridge with a synthetic video feed. The <a href="#Walkthrough">illustrated walkthrough</a> shows gameplay in PCSX-Redux.</p>
-<p>For the GT2 profile, run <code>node test-support/demo.js 17333 SCUS_944.55</code> to inspect the controls on a synthetic feed. If you have LuaJIT, run <code>luajit test-support/gt2-geometry.lua</code> from the project root to test deformation, recovery and stale data handling on synthetic PS1 memory. Use a real replay to check the visible result.</p>
+<p>For the GT2 profile, run <code>node test-support/demo.js 17333 SCUS_944.55</code> to inspect the controls on a synthetic feed. If you have LuaJIT, run <code>luajit test-support/gt2-geometry.lua</code> from the project root to test deformation, recovery and stale data handling on synthetic PS1 memory. Use a real replay to check the visible result. Test both discs. Combine a body roll with an animated layer, stop the layer and compare the remaining vertices with the roll. Revisit a History entry after several other rolls to check that its source survives.</p>
+<p>For <a href="#Game-profiles-germs">Germs</a>, run <code>luajit test-support/germs-geometry.lua</code> for the town model and delayed Undo checks. The same car can load at a different address. Check the model layout and test the reset after a scene change. For the receptionist, compare each section with the original, including the part that should stay unchanged. Test both scenes to check that the wrong controls reject the edit.</p>
+<p><code>profile-textures.js</code> checks both the destination and a second unchanged texture on the race or street. When testing a reroll, compare the full region with the result from a fresh checkpoint. Check the neighboring textures and any palettes shared with the HUD.</p>
 <p>For <a href="#Game-profiles-ape-escape">Ape Escape</a>, run <code>luajit test-support/ape-geometry.lua</code> for model, seed and Undo checks on synthetic RAM. The demo can show the buttons but lacks the matching game data. The Lua bridge checks the skeleton and the clean model or an exact recent result. <code>ape-escape.js</code> checks the opening atlas. <code>texture-roll.js</code> selects an active page outside reported framebuffers for the shared texture methods.</p>
 <p>For <a href="#Game-profiles-tomb-raider">Tomb Raider</a>, run <code>luajit test-support/tr1-geometry.lua</code> for synthetic room, model, lighting and recovery tests. In a game, compare the three coordinate values per model vertex separately from the fourth value, which can change even while Lara stands still. Try another roll after Undo and check it against the same seed from the checkpoint.</p>
 <p>For <a href="#Game-profiles-dead-or-alive">Dead or Alive</a>, run <code>luajit test-support/doa-geometry.lua</code> to check player isolation, model boundaries, slider interaction and Undo on synthetic RAM. The emulator updates the start of each fighter’s main model. Seeded changes skip the first 32 vertices and stop before any array without a verified end. In <code>doa-texture.js</code>, two palette checks identify the arena. The floor and wall have independent originals for rerolls.</p>
-<p>Run <code>luajit test-support/sound-ram.lua</code> for the sound bank checks, including movement sounds at Lara’s Home and the strike and knockdown samples in Dead or Alive. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.</p>
+<p>Run <code>luajit test-support/sound-ram.lua</code> for the sound bank checks, including movement sounds at Lara’s Home, strikes in Dead or Alive, five GT2 engine loops and three Germs street samples. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.</p>
 <h2 id="Development-rebuilding-the-windows-launcher">Rebuilding the Windows launcher</h2>
 <p>Use Windows x64 with .NET Framework 4.8 and run <code>pwsh -File scripts/build-desktop.ps1</code>. Rebuild <code>SCPH-ROT.exe</code> when changing <code>scripts/Desktop.cs</code> or its icon. The launcher verifies its pinned downloads before use. Check the upstream builds and update the SHA-256 values together when changing those URLs.</p>
 <h2 id="Development-rebuilding-the-ps1-programs-optional">Rebuilding the PS1 programs (optional)</h2>

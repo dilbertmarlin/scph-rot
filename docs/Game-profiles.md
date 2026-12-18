@@ -7,12 +7,12 @@ Pick a game to see the effect in motion, repeat it on your disc and get back to 
 | Ape Escape | `SCUS_944.23` | None listed | [Change Spike’s shape](Game-profiles.md#ape-escape) |
 | Tomb Raider | `SLUS_001.52` | `SLES_000.24`, `SLPS_006.17` | [Fold the manor and change Lara’s footsteps](Game-profiles.md#tomb-raider) |
 | Dead or Alive | `SLUS_006.06` | `SLPS_012.89`, `SLES_012.59` | [Twist the fighters, scramble the ring and swap impact sounds](Game-profiles.md#dead-or-alive) |
-| Germs: Nerawareta Machi | `SLPS_021.07` | None listed | [Change the street view](Game-profiles.md#germs) |
-| Gran Turismo 2 | `SCUS_944.55` (Arcade), `SCUS_944.88` (Simulation) | None listed | [Deform a car in a replay](Game-profiles.md#gran-turismo-2) |
+| Germs: Nerawareta Machi | `SLPS_021.07` | None listed | [Fold the street and change the sounds](Game-profiles.md#germs) |
+| Gran Turismo 2 | `SCUS_944.55` (Arcade), `SCUS_944.88` (Simulation) | None listed | [Split the cars and scramble the engines](Game-profiles.md#gran-turismo-2) |
 
 **Before you start**, choose **Load Game / BIOS → Play**, enter the scene and use **Save Checkpoint**. In **Advanced → Laboratory → Hardware**, compare **Disc serial** with the table. Check **Profile** if the controls look different. Another revision can share a serial but load a different model.
 
-**Try sound in any game.** Turn the volume down, open **Advanced → Studio → Effects → Instant Effects → Sound RAM** and try **Buffer repeat**. Trigger the same action before and after the edit. **Undo** rewinds to the moment before that edit. All four shared methods changed samples and passed byte-for-byte Undo checks in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2 Arcade. The Ape Escape, Tomb Raider and Dead or Alive clips include recorded sound comparisons. Streamed music can keep playing normally.
+**Try sound in any game.** Turn the volume down, open **Advanced → Studio → Effects → Instant Effects → Sound RAM** and try **Buffer repeat**. Trigger the same action before and after the edit. **Undo** rewinds to the moment before that edit. All four shared methods changed samples and passed byte-for-byte Undo checks in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2 Arcade. All five games include clips with recorded game audio. Repeated edits build on the current samples. Restore the checkpoint before comparing seeds. Streamed music can keep playing normally.
 
 ## Ape Escape
 
@@ -134,27 +134,75 @@ Other fighters, stages and disc revisions still need testing. If a texture or so
 
 ## Germs
 
-**Zoom in on the storefront.** In *Germs: Nerawareta Machi*, find the blue car in Downtown Newtown on Day 1. Face the lit windows and save a checkpoint. The clip uses the English v1.2 translation of `SLPS_021.07`.
+**Walk through a different version of the same street.** In *Germs: Nerawareta Machi*, find the blue car in Downtown Newtown on Day 1. Face the lit windows and save a checkpoint. The capture uses the English v1.2 translation of the Japanese disc (`SLPS_021.07`). Turn down the volume before playing. The scene can flash and sound changes can be abrupt.
 
-[![The storefront fills the view and the blue car disappears off the left edge while the clock and compass stay in place](screenshots/germs.gif)](clips/germs.mp4)
+[![The blue car and illuminated shop in their original positions, then two seeds that twist the buildings around the car](screenshots/germs.gif)](clips/germs.mp4)
 
-1. Set **Camera FOV** to **Tunnel +50%**. The PS1 projection distance rose from 228 to 447 here. The car disappears while the clock and compass stay fixed.
-2. Choose **Reset Germs**. At about 3.4 seconds, the distance returns to 228 and the car reappears. Try **TPage / VRAM Bleed** to compare textures with perspective.
+1. Open **Advanced → Studio → Effects → Instant Effects**. Leave **Stack** on and set **Strength** to **65%**. Enter seed **9817**.
+2. Under **Corrupt**, press **Window splice**, **Building twist** and **Car spines** in order. Under **Sound RAM**, press **Street echo**. Hold **Cross** for about a second, then **Triangle** for a second. Listen for the sounds that repeat as you move.
+3. Press **R** and try **8314**. Watch which way the roof bends and where the car’s points go. To keep the buildings and change only the car, clear **Lock seed** and press **Car spines** again.
 
-The studio scans loaded PlayStation models (TMDs) and groups them into town geometry, props and sky. Texture targets include buildings, streets, signs, mutants, the clock and the map. **Chapter Warp** offers 12 destinations. Repeat the test indoors to see which targets still work.
+Open the 18-second clip for all six takes with audio. Each starts at the same spot. The GIF shows the first three.
+
+| Time | Seed | Strength | Corrupt, in order | Sound RAM |
+| --- | --- | --- | --- | --- |
+| 0s | Original | — | None | Original street |
+| 3s | 9817 | 65% | Window splice, Building twist, Car spines | Street echo |
+| 6s | 8314 | 65% | Window splice, Building twist, Car spines | Street echo |
+| 9s | 49417 | 78% | Street palettes, Building folds | Street wobble |
+| 12s | 8314 | 85% | Pavement slip, Street palettes, Street collapse, Car spines | Street echo |
+| 15s | 7 | 90% | Window splice, Pavement slip, Street palettes, Building folds, Car spines, Street collapse | Street wobble |
+
+### Separate the windows from their colors
+
+[![The original store and spliced windows above, altered street palettes and a stack of all three texture edits below](screenshots/germs-shop.png)](screenshots/germs-shop.png)
+
+Compare the top row with seed **8314** at **85%**. **Window splice** moves strips of the window and wall textures. At bottom left, **Street palettes** with **49417** at **85%** replaces colors in six PS1 palettes. At bottom right, all three texture controls use **8314** at **85%**. The clock and map still use their usual colors.
+
+**What we verified.** The four outdoor [geometry controls](Effects.md#germs) worked by day on Day 1 and at night on Day 4. The studio follows the car model when the game moves it in RAM. Texture and sound checks used the Day 1 street. The sound methods change three samples heard here or triggered by movement. No mutant model or music track was identified in these tests. Other translations need testing.
+
+### Pull the receptionist apart
+
+[![The same walk toward the receptionist with the original model and two rolls of Joint pull](screenshots/germs-reception.png)](clips/germs-reception.mp4)
+
+1. Start by the blue car on Day 1. Turn right to face east and walk toward the blue doorway near the shop with **Triangle**. Press **Circle** when the **Chiropr.** prompt appears.
+2. Once inside, face the receptionist and save a new checkpoint. Under **Corrupt**, set **Strength** to **85%**, type **9817** and press **Joint pull**. Walk toward the desk with **Triangle**.
+3. Press **R** and repeat with **8314**. The nine-second clip shows the original at 0s and the two rolls at 3s and 6s. Watch the moving arm as the receptionist starts talking.
+
+The studio checks for this character’s model. It pulls 11 sections in different directions while the desk, monitor and room stay in place. The street controls target the outdoor scene. Other interiors and characters still need testing.
+
+**Reset Germs** restores geometry. Press **U** for one edit or **R** for the full checkpoint, including textures and sound. The original Camera FOV slider and 12 **Chapter Warp** destinations remain available.
 
 ## Gran Turismo 2
 
-**Separate the wheels from the bodywork.** Wait at the title screen for the Shelby GT350 ’66 replay. Choose **Save Checkpoint**, open [Advanced → Studio → Effects → Instant Effects](Effects.md#gran-turismo-2) and select **PS1 geometry**. Turn **Stack** off.
+**Compare the same pass on two seeds.** On either North American disc, wait at the title screen for the Shelby GT350 ’66 replay. Save a checkpoint while the camera looks down the straight at approaching traffic. The clip starts near 0:03.7 on the lap timer. Lower the volume first. At high Strength, cars or road surfaces can fill the view.
 
-[![Wheels swell on passing cars, return to normal, then the green Shelby’s body folds as it passes the camera](screenshots/gran-turismo-2.gif)](clips/gran-turismo-2.mp4)
+[![The approaching race cars, followed by two different ways the same cars split into strips on the straight](screenshots/gran-turismo-2.gif)](clips/gran-turismo-2.mp4)
 
-1. Choose **Wheel Bloom** at its default **72%** strength. Watch the tires grow past the wheel arches. Choose **Stop All**.
-2. Choose **Accordion Body** at **74%**. Watch the bodywork twist independently of the wheels, then choose **Stop All** again. In this six-second Arcade clip (`SCUS_944.55`), the wheels change first and the body starts bending around 3.3 seconds.
+1. Choose **Advanced → Studio → Effects → Instant Effects**. Turn **Stack** on, set **Strength** to **55%** and enter seed **9817**.
+2. In **Corrupt**, choose **Paint exchange**, **Asphalt slip** and **Body splits**. Open **Sound RAM** and press **Engine misfire**. Watch the blue car pass and listen to the engine pulses.
+3. Press **R** and repeat with **8314**. For a different experiment, restore the checkpoint and try **Track fractures** at just **30%** with **49417**. Watch where the road goes as the orange car crosses it.
 
-We verified both controls on the North American Arcade and Simulation (`SCUS_944.88`) discs. **Fault Line** buckled the road and barriers. **Skyline Melt** made repeated scenery lean. In supported 320 × 240 replay shots, **Crane Drop** raised the camera above the cars and **Fisheye** changed the projected zoom. A tree blocked the raised camera after one cut. Other cars, tracks, revisions and shots still need testing.
+The GIF shows the first three takes. The 18-second Arcade clip includes the engine audio and all six combinations.
 
-All seven **Studio video** presets also worked in the Shelby replay on both discs. These affect the studio monitor. **Stop All** cleared them.
+| Time | Seed | Strength | Corrupt, in order | Sound RAM |
+| --- | --- | --- | --- | --- |
+| 0s | Original | — | None | Original engines |
+| 3s | 9817 | 55% | Paint exchange, Asphalt slip, Body splits | Engine misfire |
+| 6s | 8314 | 55% | Paint exchange, Asphalt slip, Body splits | Engine misfire |
+| 9s | 49417 | 77% | Body twist, Wheel spikes, Scenery folds | Engine whine |
+| 12s | 49417 | 30% | Asphalt slip, Track fractures, Scenery folds | Engine misfire |
+| 15s | 41414 | 85% | Paint exchange, Asphalt slip, Body twist, Wheel spikes, Scenery folds | Engine whine |
+
+### Watch the Shelby up close
+
+[![A green Shelby on the Simulation disc, then exchanged paint, stretched wheels and both edits together](screenshots/gt2-shelby.png)](screenshots/gt2-shelby.png)
+
+At about 0:08.3 on the Simulation replay’s lap timer, compare the original with **Paint exchange** using seed **9817** at **87%**. The lower row shows **Wheel spikes** with **13** at **86%**, then **Paint exchange**, **Asphalt slip** and **Wheel spikes** with **13** at **68%**. If the car textures are off camera, wait until the cars enter the shot.
+
+**What we verified.** All [nine controls](Effects.md#gran-turismo-2) worked in this replay on US Arcade v1.1 (`SCUS_944.55`) and Simulation v1.2 (`SCUS_944.88`). **Engine misfire** and **Engine whine** rewrite five engine loops in PS1 sound RAM. We haven’t isolated tire or collision sounds. Other cars, tracks and revisions need testing.
+
+**U** undoes one edit. **K** stops the animated layers and leaves any one-time edits in place. **R** reloads the entire checkpoint. The original **PS1 geometry** controls still work over a roll. Try **Wheel Bloom** over **Body splits**, then stop the live layer to see the split body again. The **Crane Drop** and **Fisheye** camera controls need a supported 320 × 240 shot. A tree can block the raised camera after a cut.
 
 ### Find a car or the road in video memory
 

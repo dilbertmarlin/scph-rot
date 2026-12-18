@@ -12,7 +12,7 @@ const VramMap = require('../public/vram-map');
 
 const video = profile => profile.presets.filter(p => GpuEffects.presetGroup(p.action) === 'video');
 
-test('Tomb Raider and Dead or Alive render each model, scenery and sound example from their own capture sheet', () => {
+test('game-specific geometry, texture and sound controls render the corresponding captured examples', () => {
   const window = {}, draws = [];
   class Image {
     get naturalWidth() { return 1024; }
@@ -24,8 +24,10 @@ test('Tomb Raider and Dead or Alive render each model, scenery and sound example
   for (const [profile, sheet, visuals] of [
     [PROFILES.tomb_raider_1, 'tomb-raider.png', 6],
     [PROFILES.dead_or_alive, 'dead-or-alive.png', 7],
+    [PROFILES.gt2, 'gt2.png', 7],
+    [PROFILES.germs, 'germs.png', 8],
   ]) {
-    const pads = profile.presets.filter(p => p.discSerial);
+    const pads = profile.presets.filter(p => p.sheet === sheet);
     const png = fs.readFileSync(require.resolve('../public/' + sheet));
     assert.equal(pads.length, visuals + 2);
     assert.equal(png.readUInt32BE(16), 128*pads.length);
