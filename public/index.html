@@ -609,7 +609,20 @@
             <button class="window-key" id="togglePresets" aria-label="Collapse instant effects" aria-expanded="true">−</button>
           </div>
         </div>
-        <div class="preset-grid" id="instantPresets"></div>
+        <div class="preset-grid" id="instantPresets">
+          <div id="variationPanel" hidden>
+            <label class="roll-power" for="rollStrength">Strength
+              <input id="rollStrength" type="range" min="1" max="100" value="85">
+              <output for="rollStrength" id="rollAmount">85%</output>
+            </label>
+            <div class="roll-seed">
+              <label for="rollSeed">Seed</label>
+              <input id="rollSeed" type="number" min="1" max="4294967295" step="1" placeholder="New each time" title="Enter a seed to lock it. Clear to randomize.">
+              <label><input type="checkbox" id="lockRoll"> Lock seed</label>
+            </div>
+            <div id="sampleWarning" hidden>Start at low volume. Sound changes can be abrupt.</div>
+          </div>
+        </div>
         <div id="presetHint">Hover for details. Star to pin in Performance.</div>
       </div>
 

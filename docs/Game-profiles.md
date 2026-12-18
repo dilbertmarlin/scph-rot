@@ -12,37 +12,48 @@ Pick a game to see the effect in motion, repeat it on your disc and get back to 
 
 **Before you start**, choose **Load Game / BIOS → Play**, enter the scene and use **Save Checkpoint**. In **Advanced → Laboratory → Hardware**, compare **Disc serial** with the table. Check **Profile** if the controls look different. Another revision can share a serial but load a different model.
 
+**Try sound in any game.** Turn the volume down, open **Advanced → Studio → Effects → Instant Effects → Sound RAM** and try **Buffer repeat**. Trigger the same action before and after the edit. **Undo** rewinds to the moment before that edit. All four methods changed samples and passed byte-for-byte Undo checks in Ape Escape, Tomb Raider, Dead or Alive, Germs and Gran Turismo 2 Arcade. Only the Ape Escape clip includes the recorded sound comparison. Streamed music can keep playing normally.
+
 ## Ape Escape
 
 On the US disc, use a dual-stick controller with **Pad 1 → Device type → Analog** in PCSX-Redux. Start a new game and wait for the opening camera to settle behind Spike. Look for a monkey near a waterfall and a tree on the right. Save a checkpoint here.
 
-[![Spike jumps with a larger head, then larger shoes and arms. Three Undos restore the original model.](screenshots/ape-escape.gif)](clips/ape-escape.mp4)
+**Press the same button twice.** In **Advanced → Studio → Effects → Instant Effects → Corrupt**, press **Vertex scatter**, jump with **R1**, then press **Vertex scatter** again. The joints send triangles in different directions each time. **U** brings back the previous shape and rewinds to that moment.
 
-### Change the model
+**Start at low volume.** The MP4 has game audio and fast motion. The GIF previews the first three takes.
 
-1. Open **Advanced → Studio → Effects → Instant Effects → PS1 geometry**. Choose **Head ×3**. Press **R1** to jump. The enlarged hair follows Spike while the tree and the waterfall keep their shape.
-2. Leave **Stack** on. Add **Shoes ×4** and **Upper Arms ×3**. Each button changes a different group of vertices once. A second press on the same part is blocked.
-3. Press **U** once per edit. Each geometry Undo loads the moment just before that change, including Spike’s position. Press **R** to return to the clean checkpoint.
+[![Spike jumps in the clean clearing, then two seeds change his mesh, the terrain and the sound bank. Three more combinations follow.](screenshots/ape-escape.gif)](clips/ape-escape.mp4)
 
-### Change the textures
+### Try the six takes
 
-Switch to **Instant Effects → VRAM**. The top row shows **Net on Grass** and **Net on Waterfall**. The bottom row shows **Red Waterfall** and **Blue Jacket**. Each picture starts from the same clean view.
+Set **Strength** to **85%**. Type the seed to lock it, or leave **Lock seed** off to discover your own. Start each row from the clean checkpoint. Choose the terrain and model under **Corrupt**, then the sample edit under **Sound RAM**. Press **R1** and listen to the same jump.
+
+| Time | Seed | Terrain | Model | Sound RAM |
+| --- | --- | --- | --- | --- |
+| 0s | — | Clean | Clean | Original |
+| 3s | 9817 | Page interleave | Vertex scatter | Sample splice |
+| 6s | 49417 | Page interleave | Vertex scatter | Sample splice |
+| 9s | 9817 | Terrain dropout | Mesh stretch | Buffer repeat |
+| 12s | 49417 | Terrain smear | Mesh twist | Reverse grains |
+| 15s | 9817 | Terrain smear | Joint offsets | Texture bleed |
+
+**What varies?** Page interleave changes which tiles supply the ground and water. Terrain dropout exposes the scenery behind missing texels. Terrain smear stretches bands of color across surfaces. The model edits choose different directions, point groups, offsets or winding for each joint. Repeated rolls on a recognized mesh or terrain start from its original data. Generic texture and sound edits operate on the bytes currently loaded, so they can accumulate.
+
+For the shared methods, see [Corrupt and Sound RAM](Effects.md#corrupt-and-sound-ram). The sample bank can change when you enter a new area. A matching seed cannot recover missing data.
+
+### Inspect individual targets
+
+Use **Reset to Clean**, then open **Manual targets**. **Head ×3**, **Upper Arms ×3** and **Shoes ×4** isolate parts of the model. They can be combined with each other. Undo them before trying a whole-body edit.
 
 [![Four views of the clearing with mesh across the ground, mesh on the falls, red water and a blue jacket](screenshots/ape-textures.png)](screenshots/ape-textures.png)
 
-| Try this | What the game draws |
-| --- | --- |
-| **Net on Grass** | A mesh repeats on one kind of grass tile. The path and the edges of the clearing keep their textures. |
-| **Net on Waterfall** | The water takes on the net’s grid. The original blue palette stays in place. |
-| **Red Waterfall** | The water uses Spike’s jacket colors. With Stack on, combine it with **Net on Waterfall** to see the grid in red. |
-| **Blue Jacket** | The jacket uses the Time Net’s colors. Leave this until after **Red Waterfall**, which needs the original jacket palette. |
-| **Pixel Sort Net** | Equip the Time Net. Its blue mesh turns into streaks. Try this last because the first two presets need the original mesh. |
+The top row shows **Net on Grass** and **Net on Waterfall**. The bottom row shows **Red Waterfall** and **Blue Jacket**. Each starts clean. Combine **Net on Waterfall** with **Red Waterfall** before changing the jacket palette. Try **Pixel Sort Net** last with the Time Net equipped. It changes the original mesh the other copies need.
 
-Each VRAM edit writes once. **U** restores the previous bytes while the target still matches. **Stop All** ends loops and clears rack history. Use **Reset to Clean** to recover the scene after stopping, changing areas or reloading a texture.
+**U** restores the last edit while its data is still available. **R** restores the checkpoint. Use it if the game reloads a texture, if the studio no longer recognizes an edit or after **Stop All** clears the rack history.
 
 ### What we verified
 
-We repeated the model test after a second boot with a different camera angle. The head uses 70 vertices, the upper arms 58 and the shoes 38. Undo restored the model exactly. The opening cutscene rejected the edits.
+We repeated the model test after a second boot with a different camera angle. Whole-body rolls change up to 324 vertices and leave four root vertices alone. Six consecutive model rolls each undid exactly. The manual targets cover 70 head vertices, 58 upper arm vertices and 38 shoe vertices. The opening cutscene rejected the edits.
 
 For texture research, look under **Apply to**. The table gives X, Y, width and height in video memory. Four 4-bit pixels fit in one 16-bit VRAM word. A color lookup table (CLUT) gives each index its color.
 

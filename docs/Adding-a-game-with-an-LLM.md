@@ -23,6 +23,11 @@ My copy is [disc serial, region or revision if known].
 I can repeat this scene by [level and how to reach this view].
 I want to change [one object or effect] while keeping [other object] intact.
 
+Design a family of corruptions. Vary the affected parts and pattern
+with a seed and give me a strength control. Keep exact research edits
+separate. Test Sound RAM in this game too. Identify a repeatable sound
+and record whether it changes, reloads or comes from streamed audio.
+
 Read profiles.js and trace one Tomb Raider preset through server.js
 and lua/glitch_bridge.lua. Explain which parts we can reuse.
 Start with a read-only experiment in the studio. Tell me what to do,

@@ -550,6 +550,14 @@ const TARGET_LABELS = {
   custom: 'Custom Box',
 };
 
+$('rollStrength').addEventListener('input', () => { $('rollAmount').textContent = $('rollStrength').value+'%'; });
+$('rollSeed').addEventListener('input', () => { $('lockRoll').checked = $('rollSeed').value !== ''; });
+$('lockRoll').addEventListener('change', () => {
+  if ($('lockRoll').checked && !$('rollSeed').value) {
+    $('rollSeed').value = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+  }
+});
+
 function applyProfileToUI(profile) {
   if (!profile) return;
   const sig = JSON.stringify({
@@ -598,9 +606,11 @@ function applyProfileToUI(profile) {
 
   // Render dynamic self-explaining Presets Grid
   const presetsEl = $('instantPresets');
+  const panel = $('variationPanel');
   presetsEl.innerHTML = '';
   const groups = new Set((profile.presets || []).map(p => GpuEffects.presetGroup(p.action)));
-  const tabs = [['ordinary','Game effects'], ['geometry','PS1 geometry'], ['video','Studio video'], ['vram','VRAM']]
+  const tabs = [['corrupt','Corrupt'], ['sound','Sound RAM'], ['targets','Manual targets'],
+    ['ordinary','Game effects'], ['geometry','PS1 geometry'], ['video','Studio video'], ['vram','VRAM']]
     .filter(([id]) => groups.has(id));
   if (tabs.length > 1) {
     const views = document.createElement('div');
@@ -617,6 +627,8 @@ function applyProfileToUI(profile) {
     }
     presetsEl.appendChild(views);
   }
+  // Keep seed and strength when the GPU scan refreshes.
+  presetsEl.appendChild(panel);
   for (const p of (profile.presets || [])) {
     const btn = document.createElement('button');
     btn.className = 'preset-btn';
@@ -640,7 +652,7 @@ function applyProfileToUI(profile) {
 
   if (profileChanged && !VideoSynth.active()) {
     if (profile.id === 'ape_escape') {
-      notify('Ape Escape loaded. Save a checkpoint at the first waterfall, then try Head ×3 or Net on Grass.');
+      notify('Ape Escape loaded. Save a checkpoint near the first waterfall. Try a mesh edit, then roll it again.');
     } else if (profile.id === 'gt2') {
       notify('Gran Turismo 2 loaded. In a race replay, save a clean checkpoint and try Total Wreck.');
     } else if (profile.id === 'tomb_raider_1') {
@@ -660,12 +672,15 @@ function showPresetGroup(view) {
     button.setAttribute('aria-pressed', String(selected));
   }
   for (const tile of grid.querySelectorAll('[data-group]')) tile.hidden = tile.dataset.group !== view;
+  $('variationPanel').hidden = view !== 'corrupt' && view !== 'sound';
+  $('sampleWarning').hidden = view !== 'sound';
   $('presetHint').textContent = presetHint();
 }
 
 function presetHint() {
-  if (app.profileId === 'ape_escape' && app.presetView === 'geometry') return 'One-time edits to Spike’s model. Undo rewinds to just before the edit. Save a clean checkpoint first.';
-  if (app.profileId === 'ape_escape' && app.presetView === 'vram') return 'Try the opening waterfall clearing. Undo restores the last edit. Reset to Clean restores the whole scene.';
+  if (app.presetView === 'corrupt') return 'Choose a method. Press again for a new variation. Lock the seed and reload the same checkpoint to repeat it.';
+  if (app.presetView === 'sound') return 'Rewrites the game’s samples. Trigger a sound after each edit. Undo rewinds to just before the change.';
+  if (app.presetView === 'targets') return 'Fixed edits for inspecting specific parts of the model or textures. Start from the clean waterfall checkpoint.';
   if (app.presetView === 'video') return 'Intense motion and color in the studio and recordings. Stop All clears live effects.';
   if (app.presetView === 'vram') return 'One-time texture edits. Use Undo right away or reload a clean checkpoint.';
   if (app.presetView === 'geometry') return 'Changes 3D models in the PS1. Save a clean checkpoint first. Tune Strength and Speed in Circuit Lab.';
@@ -1180,8 +1195,14 @@ async function runInstantPreset(presetId) {
   if (!app.connected) { notify('Click "3D Test Scene", "Load Game / BIOS", or "Save States" first!', 'warn'); return; }
   const stack = $('chkStackPresets') ? $('chkStackPresets').checked : true;
   try {
-    const r = await api('/api/preset/run', { presetId, stack, sessionId: app.sessionId, gameKey: app.currentGame?.gameKey });
-    const oneShot = ['gt2_texture', 'ape_texture', 'ape_glitch'].includes(r.preset?.action?.type);
+    const sessionId = app.sessionId;
+    const variable = app.profile?.presets?.find(p => p.id === presetId)?.action.variable;
+    const controls = variable ? { strength:Number($('rollStrength').value) } : {};
+    if (variable && $('lockRoll').checked) controls.seed = Number($('rollSeed').value);
+    const r = await api('/api/preset/run', { presetId, stack, sessionId, gameKey: app.currentGame?.gameKey, ...controls });
+    if (sessionId !== app.sessionId) return;
+    const oneShot = !!r.variation || ['gt2_texture', 'ape_texture', 'ape_glitch'].includes(r.preset?.action?.type);
+    if (r.variation) $('rollSeed').value = r.variation.seed;
     // A rejected texture edit must leave the current effects selected.
     document.querySelectorAll('#instantPresets .preset-btn').forEach((b) => {
       const match = b.dataset.preset === presetId;
@@ -1213,7 +1234,11 @@ async function runInstantPreset(presetId) {
     const p = r.preset || {};
     if (oneShot) {
       await refreshCircuitStatus();
-      notify(p.name + (p.action.type === 'ape_glitch'
+      if (r.variation) {
+        const count = r.result?.samples;
+        const target = count ? ' · '+count+' samples' : r.rect ? ' · VRAM '+r.rect.x+', '+r.rect.y : '';
+        notify(p.name+' · Seed '+r.variation.seed+' · '+r.variation.strength+'%'+target+' · U to undo');
+      } else notify(p.name + (p.action.type === 'ape_glitch'
         ? ' applied once. Undo returns to the moment before the edit.'
         : ' applied once. Use Undo to restore the original colors or texture.'));
     } else {

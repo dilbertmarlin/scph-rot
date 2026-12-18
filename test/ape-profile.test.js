@@ -29,16 +29,19 @@ test('only the US Ape Escape serial selects the profile and built-in sessions ta
   }
 });
 
-test('the eight Ape Escape actions lead the shared Studio video presets in their own groups', () => {
+test('Ape Escape separates variable mesh and terrain methods from fixed research targets', () => {
+  const methods = profile.presets.slice(0,7);
+  assert.deepEqual(methods.map(p => p.action.mode), ['burst','ribbons','scatter','twist','interleave','dropout','smear']);
+  assert.ok(methods.every(p => p.action.variable && presetGroup(p.action) === 'corrupt'));
   const geometry = ['head', 'arms', 'boots'];
   const vram = ['grass', 'falls', 'red', 'jacket', 'sort'];
-  const native = profile.presets.slice(0, geometry.length + vram.length);
+  const native = profile.presets.slice(7, 7 + geometry.length + vram.length);
   assert.deepEqual(native.map(p => [p.id, p.action.type, p.action.mode, presetGroup(p.action)]), [
-    ...geometry.map(mode => ['ape_' + mode, 'ape_glitch', mode, 'geometry']),
-    ...vram.map(mode => ['ape_' + mode, 'ape_texture', mode, 'vram']),
+    ...geometry.map(mode => ['ape_' + mode, 'ape_glitch', mode, 'targets']),
+    ...vram.map(mode => ['ape_' + mode, 'ape_texture', mode, 'targets']),
   ]);
-  const shared = PROFILES.generic.presets.filter(p => presetGroup(p.action) === 'video');
-  assert.deepEqual(profile.presets.slice(native.length), shared);
+  const shared = PROFILES.generic.presets.filter(p => p.action.variable || presetGroup(p.action) === 'video');
+  assert.deepEqual(profile.presets.slice(7 + native.length), shared);
 });
 
 test('Ape Escape adds four word-based inspection targets without replacing live GPU regions', () => {

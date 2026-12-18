@@ -26,6 +26,7 @@ const QuickEffects = require('./public/quick-effects');
 const ChaosEffects = require('./public/chaos-effects');
 const GT2Signal = require('./public/gt2-signal');
 const ape = require('./ape-escape');
+const textureRoll = require('./texture-roll');
 const studioSignal = GT2Signal.create();
 const buildAtStartup = require('./studio-build').studioBuild();
 
@@ -2965,58 +2966,92 @@ const server = http.createServer(async (req, res) => {
 });
 
 // Runs inside the same serial queue as disc launches, checkpoints and Undo.
-async function runApePreset(preset, stack) {
-  const session = engine.sessionId;
-  const { type, mode } = preset.action;
+async function runMemoryPreset(preset, stack, body) {
+  const session = engine.sessionId, profile = engine.activeProfile.id, serial = engine.discSerial;
+  const { type, mode, variable } = preset.action;
+  const variation = variable ? {
+    seed: body.seed === undefined ? crypto.randomInt(1, 0x100000000) : body.seed,
+    strength: body.strength === undefined ? 85 : body.strength,
+  } : undefined;
+  if (variable && (!Number.isInteger(variation.seed) || variation.seed < 1 || variation.seed > 0xffffffff ||
+      !Number.isInteger(variation.strength) || variation.strength < 1 || variation.strength > 100)) {
+    throw Object.assign(new Error('Use a seed from 1 to 4294967295 and strength from 1 to 100.'), { status:400 });
+  }
   const verify = () => {
-    if (engine.sessionId !== session || engine.activeProfile.id !== 'ape_escape' ||
-        engine.discSerial !== 'SCUS_944.23' || engine.recovering) {
-      throw Object.assign(new Error('The Ape Escape session changed.'), { status:409 });
+    if (engine.sessionId !== session || engine.activeProfile.id !== profile || engine.discSerial !== serial ||
+        engine.recovering || engine.synth || engine.legacySynth || engine.scene3d.legacySynth ||
+        (type.startsWith('ape_') && (profile !== 'ape_escape' || serial !== 'SCUS_944.23'))) {
+      throw Object.assign(new Error('The PS1 session changed.'), { status:409 });
     }
   };
   async function scan() {
     verify();
     const { freshScan, gpuInfo } = await refreshGameProfileAndVram(true);
     verify();
-    ape.checkScene(engine.latestFrame, freshScan && gpuInfo);
-    return gpuInfo;
+    const frame = engine.latestFrame;
+    if (type !== 'texture_roll') {
+      ape.checkScene(frame, freshScan && gpuInfo);
+      return gpuInfo;
+    }
+    if (!freshScan || frame?.bpp !== 0 || frame.width !== gpuInfo.dispW || frame.height !== gpuInfo.dispH ||
+        !gpuInfo.framebuffers?.length || (serial && gpuInfo.discSerial && canonicalSerial(gpuInfo.discSerial) !== serial)) {
+      throw Object.assign(new Error('Wait for a live game scene with visible textures.'), { status:409 });
+    }
+    return { ...gpuInfo, framebuffers:[...gpuInfo.framebuffers, ...getScreenFbRects()] };
   }
-  async function geometry(checkOnly) {
+  const native = type === 'ape_glitch' || type === 'spu_glitch';
+  async function bridge(checkOnly) {
     verify();
-    const result = await pcsxLua('ape_glitch', { mode, checkOnly:checkOnly ? 1 : 0 });
+    const result = await pcsxLua(type, { mode, ...variation, checkOnly:checkOnly ? 1 : 0 });
+    verify();
     if (!result.ok || !result.data?.ok) {
-      throw Object.assign(new Error(result.data?.error || 'Restart the studio and emulator for Ape Escape.'), { status:409 });
+      throw Object.assign(new Error(result.data?.error || 'Restart the studio and emulator to update the Lua bridge.'), { status:409 });
     }
     return result.data;
   }
-  // Reject unavailable targets before saving an anchor or clearing live layers.
-  const gpu = await scan();
-  if (type === 'ape_glitch') await geometry(true);
-  else ape.prepare(mode, gpu, await getRawVram());
-  verify();
-  if (!engine.hasCheckpoint && !engine.hasDiskCheckpoint) await ensureCheckpoint();
-  if (!engine.hasCheckpoint && !engine.hasDiskCheckpoint) {
-    throw Object.assign(new Error('Save a checkpoint before editing Ape Escape.'), { status:409 });
+  async function prepare(undo) {
+    const gpu = await scan();
+    const vram = await getRawVram();
+    verify();
+    if (type === 'texture_roll') return textureRoll.prepare(mode, gpu, vram, undo, variation);
+    return ape.prepare(mode, gpu, vram, undo, variation, engine.apeAtlas?.session === session ? engine.apeAtlas : null);
   }
+  // A failed preflight must not clear live layers or save a new checkpoint.
+  if (type === 'ape_glitch') await scan();
+  const hasAnchor = () => engine.hasCheckpoint || engine.hasDiskCheckpoint;
+  if (!native) await prepare();
+  else if (!stack || !hasAnchor() || type === 'ape_glitch') await bridge(true);
+  verify();
+  if (!hasAnchor()) await ensureCheckpoint();
+  if (!hasAnchor()) throw Object.assign(new Error('Save a checkpoint before editing game memory.'), { status:409 });
   const before = await rackController.capture();
   verify();
   if (!stack) await stopAllEffects();
-  if (type === 'ape_glitch') {
-    const result = await geometry(false);
+  if (native) {
+    const result = await bridge(false);
     rackController.recordMemory(before, result.undoStamp);
-    return { ok:true, preset, stacked:stack, result };
+    return { ok:true, preset, stacked:stack, variation, result };
   }
   async function write(undo) {
-    const current = await scan();
-    const change = ape.prepare(mode, current, await getRawVram(), undo);
-    verify();
+    const change = await prepare(undo);
     const { x, y, width, height } = change.rect;
     await postVramRect(x, y, width, height, change.data);
+    verify();
+    if (type === 'ape_texture' && variable) {
+      if (!engine.apeAtlas || engine.apeAtlas.session !== session) engine.apeAtlas = {session, recent:[]};
+      const cache = engine.apeAtlas;
+      // Accept a new roll only on the exact bytes we previously wrote.
+      if (!undo) {
+        cache.clean = change.clean;
+        cache.recent.unshift(change.data);
+        cache.recent.length = Math.min(cache.recent.length, 8);
+      }
+    }
     return change;
   }
   const change = await write();
   rackController.record({ ...before, restorePixels: () => write(change) });
-  return { ok:true, preset, stacked:stack, rect:change.rect };
+  return { ok:true, preset, stacked:stack, variation, rect:change.rect };
 }
 
 async function handleRequest(req, res, pathname, query, sendJson) {
@@ -3703,8 +3738,8 @@ async function handleRequest(req, res, pathname, query, sendJson) {
       if (!preset) return sendJson(res, { ok: false, error: 'Preset not found for active game profile' }, 404);
 
       const act = preset.action;
-      if (act.type === 'ape_glitch' || act.type === 'ape_texture') {
-        return sendJson(res, await runApePreset(preset, stack));
+      if (act.variable || act.type === 'ape_glitch' || act.type === 'ape_texture') {
+        return sendJson(res, await runMemoryPreset(preset, stack, body));
       }
       if (act.type === 'circuit_gpu' || act.type === 'circuit_gpu_combo') {
         const modules = (act.bends || [act]).map(b => {

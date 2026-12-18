@@ -21,7 +21,9 @@ See [Updating and backups](Updating-and-backups.md) for saved data. Run `npm tes
 
 For the GT2 profile, run `node test-support/demo.js 17333 SCUS_944.55` to inspect the controls on a synthetic feed. If you have LuaJIT, run `luajit test-support/gt2-geometry.lua` from the project root to test deformation, recovery and stale data handling on synthetic PS1 memory. Use a real replay to check the visible result.
 
-For [Ape Escape](Game-profiles.md#ape-escape), run `luajit test-support/ape-geometry.lua` for model and Undo checks on synthetic RAM. The demo can show the buttons but lacks the matching game data. The Lua bridge validates Spike’s model before scaling a group of vertices. `ape-escape.js` checks the texture pages and fingerprints before writing to VRAM.
+For [Ape Escape](Game-profiles.md#ape-escape), run `luajit test-support/ape-geometry.lua` for model, seed and Undo checks on synthetic RAM. The demo can show the buttons but lacks the matching game data. The Lua bridge checks the skeleton and the clean model or an exact recent result. `ape-escape.js` checks the opening atlas. `texture-roll.js` selects an active page outside reported framebuffers for the shared texture methods.
+
+Run `luajit test-support/sound-ram.lua` for the sound bank checks. The Lua bridge reads the SPU fields from an in-memory PCSX-Redux snapshot. It stages edits to sample blocks in a copy, retains the loop and end markers and keeps the original for Undo. A play test should include hearing a sound before and after two seeds, checking the same seed against the same starting state, then restoring the original.
 
 ## Rebuilding the Windows launcher
 

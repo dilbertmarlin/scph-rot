@@ -37,3 +37,4 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y luajit
           luajit test-support/gt2-geometry.lua
           luajit test-support/ape-geometry.lua
+          luajit test-support/sound-ram.lua

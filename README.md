@@ -29,7 +29,7 @@ To change a texture in the game, open **Advanced → Studio → Effects → Surf
 
 **[Chaos mode](https://github.com/dilbertmarlin/scph-rot/wiki/Effects#chaos-mode)** mixes effects on a timer or to music. Open **Studio → Chaos**, choose **Roll once** and lock a favorite video layer. Its trails keep moving as you reroll the others. Strong effects can flash. Press **K** to stop.
 
-**Playing Ape Escape on the US disc?** Save a checkpoint at the first waterfall. Try **Instant Effects → PS1 geometry → Head ×3**, then jump. [Watch all five game profiles in action](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles), including the [Gran Turismo 2 replay](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles#gran-turismo-2).
+**Want a different result every time?** Save a checkpoint and open **Advanced → Studio → Effects → Instant Effects**. Try **Corrupt** on a texture or **Sound RAM** at low volume. Each press rolls a new seed. In Ape Escape (US), try **Vertex scatter** at the first waterfall and jump. [Watch all five game profiles in action](https://github.com/dilbertmarlin/scph-rot/wiki/Game-profiles).
 
 ## Help us map more PS1 games
 
